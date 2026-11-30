@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Build and CI
+
+- **TestNG.** Gradle now runs previously skipped TestNG suites in several modules.
+
 ## 0.2.1
 
 ### Removed
