@@ -56,7 +56,7 @@ public class GrowlNotifier extends AbstractNotifier {
     private final static Map<NotificationType, String> NOTIFICATION_KEYS;
 
     /** Name of the application to be registered with Growl, as spelled in the .app */
-    private final static String APP_NAME = "muCommander";
+    private final static String APP_NAME = "AmberCommander";
 
     /** This AppleScript returns "true" if Growl is currently running, "false" if it isn't */
     private final static String IS_GROWL_RUNNING_APPLESCRIPT =

@@ -88,7 +88,7 @@ public class PreloadedJFrame extends JFrame {
             java.awt.Toolkit toolkit = java.awt.Toolkit.getDefaultToolkit();
             java.lang.reflect.Field awtAppClassNameField = toolkit.getClass().getDeclaredField("awtAppClassName");
             awtAppClassNameField.setAccessible(true);
-            awtAppClassNameField.set(null, "mucommander-muCommander");
+            awtAppClassNameField.set(toolkit, "ambercommander-AmberCommander");
         } catch (NoSuchFieldException e) {
             // Not running on X11/Linux, or field doesn't exist in this JDK version
             System.out.println("DEBUG: Could not set WM_CLASS - field not found (probably not Linux/X11)");

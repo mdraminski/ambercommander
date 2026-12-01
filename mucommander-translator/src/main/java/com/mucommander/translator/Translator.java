@@ -93,7 +93,8 @@ public class Translator {
      */
     public static String get(String key, Object... paramValues) {
         if (dictionaryBundle.containsKey(key))
-            return MessageFormat.format(dictionaryBundle.getString(key), paramValues);
+            // Brand the translated template before formatting so paths and other user values stay untouched.
+            return MessageFormat.format(dictionaryBundle.getString(key).replace("muCommander", "AmberCommander"), paramValues);
 
         if (languagesBundle.containsKey(key))
             return languagesBundle.getString(key);

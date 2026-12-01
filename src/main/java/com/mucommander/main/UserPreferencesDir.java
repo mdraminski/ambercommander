@@ -52,9 +52,9 @@ public class UserPreferencesDir {
      * <p>
      * This folder is:
      * <ul>
-     *  <li><code>~/Library/Preferences/muCommander/</code> under macOS.</li>
+     *  <li><code>~/Library/Preferences/AmberCommander/</code> under macOS.</li>
      *  <li><code>/boot/home/config/settings/mucommander</code> under Haiku.</li>
-     *  <li><code>~/.mucommander/</code> under all other OSes.</li>
+     *  <li><code>~/.ambercommander/</code> under all other OSes.</li>
      * </ul>
      * </p>
      * <p>
@@ -69,25 +69,31 @@ public class UserPreferencesDir {
         if (folder.exists() && !folder.isDirectory())
             throw new RuntimeException("not a directory: " + folder.getAbsolutePath());
 
-        if (!folder.exists() && !folder.mkdir())
+        if (!folder.exists() && !folder.mkdirs())
             throw new RuntimeException("cannot create: " + folder.getAbsolutePath());
 
         return folder;
     }
 
     private static File getDefaultPreferencesFolderPerOperatingSystem() {
-        // macOS X specific folder (~/Library/Preferences/muCommander)
-        if (System.getProperty("os.name").startsWith("Mac OS X"))
-            return new File(System.getProperty("user.home")+"/Library/Preferences/muCommander");
+        // macOS X specific folder (~/Library/Preferences/AmberCommander)
+        if (System.getProperty("os.name").startsWith("Mac"))
+            return new File(System.getProperty("user.home")+"/Library/Preferences/AmberCommander");
 
-        // For all other platforms, use generic folder (~/.mucommander)
-        File folder = new File(System.getProperty("user.home"), "/.mucommander");
+        if (System.getProperty("os.name").startsWith("Windows")) {
+            String appData = System.getenv("APPDATA");
+            return new File(appData == null || appData.isEmpty() ? System.getProperty("user.home") : appData,
+                    "AmberCommander");
+        }
+
+        // For all other platforms, use generic folder (~/.ambercommander)
+        File folder = new File(System.getProperty("user.home"), ".ambercommander");
 
         // Respect the environment variable XDG_CONFIG_HOME on Linux and try
-        // to migrate ~/.mucommander, if exists, to the configured folder, if set.
+        // to migrate ~/.ambercommander, if exists, to the configured folder, if set.
         String xdgConfigHome = System.getenv("XDG_CONFIG_HOME");
-        if (xdgConfigHome != null) {
-            File xdgConfigHomeFolder = new File(xdgConfigHome, "/mucommander");
+        if (xdgConfigHome != null && !xdgConfigHome.isEmpty()) {
+            File xdgConfigHomeFolder = new File(xdgConfigHome, "ambercommander");
             if (folder.exists())
                 folder.renameTo(xdgConfigHomeFolder);
             folder = xdgConfigHomeFolder;

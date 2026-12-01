@@ -1,6 +1,6 @@
 #!/bin/sh
 
-# muCommander startup arguments
+# AmberCommander startup arguments
 MUCOMMANDER_ARGS="@ARGS@"
 JAVA_ARGS="@JAVA_ARGS@"
 
@@ -40,7 +40,7 @@ fi
 
 cd `dirname "$BASE_FOLDER"`
 
-# Starts mucommander.
+# Starts AmberCommander.
 $JAVA --add-opens java.desktop/javax.swing.plaf.basic=ALL-UNNAMED \
       --add-opens java.desktop/sun.awt.X11=ALL-UNNAMED \
       --add-opens java.base/java.io=ALL-UNNAMED \

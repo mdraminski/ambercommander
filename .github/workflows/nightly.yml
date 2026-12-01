@@ -88,24 +88,24 @@ jobs:
           fi
 
       - name: Sign dmg
-        run: /usr/bin/codesign --entitlements package/osx/mucommander-entitlements --timestamp --options runtime --deep --force -s "${{ secrets.MACOS_IDENTITY }}"  "./build/distributions/mucommander-${{ needs.init.outputs.full_version }}-${{ matrix.arch }}.dmg" -v
+        run: /usr/bin/codesign --entitlements package/osx/mucommander-entitlements --timestamp --options runtime --deep --force -s "${{ secrets.MACOS_IDENTITY }}"  "./build/distributions/ambercommander-${{ needs.init.outputs.full_version }}-${{ matrix.arch }}.dmg" -v
 
       - name: Notarize dmg
         run: |
-          xcrun notarytool submit  "./build/distributions/mucommander-${{ needs.init.outputs.full_version }}-${{ matrix.arch }}.dmg" --apple-id ${{ secrets.MACOS_APPLE_ID }} --password ${{ secrets.MACOS_APP_SPECIFIC_PASSWORD }} --team-id ${{ secrets.MACOS_TEAM_ID }} --wait | tee output.log
+          xcrun notarytool submit  "./build/distributions/ambercommander-${{ needs.init.outputs.full_version }}-${{ matrix.arch }}.dmg" --apple-id ${{ secrets.MACOS_APPLE_ID }} --password ${{ secrets.MACOS_APP_SPECIFIC_PASSWORD }} --team-id ${{ secrets.MACOS_TEAM_ID }} --wait | tee output.log
           ID=$(grep 'id:' output.log | head -n 1 | awk '{print $2}')
           echo $ID
           xcrun notarytool log --apple-id ${{ secrets.MACOS_APPLE_ID }} --password ${{ secrets.MACOS_APP_SPECIFIC_PASSWORD }} --team-id ${{ secrets.MACOS_TEAM_ID }} $ID
           grep -vqz "status: Invalid" output.log
 
       - name: Staple dmg
-        run: xcrun stapler staple "./build/distributions/mucommander-${{ needs.init.outputs.full_version }}-${{ matrix.arch }}.dmg"
+        run: xcrun stapler staple "./build/distributions/ambercommander-${{ needs.init.outputs.full_version }}-${{ matrix.arch }}.dmg"
 
       - name: Upload dmg
         uses: actions/upload-artifact@master
         with:
           name: "mucommander-${{ needs.init.outputs.full_version }}-${{ matrix.arch }}.dmg"
-          path: "./build/distributions/mucommander-${{ needs.init.outputs.full_version }}-${{ matrix.arch }}.dmg"
+          path: "./build/distributions/ambercommander-${{ needs.init.outputs.full_version }}-${{ matrix.arch }}.dmg"
           compression-level: 0
 
       - name: Upload to nightly release
@@ -115,7 +115,7 @@ jobs:
           name: "Nightly Build"
           body: "Automated nightly build from ${{ github.sha }}"
           prerelease: true
-          files: "./build/distributions/mucommander-${{ needs.init.outputs.full_version }}-${{ matrix.arch }}.dmg"
+          files: "./build/distributions/ambercommander-${{ needs.init.outputs.full_version }}-${{ matrix.arch }}.dmg"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -176,38 +176,38 @@ jobs:
           EOF
 
       - name: Sign rpm
-        run: rpmsign --key-id='Arik Hadas' --addsign "./build/distributions/mucommander-${{ needs.init.outputs.version }}-1.${{ matrix.arch }}.rpm"
+        run: rpmsign --key-id='Arik Hadas' --addsign "./build/distributions/ambercommander-${{ needs.init.outputs.version }}-1.${{ matrix.arch }}.rpm"
 
       - name: Rename artifacts
         run: |
-          mv "./build/distributions/mucommander-${{ needs.init.outputs.full_version }}.tgz" "./build/distributions/mucommander-${{ needs.init.outputs.full_version }}-${{ matrix.arch }}.tgz"
-          mv "./build/distributions/mucommander_${{ needs.init.outputs.version }}_${{ matrix.arch == 'x86_64' && 'amd64' || matrix.arch == 'aarch64' && 'arm64' || matrix.arch }}.deb" "./build/distributions/mucommander_${{ needs.init.outputs.version }}_${{ matrix.arch }}.deb"
-          mv "./build/distributions/mucommander-${{ needs.init.outputs.full_version }}-portable.zip" "./build/distributions/mucommander-${{ needs.init.outputs.full_version }}-portable-${{ matrix.arch }}.zip" || true
+          mv "./build/distributions/ambercommander-${{ needs.init.outputs.full_version }}.tgz" "./build/distributions/ambercommander-${{ needs.init.outputs.full_version }}-${{ matrix.arch }}.tgz"
+          mv "./build/distributions/ambercommander_${{ needs.init.outputs.version }}_${{ matrix.arch == 'x86_64' && 'amd64' || matrix.arch == 'aarch64' && 'arm64' || matrix.arch }}.deb" "./build/distributions/ambercommander_${{ needs.init.outputs.version }}_${{ matrix.arch }}.deb"
+          mv "./build/distributions/ambercommander-${{ needs.init.outputs.full_version }}-portable.zip" "./build/distributions/ambercommander-${{ needs.init.outputs.full_version }}-portable-${{ matrix.arch }}.zip" || true
 
       - name: Upload portable
         if: matrix.arch == 'x86_64'
         uses: actions/upload-artifact@master
         with:
           name: "mucommander-${{ needs.init.outputs.full_version }}-portable-${{ matrix.arch }}.zip"
-          path: "./build/distributions/mucommander-${{ needs.init.outputs.full_version }}-portable-${{ matrix.arch }}.zip"
+          path: "./build/distributions/ambercommander-${{ needs.init.outputs.full_version }}-portable-${{ matrix.arch }}.zip"
 
       - name: Upload tgz
         uses: actions/upload-artifact@master
         with:
           name: "mucommander-${{ needs.init.outputs.full_version }}-${{ matrix.arch }}.tgz"
-          path: "./build/distributions/mucommander-${{ needs.init.outputs.full_version }}-${{ matrix.arch }}.tgz"
+          path: "./build/distributions/ambercommander-${{ needs.init.outputs.full_version }}-${{ matrix.arch }}.tgz"
 
       - name: Upload deb
         uses: actions/upload-artifact@master
         with:
           name: "mucommander_${{ needs.init.outputs.version }}_${{ matrix.arch }}.deb"
-          path: "./build/distributions/mucommander_${{ needs.init.outputs.version }}_${{ matrix.arch }}.deb"
+          path: "./build/distributions/ambercommander_${{ needs.init.outputs.version }}_${{ matrix.arch }}.deb"
 
       - name: Upload rpm
         uses: actions/upload-artifact@master
         with:
           name: "mucommander-${{ needs.init.outputs.version }}-1.${{ matrix.arch }}.rpm"
-          path: "./build/distributions/mucommander-${{ needs.init.outputs.version }}-1.${{ matrix.arch }}.rpm"
+          path: "./build/distributions/ambercommander-${{ needs.init.outputs.version }}-1.${{ matrix.arch }}.rpm"
 
       - name: Upload all to nightly release
         uses: softprops/action-gh-release@v2
@@ -273,13 +273,13 @@ jobs:
 
       - name: Rename msi
         run: |
-          mv "./build/distributions/mucommander-${{ needs.init.outputs.version }}.msi" "./build/distributions/mucommander-${{ needs.init.outputs.version }}-${{ matrix.arch }}.msi"
+          mv "./build/distributions/ambercommander-${{ needs.init.outputs.version }}.msi" "./build/distributions/ambercommander-${{ needs.init.outputs.version }}-${{ matrix.arch }}.msi"
 
       - name: Upload msi
         uses: actions/upload-artifact@master
         with:
           name: "mucommander-${{ needs.init.outputs.version }}-${{ matrix.arch }}.msi"
-          path: "./build/distributions/mucommander-${{ needs.init.outputs.version }}-${{ matrix.arch }}.msi"
+          path: "./build/distributions/ambercommander-${{ needs.init.outputs.version }}-${{ matrix.arch }}.msi"
 
       - name: Upload to nightly release
         uses: softprops/action-gh-release@v2

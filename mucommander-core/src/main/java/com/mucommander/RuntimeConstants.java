@@ -33,6 +33,9 @@ import java.util.jar.Manifest;
 public class RuntimeConstants {
     private static final Logger LOGGER = LoggerFactory.getLogger(RuntimeConstants.class);
 
+    public static final String APP_NAME = "AmberCommander";
+    public static final String APP_AUTHOR = "Michal Draminski";
+
     // - Constant paths ------------------------------------------------------------------------------------------------
     // -----------------------------------------------------------------------------------------------------------------
     /** Path to the themes directory. */
@@ -43,17 +46,17 @@ public class RuntimeConstants {
     // - URLs ----------------------------------------------------------------------------------------------------------
     // -----------------------------------------------------------------------------------------------------------------
     /** Homepage URL. */
-    public static final String HOMEPAGE_URL = "https://www.mucommander.com";
+    public static final String HOMEPAGE_URL = "https://github.com/mdraminski/mucommander";
     /** GitHub URL */
-    public static final String GITHUB_URL = "https://github.com/mucommander/mucommander";
+    public static final String GITHUB_URL = HOMEPAGE_URL;
     /** URL of the muCommander forums. */
-    public static final String FORUMS_URL = GITHUB_URL + "/discussions/";
+    public static final String FORUMS_URL = GITHUB_URL + "/issues/";
     /** URL at which to make a donation. */
     public static final String DONATION_URL = "https://github.com/sponsors/mucommander";
     /** URL at which to file a new bug. */
     public static final String REPORT_BUG_URL = GITHUB_URL + "/issues/new/";
     /** Documentation URL. */
-    public static final String DOCUMENTATION_URL = GITHUB_URL + "/wiki/";
+    public static final String DOCUMENTATION_URL = "https://github.com/mucommander/mucommander/wiki/";
 
     // - Misc. ---------------------------------------------------------------------------------------------------------
     // -----------------------------------------------------------------------------------------------------------------
@@ -83,7 +86,7 @@ public class RuntimeConstants {
                 Manifest manifest = new Manifest();
                 manifest.read(in);
                 attributes = manifest.getMainAttributes();
-                LOGGER.info("muCommander version: {}", attributes.getValue("Specification-Version"));
+                LOGGER.info("{} version: {}", APP_NAME, attributes.getValue("Specification-Version"));
             } else {
                 LOGGER.warn("MANIFEST.MF not found, default values will be used");
             }
@@ -109,7 +112,7 @@ public class RuntimeConstants {
             BUILD_NUMBER = getAttribute(attributes, "Build-Number");
             GIT_HASH = getAttribute(attributes, "Implementation-Version");
         }
-        APP_STRING = String.format("muCommander v%s", VERSION);
+        APP_STRING = String.format("%s v%s", APP_NAME, VERSION);
     }
 
     /**

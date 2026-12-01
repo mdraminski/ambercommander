@@ -115,7 +115,7 @@ public class muCommander {
         jCommander.parse(args);
 
         if (configuration.help) {
-            jCommander.setProgramName(muCommander.class.getSimpleName());
+            jCommander.setProgramName("ambercommander");
             jCommander.usage();
             return;
         }
@@ -135,6 +135,9 @@ public class muCommander {
             return;
         }
 
+        // Must be set before preloading any AWT/Swing classes.
+        System.setProperty("apple.awt.application.name", "AmberCommander");
+        System.setProperty("com.apple.mrj.application.apple.menu.about.name", "AmberCommander");
         logTimeSinceStart("Main started");
         // Ensure that a graphics environment is available
         if (GraphicsEnvironment.isHeadless()) {
@@ -192,7 +195,7 @@ public class muCommander {
                 return;
             }
         } else if (new File(codeParentFolder, ".portable").exists()) {
-            String portableDir = new File(codeParentFolder, ".mucommander").getAbsolutePath();
+            String portableDir = new File(codeParentFolder, ".ambercommander").getAbsolutePath();
             configProps.put("app_mode", "portable");
             try {
                 preferencesFolder = UserPreferencesDir.getPreferencesFolder(portableDir);

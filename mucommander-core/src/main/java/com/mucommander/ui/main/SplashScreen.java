@@ -17,156 +17,80 @@
 
 package com.mucommander.ui.main;
 
+import com.mucommander.RuntimeConstants;
 import com.mucommander.commons.file.util.ResourceLoader;
 import com.mucommander.commons.util.ui.dialog.DialogToolkit;
-import com.mucommander.ui.icon.IconManager;
 
 import javax.swing.ImageIcon;
-import javax.swing.JLabel;
+import javax.swing.JPanel;
 import javax.swing.JWindow;
 import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.MediaTracker;
+import java.awt.RenderingHints;
 
-/**
- * Splash screen that gets displayed on muCommander startup.
- *
- * <p>
- * The splash screen is made of a logo image on top of which is displayed muCommander version number (in the top right
- * corner) and a loading message (in the lower left corner) which is updated by {@link com.mucommander.Application} to
- * show startup progress. It is then closed by {@link com.mucommander.Application} when muCommander is fully started and
- * ready for use.
- * </p>
- *
- * @author Maxence Bernard
- */
+/** Startup branding rendered at the display's native scale, including Retina displays. */
 public class SplashScreen extends JWindow {
+    private final SplashPanel splash;
 
-    /** muCommander version displayed on this splash screen */
-    private String version;
-
-    /** Current loading message displayed on this splash screen */
-    private String loadingMessage;
-
-    /** Font used to display version and loading message on this splash screen */
-    private Font customFont;
-
-    /** Path to the splash screen logo image within the JAR file */
-    private final static String SPLASH_IMAGE_PATH =
-            IconManager.getIconSetFolder(IconManager.MUCOMMANDER_ICON_SET) + "splash.png";
-
-    /** Name of the font used to display text on this splash screen */
-    private final static String FONT_NAME = "Courier";
-    /** Style of the font used to display text on this splash screen */
-    // private final static int FONT_STYLE = Font.PLAIN;
-    private final static int FONT_STYLE = Font.BOLD;
-    /** Size of the font used to display text on this splash screen */
-    private final static int FONT_SIZE = 11;
-
-    /** Color of the text displayed on this splash screen */
-    private final static Color TEXT_COLOR = new Color(192, 238, 241);
-    private final static Color SHADOW_TEXT_COLOR = new Color(0, 86, 117);
-
-    /** Number of pixels between the loading message and the left side of the splash image */
-    private final static int LOADING_MSG_MARGIN_X = 4;
-    /** Number of pixels between the loading message and the bottom of the splash image */
-    private final static int LOADING_MSG_MARGIN_Y = 6;
-
-    /** Number of pixels between the version information and the right side of the splash image */
-    private final static int VERSION_MARGIN_X = 5;
-    /** Number of pixels between the version information and the top of the splash image */
-    private final static int VERSION_MARGIN_Y = 3;
-
-    /**
-     * Creates and displays a new SplashScreen, with the given version string and initial loading message.
-     *
-     * @param version
-     *            muCommander version string which will be displayed in the top right corner
-     * @param loadingMessage
-     *            initial loading message, displayed in the lower left corner
-     */
     public SplashScreen(String version, String loadingMessage) {
-        this.version = version;
-        this.loadingMessage = loadingMessage;
-
-        // Create a custom font
-        this.customFont = new Font(FONT_NAME, FONT_STYLE, FONT_SIZE);
-
-        // Resolve the URL of the splash logo image within the JAR file and create an ImageIcon
-        // Note: DO NOT use IconManager to load the icon as it would trigger ConfigurationManager's initialization
-        // and we don't want that, we want SplashScreen to be displayed as soon as possible
-        ImageIcon imageIcon = new ImageIcon(ResourceLoader.getResourceAsURL(SPLASH_IMAGE_PATH));
-
-        // Wait for the image to be fully loaded
-        MediaTracker mediaTracker = new MediaTracker(this);
-        mediaTracker.addImage(imageIcon.getImage(), 0);
-        try {
-            mediaTracker.waitForID(0);
-        } catch (InterruptedException e) {
-        }
-
-        JLabel splash = new JLabel(imageIcon);
+        splash = new SplashPanel(version, loadingMessage);
         setContentPane(splash);
-
-        // Set size manually instead of using pack(), because of a bug under 1.3.1/Win32 which
-        // eats a 1-pixel row of the image
-        // pack();
-        int width = imageIcon.getIconWidth();
-        int height = imageIcon.getIconHeight();
-        setSize(width, height);
-
+        pack();
         DialogToolkit.centerOnScreen(this);
-        // avoid bright background painted just before splash image
-        setBackground(new Color(0, 0, 0, 0));
-        // Display the splash screen
         setVisible(true);
     }
 
-    /**
-     * Repaints this SplashScreen to display the new given loading message, replacing the previous one.
-     *
-     * @param msg
-     *            a new loading message to be displayed
-     */
-    public void setLoadingMessage(String msg) {
-        this.loadingMessage = msg;
-        repaint();
+    public void setLoadingMessage(String message) {
+        splash.loadingMessage = message;
+        splash.repaint();
     }
 
-    /**
-     * Overridden paint method.
-     */
-    @Override
-    public void paint(Graphics g) {
-        super.paint(g);
+    static final class SplashPanel extends JPanel {
+        private final String version;
+        private volatile String loadingMessage;
+        // Do not initialise IconManager: startup configuration may not have been loaded yet.
+        private final ImageIcon logo = new ImageIcon(ResourceLoader.getResourceAsURL(
+                "/images/mucommander/icon512_24.png"));
 
-        g.setFont(customFont);
+        SplashPanel(String version, String loadingMessage) {
+            this.version = version;
+            this.loadingMessage = loadingMessage;
+            setPreferredSize(new Dimension(620, 280));
+        }
 
-        // Display loading message in the lower left corner
-        int textX = LOADING_MSG_MARGIN_X;
-        int textY = getHeight() - LOADING_MSG_MARGIN_Y;
-
-        g.setColor(SHADOW_TEXT_COLOR);
-        g.drawString(loadingMessage, textX - 1, textY - 1);
-
-        g.setColor(TEXT_COLOR);
-        g.drawString(loadingMessage, textX, textY);
-
-        // Display version in the top right corner
-        // Get FontRenderContext instance to calculate text width and height
-        java.awt.font.FontRenderContext fontRenderContext = ((Graphics2D) g).getFontRenderContext();
-        java.awt.geom.Rectangle2D textBounds =
-                new java.awt.font.TextLayout(version, customFont, fontRenderContext).getBounds();
-
-        textX = getWidth() - (int) textBounds.getWidth() - VERSION_MARGIN_X;
-        textY = (int) textBounds.getHeight() + VERSION_MARGIN_Y;
-
-        g.setColor(SHADOW_TEXT_COLOR);
-        g.drawString(version, textX - 1, textY - 1);
-
-        g.setColor(TEXT_COLOR);
-        g.drawString(version, textX, textY);
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            super.paintComponent(graphics);
+            Graphics2D g = (Graphics2D) graphics.create();
+            try {
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+                g.setPaint(new GradientPaint(0, 0, new Color(46, 32, 22),
+                        getWidth(), getHeight(), new Color(24, 23, 24)));
+                g.fillRect(0, 0, getWidth(), getHeight());
+                g.drawImage(logo.getImage(), 32, 39, 176, 176, this);
+                g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 30));
+                g.setColor(new Color(255, 190, 65));
+                g.drawString(RuntimeConstants.APP_NAME, 232, 112);
+                g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 15));
+                g.setColor(new Color(241, 228, 209));
+                g.drawString("Version " + version, 234, 143);
+                g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 13));
+                g.setColor(new Color(187, 172, 151));
+                g.drawString("By " + RuntimeConstants.APP_AUTHOR, 234, 171);
+                g.drawString("Based on muCommander", 234, 193);
+                g.setColor(new Color(86, 65, 40));
+                g.drawLine(28, 228, getWidth() - 28, 228);
+                g.setColor(new Color(234, 213, 180));
+                g.drawString(loadingMessage == null ? "" : loadingMessage, 30, 255);
+            } finally {
+                g.dispose();
+            }
+        }
     }
 }

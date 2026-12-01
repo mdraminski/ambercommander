@@ -84,7 +84,7 @@ public class Shell32 {
      */
     private static void setCurrentProcessExplicitAppUserModelID() {
         try {
-            INSTANCE.SetCurrentProcessExplicitAppUserModelID(new WString("muCommander"));
+            INSTANCE.SetCurrentProcessExplicitAppUserModelID(new WString("AmberCommander"));
         } catch(Throwable e) {
             LOGGER.info("Failed to set Application ID", e);
         }

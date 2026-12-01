@@ -141,11 +141,11 @@ jar {
     } }
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     manifest {
-        attributes('Specification-Title': "muCommander",
-                'Specification-Vendor': "Arik Hadas",
+        attributes('Specification-Title': "AmberCommander",
+                'Specification-Vendor': "Michal Draminski",
                 'Specification-Version': project.version,
-                'Implementation-Title': "muCommander",
-                'Implementation-Vendor': "Arik Hadas",
+                'Implementation-Title': "AmberCommander",
+                'Implementation-Vendor': "Michal Draminski",
                 'Implementation-Version': revision,
                 'Build-Date': new Date().format('yyyyMMdd'),
                 'Build-Number': project.ext.release)

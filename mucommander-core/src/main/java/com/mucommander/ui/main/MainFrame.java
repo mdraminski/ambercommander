@@ -733,7 +733,7 @@ public class MainFrame implements LocationListener {
 
         // Add the application name to window title on all OSs except MAC
         if (!OsFamily.MAC_OS.isCurrent()) {
-            title += " - muCommander";
+            title += " - " + com.mucommander.RuntimeConstants.APP_NAME;
         }
 
         java.util.List<MainFrame> mainFrames = WindowManager.getMainFrames();

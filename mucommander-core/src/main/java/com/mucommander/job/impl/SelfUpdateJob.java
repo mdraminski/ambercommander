@@ -222,13 +222,13 @@ public class SelfUpdateJob extends CopyJob {
                 // Windows
                 if(OsFamily.WINDOWS.isCurrent()) {
                     // Look for a muCommander.exe launcher located in the same folder as the JAR file
-                    launcherFilter = new EqualsFilenameFilter("muCommander.exe", false);
+                    launcherFilter = new EqualsFilenameFilter("ambercommander.exe", false);
 
                 }
                 // Other platforms, possibly Unix/Linux
                 else {
                     // Look for a mucommander.sh located in the same folder as the JAR file
-                    launcherFilter = new EqualsFilenameFilter("mucommander.sh", false);
+                    launcherFilter = new EqualsFilenameFilter("ambercommander", false);
                 }
 
                 AbstractFile[] launcherFile = parent.ls(launcherFilter);

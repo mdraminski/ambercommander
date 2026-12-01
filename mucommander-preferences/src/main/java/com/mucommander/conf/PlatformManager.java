@@ -72,9 +72,9 @@ public class PlatformManager {
      * <p>
      * The default location varies by platform:
      * <ul>
-     *   <li>macOS: ~/Library/Preferences/muCommander</li>
+     *   <li>macOS: ~/Library/Preferences/AmberCommander</li>
      *   <li>Windows: %APPDATA%/muCommander</li>
-     *   <li>Linux/Unix: ~/.mucommander</li>
+     *   <li>Linux/Unix: ~/.ambercommander</li>
      * </ul>
      * </p>
      * @return the default preferences folder
@@ -86,20 +86,22 @@ public class PlatformManager {
 
         OsFamily osFamily = OsFamily.getCurrent();
         if (osFamily == OsFamily.MAC_OS) {
-            // macOS: ~/Library/Preferences/muCommander
-            prefsPath = userHome + "/Library/Preferences/muCommander";
+            // macOS: ~/Library/Preferences/AmberCommander
+            prefsPath = userHome + "/Library/Preferences/AmberCommander";
         } else if (osFamily == OsFamily.WINDOWS) {
             // Windows: %APPDATA%/muCommander
             String appData = System.getenv("APPDATA");
             if (appData != null && !appData.isEmpty()) {
-                prefsPath = appData + "/muCommander";
+                prefsPath = appData + "/AmberCommander";
             } else {
                 // Fallback if APPDATA is not set
-                prefsPath = userHome + "/muCommander";
+                prefsPath = userHome + "/AmberCommander";
             }
         } else {
-            // Linux/Unix: ~/.mucommander
-            prefsPath = userHome + "/.mucommander";
+            // Linux/Unix: ~/.ambercommander
+            String xdgConfigHome = System.getenv("XDG_CONFIG_HOME");
+            prefsPath = xdgConfigHome == null || xdgConfigHome.isEmpty()
+                    ? userHome + "/.ambercommander" : xdgConfigHome + "/ambercommander";
         }
 
         AbstractFile folder = FileFactory.getFile(prefsPath);

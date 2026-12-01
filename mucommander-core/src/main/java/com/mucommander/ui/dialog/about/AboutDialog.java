@@ -133,7 +133,9 @@ public class AboutDialog extends FocusDialog implements ActionListener {
             insertTitle(doc, "Version information");
 
             // VM information.
-            insertHeader(doc, "muCommander");
+            insertHeader(doc, RuntimeConstants.APP_NAME);
+            insertNormalString(doc, "AmberCommander author and maintainer: " + RuntimeConstants.APP_AUTHOR);
+            insertNormalString(doc, "Based on muCommander, with selected features adapted from trolCommander.");
             insertNormalString(doc,
                     "Version: " + String.format(Activator.portable ? "%s (%s)" : "%s",
                             RuntimeConstants.VERSION,

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=AmberCommander
+GenericName=File Manager
+Comment=Dual-pane file manager based on muCommander
+Comment[pl]=Dwupanelowy menedżer plików oparty na muCommanderze
+Exec=ambercommander %U
+Icon=ambercommander
+Terminal=false
+Categories=System;FileTools;FileManager;
+MimeType=inode/directory;
+StartupNotify=true
+StartupWMClass=ambercommander-AmberCommander

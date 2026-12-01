@@ -1,100 +1,35 @@
-# muCommander
+# AmberCommander
 
-[![Version](http://img.shields.io/badge/version-1.6.3-blue.svg?style=flat)](https://github.com/mucommander/mucommander/releases/tag/nightly)
-[![License](http://img.shields.io/badge/License-GPL-blue.svg)](http://www.gnu.org/copyleft/gpl.html)
-[![Build Status](https://github.com/mucommander/mucommander/actions/workflows/nightly.yml/badge.svg)](https://github.com/mucommander/mucommander/actions/workflows/nightly.yml)
-[![Coverity Scan](https://scan.coverity.com/projects/3642/badge.svg)](https://scan.coverity.com/projects/3642)
-[![GitHub Discussion](https://img.shields.io/github/discussions/mucommander/mucommander.svg)](https://github.com/mucommander/mucommander/discussions)
+<img src="branding/ambercommander.png" width="128" height="128" alt="AmberCommander">
 
-muCommander is a lightweight, cross-platform file manager with a dual-pane interface.
-It runs on any operating system with Java support (macOS, Windows, Linux, *BSD, Solaris...).
+AmberCommander is a dual-pane file manager for macOS, Windows, and Linux, maintained by **Michal Draminski**. It is based on [muCommander](https://github.com/mucommander/mucommander) and brings in selected features from [trolCommander](https://github.com/trol73/mucommander). AmberCommander has its own releases and development roadmap, with macOS as the primary platform and Windows and Linux support.
 
-Official website: https://www.mucommander.com
+[Releases](https://github.com/mdraminski/mucommander/releases) · [Changelog](CHANGELOG.md) · [Issue tracker](https://github.com/mdraminski/mucommander/issues)
 
-## Contribution
+## Features
 
+- Browse and manage files in two panels with tabs, bookmarks, and keyboard shortcuts.
+- Work with archives and remote locations using the protocols inherited from muCommander.
+- Use the integrated terminal and built-in file viewers.
+- Run **Show Folders Size** to calculate the sizes of all folders listed in the active panel, without marking them individually. Results appear in the existing Size column.
 
-There are several ways to contribute to muCommander:
+## Build and run
 
-- Found a bug or thinking about a useful feature that is missing? [File an issue](https://github.com/mucommander/mucommander/issues)
-- Want to fix a bug or implement a feature? We are using the standard [GitHub flow](https://guides.github.com/introduction/flow/): fork, make the changes, and submit a pull request. Changes are merged to the *master* branch. See the next section for tips for developing muCommander.
-- If you happen to speak a language that muCommander is not available in or able to improve existing translations, you can help translate the interface, see more details [here](https://github.com/mucommander/mucommander/wiki/Translate).
+Use Git and JDK 21 to build AmberCommander 0.1.0 with the Gradle wrapper.
 
-If you want to get involved in muCommander or have any question or issue to discuss, you are more than welcome to join [GitHub Discussions](https://github.com/mucommander/mucommander/discussions).  
-
-## Development
-
-### Prerequisites
-
-  - Java Development Kit (JDK) 11 or later
-  - Git
-
-
-### Forks and pull requests
-
-If you would like to contribute code, it is required to fork the repository and submit a [pull request](https://help.github.com/en/articles/about-pull-requests).
-Within pull requests, it is possible to review, discuss, and improve the changes until they are ready for production. 
-
-### Code Editing
-After cloning the source code repository from GitHub, you would probably want to import the project to an Integrated Development Environment (IDE) such as Eclipse or IntelliJ.
-
-The code repository of muCommander is comprised of a main project that contains its core functionality and several sub-projects. These projects are Gradle projects. Most of the popular IDEs today allow you to import Gradle projects out-of-the-box or via an IDE plugin. By importing the main project that is located at the root directory of the repository you will get all the required code in the IDE.
-
-### How to Run
-The use of the Gradle wrapper significantly simplifies the build from the command line. The following commands can be invoked from the root directory of the repository with no further installation.
-
-You can run the application by typing:
-```
+```sh
 ./gradlew run
+./gradlew test
 ```
 
-It is recommended to run the following command when getting an unclear compilation error, or to be sure running the just modified code:
-```
-./gradlew clean run
-```    
+On Windows, use `gradlew.bat`. To package the application on the target operating system, use `dmg` on macOS, `msi` on Windows, or `deb`, `rpm`, and `tgz` on Linux. Native installers use the matching Java runtime and platform packaging tools. See the [upstream packaging notes](https://github.com/mucommander/mucommander/wiki/Packaging) for background.
 
-You can also run directly from within you IDE by executing gradlew `run` task.
+AmberCommander stores settings separately from muCommander. Use `--preferences <folder>` to select an alternate settings directory.
 
+## Contributing
 
-### How to Debug
-In order to debug muCommander, you need to add `-Pdebug=PORT_NUMBER` while running muComander. To control whether you want suspend JVM or not, please use `-Psuspend=n|y` parameter (suspend=y is a default).
-Example of running muCommander in debug mode:
-```
-./gradlew run -Pdebug=5005 -Psuspend=n
-```
-Then, you can run a debugger that connects to this port using your favorite IDE (see [an example for doing this with IntelliJ](https://github.com/mucommander/mucommander/wiki/Debug-from-IntelliJ)).
+Open issues and pull requests in the [AmberCommander fork](https://github.com/mdraminski/mucommander). Describe what changed and how you verified it. Record user-visible changes under **Unreleased** in the changelog once they are implemented.
 
+## Credits and license
 
-### Packaging
-The creation of a DMG file for macOS (produced in build/distributions):
-```
-./gradlew clean dmg -PskipDmgSign -Parch=[x86_64|aarch64]
-```
-
-Note: as the application is not signed, the following error may appear when trying to start it on macOS: "muCommander damaged and cannot be opened".
-This can be solved by executing: `sudo xattr -r -d com.apple.quarantine /Applications/muCommander.app`
-
-The creation of an EXE file for Windows (produced in build/launch4j):
-```
-./gradlew clean createExe
-```
-
-The creation of TGZ distribution for Linux/Unix (produced in build/distributions):
-```
-./gradlew clean tgz
-```
-
-The creation of RPM distribution for Red Hat Linux flavors:
-```
-./gradlew clean rpm
-```
-
-The creation of DEB distribution for Debian Linux flavors:
-```
-./gradlew clean deb
-```
-
-More packaging options are described in [our wiki](https://github.com/mucommander/mucommander/wiki/Packaging).
-
-### Powered by
-[![JetBrains logo.](https://resources.jetbrains.com/storage/products/company/brand/logos/jetbrains.svg)](https://jb.gg/OpenSourceSupport)
+Michal Draminski maintains AmberCommander. Thanks to the muCommander contributors for the foundation and to Oleg Trifonov and the trolCommander contributors for the features adapted from their project. See [LICENSE](LICENSE) for GPL v3 and third-party notices.

@@ -1,3 +1,8 @@
+AmberCommander is an independent fork based on muCommander, maintained by Michal Draminski.
+It incorporates selected features from trolCommander and has its own development roadmap.
+Project: https://github.com/mdraminski/mucommander
+Original authors and third-party license notices are retained below.
+
 
            _____                           _
  _____ _ _|     |___ _____ _____ ___ ___ _| |___ ___
@@ -6,28 +11,28 @@
 
 
 ------------------
-muCommander v1.6.3
+AmberCommander v0.1.0
 ------------------
 
-muCommander is a lightweight, cross-platform file manager with a dual-pane interface.
+AmberCommander is a lightweight, cross-platform file manager with a dual-pane interface.
 It runs on any operating system with Java support (macOS, Windows, Linux, *BSD, Solaris...).
 
-Please visit the muCommander project page on GitHub (https://github.com/mucommander) to ask questions,
+Please visit the AmberCommander project page on GitHub (https://github.com/mdraminski/mucommander) to ask questions,
 suggest features, report a bug or browse documentation. Your feedback is always welcome!
 
-Official website: https://www.mucommander.com
+Project website: https://github.com/mdraminski/mucommander
 
 
 Requirements
 ------------
 
-It is recommended to install muCommander from a package that comes with Java Runtime
+It is recommended to install AmberCommander from a package that comes with Java Runtime
 Environment (JRE). The version of JRE that is included for macOS (dmg), Windows (msi) and
-Linux  (rpm / deb), in this version of muCommander is 25.
+Linux  (rpm / deb), in this version of AmberCommander is 25.
 
 However, in case the included JRE is not supported on your machine, you can check the
 noarch-dmg, portable, or tgz packages that require Java 11+ to be installed separately.
-If you are having problems launching muCommander from these packages, make sure the JAVA_HOME
+If you are having problems launching AmberCommander from these packages, make sure the JAVA_HOME
 environment variable points to the directory where your Java runtime is installed.
 
 
@@ -59,8 +64,8 @@ Known issues:
 - Need to enable NTLM authentication manually in order to authenticate to Samba >= 4.5. This is done by adding 'ntlm auth = yes' to smb.conf.
 - macOS: issues with browsing Documents/Desktop/Downloads may be solved by resetting Security and Privacy settings.
   See https://github.com/mucommander/mucommander/wiki/Reset-Security-&-Privacy-Settings-on-macOS for more details.
-- macOS: muCommander may not start on older versions of macOS due to incompatibility of the bundled JRE.
-- macOS: "Do you want the application "muCommander.app" to accept incoming network connections?" dialog keeps popping
+- macOS: AmberCommander may not start on older versions of macOS due to incompatibility of the bundled JRE.
+- macOS: "Do you want the application "AmberCommander.app" to accept incoming network connections?" dialog keeps popping
   up on startup even if the dialog has been previously accepted (ticket #339), when 'Bonjour' support is enabled.
 - macOS: some keyboard shortcuts may conflict with global system shortcuts.
 - Installing the deb package on Debian < 12 fails with: "error: archive ... uses unknown compression for member 'control.tar.zst', giving up".
@@ -69,10 +74,10 @@ Known issues:
 License
 -------
 
-muCommander is released under the terms of the GNU General Public License.
-Please refer to the 'license.txt' file bundled with muCommander.
+AmberCommander is released under the terms of the GNU General Public License.
+Please refer to the 'license.txt' file bundled with AmberCommander.
 
-muCommander uses the following great third party works :
+AmberCommander uses the following great third party works :
 
 - the Gradle library released under the Apache License.
  Gradle can be found at http:/gradle.org .
@@ -150,7 +155,7 @@ Many thanks to all active and past contributors (https://github.com/mucommander/
 Command Line Interface
 ----------------------
 
-muCommander comes with a few command line switches.
+AmberCommander comes with a few command line switches.
 The following options are available:
  -a FILE, --assoc FILE             Load associations from FILE.
  -b FILE, --bookmarks FILE         Load bookmarks from FILE.
@@ -171,7 +176,7 @@ The following options are available:
  -w, --fail-on-warnings            Quits when a warning is encountered during
                                    the boot process.
 
-In addition to these, muCommander will interpret anything that comes after the last switch as a URI and load it in
+In addition to these, AmberCommander will interpret anything that comes after the last switch as a URI and load it in
 its windows.
 So for example:
 
@@ -188,6 +193,6 @@ Will:
 Documentation
 -------------
 
-Documentation on how to use, customize and extend muCommander is available at:
+Documentation on how to use, customize and extend AmberCommander is available at:
 https://github.com/mucommander/mucommander/wiki
 

@@ -17,6 +17,9 @@
 
 package com.mucommander.ui.dialog.startup;
 
+import com.mucommander.RuntimeConstants;
+import com.mucommander.ui.icon.IconManager;
+
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.Frame;
@@ -150,6 +153,12 @@ public class InitialSetupDialog extends FocusDialog implements ActionListener {
         JPanel    okPanel;
 
         mainPanel   = new YBoxPanel();
+        JLabel branding = new JLabel(RuntimeConstants.APP_NAME,
+                IconManager.getIcon(IconManager.MUCOMMANDER_ICON_SET, "icon48_24.png"), JLabel.LEADING);
+        branding.setIconTextGap(12);
+        branding.setFont(branding.getFont().deriveFont(java.awt.Font.BOLD, 20f));
+        mainPanel.add(branding);
+        mainPanel.addSpace(12);
         mainPanel.add(new JLabel(Translator.get("setup.intro")));
         mainPanel.addSpace(10);
         mainPanel.add(createThemePanel());

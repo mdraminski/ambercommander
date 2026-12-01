@@ -26,6 +26,12 @@ import org.junit.jupiter.api.Test;
  */
 public class TranslatorTest {
 
+    @Test
+    public void brandsTemplatesWithoutChangingUserPaths() {
+        org.junit.jupiter.api.Assertions.assertEquals("AmberCommander: /tmp/muCommander",
+                Translator.get("branding", "/tmp/muCommander"));
+    }
+
     /**
      * Initializes the Translator.
      */
