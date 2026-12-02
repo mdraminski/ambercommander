@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" stroke-linecap="round" stroke-linejoin="round">
+  <defs><mask id="eye-space" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32"><rect width="32" height="32" fill="#fff"/><path d="M14 21Q21.3 12 28.6 21Q21.3 30 14 21Z" stroke="#000" fill="#000" stroke-width="4.7" /></mask></defs>
+  <g mask="url(#eye-space)"><path d="M6.5 26.5A2.5 2.5 0 0 1 4 24V7A2.5 2.5 0 0 1 6.5 4.5H16.5L23 11V24A2.5 2.5 0 0 1 20.5 26.5Z" stroke="currentColor" fill="none" stroke-width="2.15" /><path d="M16.5 4.5V9.5A1.5 1.5 0 0 0 18 11H23" stroke="currentColor" fill="none" stroke-width="1.75" /></g>
+  <path d="M14 21Q21.3 12 28.6 21Q21.3 30 14 21Z" stroke="currentColor" fill="none" stroke-width="2" />
+  <circle cx="21.3" cy="21" r="2.1" fill="currentColor"/>
+</svg>

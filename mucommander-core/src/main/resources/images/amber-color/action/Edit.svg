@@ -1,0 +1,12 @@
+<!-- Based on Lucide 0.468.0, file-pen-line.svg -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
+     stroke-linecap="round" stroke-linejoin="round">
+  <path d="M18 5l-2.414-2.414A2 2 0 0 0 14.172 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" fill="#e1effc"/>
+  <path d="M18 5l-2.414-2.414A2 2 0 0 0 14.172 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2M8 18h1"
+        fill="none" stroke="#597897" stroke-width="1.7"/>
+  <g transform="translate(5.5 3.8) scale(.56)">
+    <path d="m6 21 15-15 6 6-15 15-7 1Z" fill="#ffd470" stroke="#60390f" stroke-width="1.6" />
+    <path d="m21 6 2-2 6 6-2 2Z" fill="#ffafa3" stroke="#852f38" stroke-width="1.6" />
+    <path d="m9 22 12-12" fill="none" stroke="#60390f" stroke-width="1.4" />
+  </g>
+</svg>

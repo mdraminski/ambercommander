@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
+     fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <mask id="badge-cutout" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+      <rect width="24" height="24" fill="white" stroke="none" />
+      <path d="M11.15 12.5H17l1.8 1.8H24V24H10.7Z" fill="black" stroke="none" />
+    </mask>
+  </defs>
+  <g mask="url(#badge-cutout)">
+    <path d="M5.6 8.8l1 11.1A1.7 1.7 0 0 0 8.3 21.5h7.4a1.7 1.7 0 0 0 1.7-1.6l1-11.1" />
+    <path d="M9 5.7V3.6h6v2.1" />
+    <rect x="3.5" y="5.8" width="17" height="3" rx="1" />
+  </g>
+  <g stroke-width="1.4">
+    <path d="M12.5 20.1v-5.2a1.1 1.1 0 0 1 1.1-1.1h2.5l1.6 1.6h3.5a1 1 0 0 1 1 1v1.2" />
+    <path d="M14.1 17.4h8.1a.65.65 0 0 1 .6.9l-1.15 3a1 1 0 0 1-.95.65h-8.3a.55.55 0 0 1-.52-.74l1.35-3.25a.94.94 0 0 1 .87-.56Z" />
+  </g>
+</svg>
