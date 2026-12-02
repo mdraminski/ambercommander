@@ -1,4 +1,4 @@
-name: AmberCommander 0.1.0 test build
+name: AmberCommander 0.1.0 macOS ARM64 retry
 
 on:
   push:

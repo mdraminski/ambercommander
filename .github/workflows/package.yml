@@ -76,12 +76,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {platform: macos, arch: aarch64, runner: macos-15, java_arch: aarch64}
-          - {platform: macos, arch: x86_64, runner: macos-15-intel, java_arch: x64}
-          - {platform: linux, arch: aarch64, runner: ubuntu-22.04-arm, java_arch: aarch64}
-          - {platform: linux, arch: x86_64, runner: ubuntu-22.04, java_arch: x64}
-          - {platform: windows, arch: aarch64, runner: windows-11-arm, java_arch: aarch64}
-          - {platform: windows, arch: x86_64, runner: windows-2025, java_arch: x64}
+          - {platform: macos, arch: aarch64, runner: macos-26, java_arch: aarch64}
     runs-on: ${{ matrix.runner }}
     env:
       ARCH: ${{ matrix.arch }}
@@ -213,41 +208,13 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
 
+      - name: Record DMG checksum
+        shell: bash
+        working-directory: release-assets
+        run: shasum -a 256 ./*.dmg > SHA256SUMS-macos-aarch64.txt
+
       - uses: actions/upload-artifact@v4
         with:
           name: ambercommander-${{ matrix.platform }}-${{ matrix.arch }}
           path: release-assets/*
-          if-no-files-found: error
-
-  checksums:
-    needs: [verify, packages]
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: ambercommander-*
-          path: release-assets
-          merge-multiple: true
-
-      - name: Calculate SHA-256 checksums
-        shell: bash
-        env:
-          ASSET_NAME: ambercommander-${{ needs.verify.outputs.version }}${{ !inputs.stable && '-nightly' || '' }}
-        run: |
-          (
-            cd release-assets
-            name="$ASSET_NAME"
-            assets=(
-              "$name"-macos-{aarch64,x86_64}.dmg
-              "$name"-linux-{aarch64,x86_64}.{deb,rpm,tgz}
-              "$name"-windows-x86_64.msi
-              "$name"-windows-aarch64.zip
-            )
-            sha256sum -- "${assets[@]}" > SHA256SUMS.txt
-          )
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ambercommander-checksums
-          path: release-assets/SHA256SUMS.txt
           if-no-files-found: error
