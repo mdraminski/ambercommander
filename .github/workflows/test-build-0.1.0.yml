@@ -1,0 +1,16 @@
+name: AmberCommander 0.1.0 test build
+
+on:
+  push:
+    branches: ['ambercommander/ci-test-0.1.0-08f04ac']
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    uses: ./.github/workflows/package.yml
+    with:
+      expected-version: '0.1.0'
+      stable: true
+      sign-macos: false
