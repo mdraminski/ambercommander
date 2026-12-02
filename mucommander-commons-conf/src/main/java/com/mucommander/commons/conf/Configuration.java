@@ -1100,8 +1100,14 @@ public class Configuration {
      * @param event event to propagate.
      */
     private void triggerEvent(ConfigurationEvent event) {
-        for(ConfigurationListener listener : LISTENERS.keySet())
+        // Callbacks can add or remove listeners. Snapshot the weak keys under the map's lock.
+        ConfigurationListener[] listeners;
+        synchronized (LISTENERS) {
+            listeners = LISTENERS.keySet().toArray(ConfigurationListener[]::new);
+        }
+        for (ConfigurationListener listener : listeners) {
             listener.configurationChanged(event);
+        }
     }
 
 

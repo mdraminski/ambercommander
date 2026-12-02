@@ -27,7 +27,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.mucommander.commons.conf.Configuration;
-import com.mucommander.commons.file.AbstractFile;
 import com.mucommander.commons.file.FileURL;
 import com.mucommander.snapshot.MuSnapshot;
 import com.mucommander.ui.event.LocationEvent;
@@ -47,21 +46,17 @@ import com.mucommander.ui.main.MainFrame;
 public class GlobalLocationHistory implements LocationListener {
 	private static final Logger LOGGER = LoggerFactory.getLogger(GlobalLocationHistory.class);
 	
-	/** Singleton instance */
-	private final static GlobalLocationHistory instance = new GlobalLocationHistory();
-	
 	/** Locations that were accessed */
-	private Set<FileURL> history = new LinkedHashSet<FileURL>();
+	private final Set<FileURL> history = new LinkedHashSet<>();
 	
 	/** Maximum number of location that would be saved */
 	private static final int MAX_CAPACITY = 100;
 	
-	/**
-	 * Private Constructor
-	 */
-	private GlobalLocationHistory() {
-		Configuration snapshot = MuSnapshot.getSnapshot();
+	private static class SharedHistory {
+		private static final GlobalLocationHistory INSTANCE = new GlobalLocationHistory(MuSnapshot.getSnapshot());
+	}
 
+	GlobalLocationHistory(Configuration snapshot) {
 		// Restore the global history from last run
 		int nbLocations = snapshot.getIntegerVariable(MuSnapshot.getRecentLocationsCountVariable());
     	for (int i=0; i<nbLocations; ++i) {
@@ -72,7 +67,7 @@ public class GlobalLocationHistory implements LocationListener {
             }
 
 			try {
-				history.add(FileURL.getFileURL(filePath));
+				remember(FileURL.getFileURL(filePath));
 			} catch (MalformedURLException e) {
 				LOGGER.debug("Got invalid URL from the snapshot file: " + filePath, e);
 			}
@@ -85,16 +80,15 @@ public class GlobalLocationHistory implements LocationListener {
 	 * @return Singleton instance of this class
 	 */
 	public static final GlobalLocationHistory Instance() {
-		return instance;
+		return SharedHistory.INSTANCE;
 	}
 
 	/**
-	 * Returns all the tracked locations as a {@link Set} of {@link AbstractFile}
-	 * The locations are turned in a reverse insertion-order, that means that the last accessed location would be the first  
+	 * Returns a snapshot of the tracked locations from least to most recently accessed.
 	 * 
 	 * @return all the tracked locations
 	 */
-	public List<FileURL> getHistory() {
+	public synchronized List<FileURL> getHistory() {
 		return new ArrayList<>(history);
 	}
 	
@@ -104,7 +98,7 @@ public class GlobalLocationHistory implements LocationListener {
 	 * @param folderURL the URL to check
 	 * @return true if a file that matches the given URL exists in the global history, false otherwise.
 	 */
-	public boolean contains(FileURL folderURL) {
+	public synchronized boolean contains(FileURL folderURL) {
 		return history.contains(folderURL);
 	}
 	
@@ -113,17 +107,17 @@ public class GlobalLocationHistory implements LocationListener {
 	///////////////////////
 	
 	public void locationChanged(LocationEvent locationEvent) {
-		FileURL file = locationEvent.getFolderURL();
-		
-		// remove the new location from the history as it should be put 
-		// at the end of the list to preserve the insertion order of the history
-		boolean alreadyExists = history.remove(file);
-		
-		// ensure that we won't cross the maximum number of saved locations
-		if (!alreadyExists && history.size() == MAX_CAPACITY)
+		remember(locationEvent.getFolderURL());
+	}
+
+	private synchronized void remember(FileURL location) {
+		if (location == null)
+			return;
+
+		// Move revisited locations to the end and evict the oldest entry when full.
+		history.remove(location);
+		if (history.size() == MAX_CAPACITY)
 			history.remove(history.iterator().next());
-		
-		// add the location as last one in the history
-		history.add(locationEvent.getFolderURL());
+		history.add(location);
 	}
 }
