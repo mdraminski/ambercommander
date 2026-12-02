@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Bug reports.** The **AmberCommander version** field in **Report a Bug…** includes the build’s short Git commit SHA when available.
+
 ## 0.1.0
 
 The first AmberCommander release for macOS, Windows, and Linux. It builds on muCommander, brings back selected trolCommander features, and introduces its own interface, settings, and release versioning.

@@ -38,6 +38,10 @@ public class ReportBugAction extends OpenURLInBrowserAction {
     public ReportBugAction(MainFrame mainFrame, Map<String,Object> properties) {
         super(mainFrame, properties);
         var version = RuntimeConstants.VERSION + (Activator.portable ? " (portable)" : "");
+        var commit = RuntimeConstants.GIT_HASH;
+        if (!commit.isBlank() && !"?".equals(commit)) {
+            version += " (build " + commit.substring(0, Math.min(7, commit.length())) + ")";
+        }
         var javaVersion = System.getProperty("java.version") + " (" + System.getProperty("java.vendor") + ")";
         var osVersion = System.getProperty("os.name") + " " + System.getProperty("os.version")
                 + " (" + System.getProperty("os.arch") + ")";
