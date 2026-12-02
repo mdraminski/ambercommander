@@ -1,5 +1,5 @@
 name: Bug Report
-description: File a bug report for muCommander
+description: Report a problem with AmberCommander
 title: "[Bug] "
 labels: ["bug"]
 body:
@@ -8,20 +8,19 @@ body:
       value: |
         Thanks for taking the time to fill out this bug report!
   - type: checkboxes
-    id: exisitng-issue
+    id: existing-issue
     attributes:
       label: Is there an existing issue for this?
-      description: Please [search](https://github.com/mucommander/mucommander/issues?q=) to see if an issue already exists for the bug you encountered, including the closed ones.
+      description: Search [AmberCommander issues](https://github.com/mdraminski/mucommander/issues?q=is%3Aissue), including closed reports.
       options:
       - label: I have searched the existing issues (including the closed ones)
         required: true
   - type: textarea
-    id: what-happend
+    id: description
     attributes:
       label: Description
       description: A clear and concise description of what the bug is
       placeholder: When I did this all of sudden...
-      value:
     validations:
       required: true
   - type: textarea
@@ -30,7 +29,6 @@ body:
       label: Steps to reproduce
       description: Specific steps to reproduce
       placeholder: Go to... Click on...
-      value:
     validations:
       required: true
   - type: textarea
@@ -39,7 +37,6 @@ body:
       label: Expected behavior
       description: A clear and concise description of what you expected to happen.
       placeholder: It should appear this and this
-      value:
     validations:
       required: true
   - type: textarea
@@ -48,7 +45,6 @@ body:
       label: Actual behavior
       description: What actually happens
       placeholder: But actually this or that appeared
-      value:
     validations:
       required: true
   - type: textarea
@@ -57,43 +53,35 @@ body:
       label: Screenshots?
       description: Add a screenshot if it helps explain the problem.
       placeholder: Oh, I will try to take some screenshots...
-      value:
     validations:
       required: false
   - type: textarea
     id: version
     attributes:
-      label: muCommander version
-      description: What version of muCommander are you running?
-      placeholder: Go to About of muCommander and copy-paste the version
-      value:
+      label: AmberCommander version
+      description: Copy the version and build from About AmberCommander.
+      placeholder: 0.1.0, followed by the build if available
     validations:
       required: true
   - type: textarea
     id: java-version
     attributes:
       label: Java version
-      description: What version of Java muCommander is using?
-      placeholder: Go to About of muCommander and copy-paste the Java information
-      value:
+      description: Copy the Java version and vendor from About AmberCommander → System.
     validations:
       required: true
   - type: textarea
     id: os-version
     attributes:
-      label: Operating System type and version
-      description: What type and version of Operating System you are running muCommander on?
-      placeholder: Go to About of muCommander and copy-paste the OS information
-      value:
+      label: Operating system and architecture
+      description: Copy the OS name, version, and architecture from About AmberCommander → System.
     validations:
       required: true
   - type: textarea
     id: logs
     attributes:
-      label: Relevant log output
-      description: Please copy and paste any relevant log output.
-      placeholder: Go to Help->Debug console and copy-paste the information (please remove any personal information if there is any)
+      label: Relevant log output (optional)
+      description: Open Help → Debug Console, review the relevant lines, and remove private information such as paths and server names before pasting.
       render: shell
-      value:
     validations:
       required: false

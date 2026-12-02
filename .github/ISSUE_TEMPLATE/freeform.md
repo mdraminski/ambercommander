@@ -1,10 +1,12 @@
 ---
-name: Freeform issue template
-about: Describe the issue for muCommander - please provide everything that could be useful, like logs, muCommander version, OS version, java version etc
+name: Other Issue
+about: Describe an AmberCommander issue that does not fit the bug or feature form
 title: ''
 labels: ''
 assignees: ''
 
 ---
+
+Describe the issue and include your AmberCommander version and operating system if relevant.
 
 

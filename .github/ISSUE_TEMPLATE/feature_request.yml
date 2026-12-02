@@ -1,5 +1,5 @@
-name: Feature request
-description: Suggest an enhancement for muCommander
+name: Feature Request
+description: Suggest an improvement for AmberCommander
 title: "[Enhancement] "
 labels: ["enhancement"]
 body:
@@ -10,8 +10,8 @@ body:
   - type: textarea
     id: expectations
     attributes:
-      label: Description
-      description: A clear and concise description of the feature you would like to see
+      label: Proposed improvement
+      description: Describe the task you want to accomplish and how AmberCommander could help.
       placeholder: I wish that...
     validations:
       required: true

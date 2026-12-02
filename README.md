@@ -2,34 +2,64 @@
 
 <img src="branding/ambercommander.png" width="128" height="128" alt="AmberCommander">
 
-AmberCommander is a dual-pane file manager for macOS, Windows, and Linux, maintained by **Michal Draminski**. It is based on [muCommander](https://github.com/mucommander/mucommander) and brings in selected features from [trolCommander](https://github.com/trol73/mucommander). AmberCommander has its own releases and development roadmap, with macOS as the primary platform and Windows and Linux support.
+AmberCommander is a dual-pane file manager for macOS, Windows, and Linux, with development focused on macOS. It builds on [muCommander](https://github.com/mucommander/mucommander), brings back selected [trolCommander](https://github.com/trol73/mucommander) features, and adds tools for previewing, comparing, and organizing files.
 
-[Releases](https://github.com/mdraminski/mucommander/releases) · [Changelog](CHANGELOG.md) · [Issue tracker](https://github.com/mdraminski/mucommander/issues)
+[Releases](https://github.com/mdraminski/mucommander/releases) · [User Guide](docs/USER_GUIDE.md) · [Changelog](CHANGELOG.md) · [Issue tracker](https://github.com/mdraminski/mucommander/issues)
+
+## Project Origins
+
+I used muCommander and trolCommander on several computers over many years. I’m grateful to the authors and both communities for building, improving, and supporting the tools I relied on. When trolCommander development largely stopped and the features I was waiting for in muCommander took time to arrive, I saw an opportunity to build on both projects.
+
+I’m a longtime Java developer from Poland. I started my own muCommander fork to bring back features I missed and build tools that make my daily work easier. Modern AI tools help me develop and maintain the fork quickly and independently. I’m building AmberCommander for my own daily use and sharing it with anyone who enjoys the same way of working.
+
+The name **AmberCommander** comes from Baltic amber, often called *the gold of the north*. It’s a nod to Poland’s Baltic coast and to the country I’m proud to call home.
 
 ## Features
 
-- Browse and manage files in two panels with tabs, bookmarks, and keyboard shortcuts.
-- Work with archives and remote locations using the protocols inherited from muCommander.
-- Use the integrated terminal and built-in file viewers.
-- Run **Show Folders Size** to calculate the sizes of all folders listed in the active panel, without marking them individually. Results appear in the existing Size column.
+- **Dual-pane file management.** Work with tabs, bookmarks, archives, and remote locations from the same window.
+- **Quick View and Thumbnails view.** Preview text, formatted Markdown, images, and PDFs in the other panel, or browse local image and PDF thumbnails in a resizable grid.
+- **Folder sizes and properties.** Fill the **Size** column with **Calc folder sizes**, or open **Properties** for a **Size Breakdown** and available permission details.
+- **File tools.** Compare files by content or in an external diff tool, open the integrated terminal, manage symbolic links, and follow background copy progress from the status bar.
+- **Themes and icons.** Choose Amber Dark, Amber Light, or Commander Classic, and switch between the scalable **AmberFlat** and **AmberColor** icon sets.
 
-## Build and run
+![AmberCommander on macOS showing Thumbnails view beside the detailed file list](docs/images/ambercommander-thumbnails-macos.png)
 
-Use Git and JDK 21 to build AmberCommander 0.1.0 with the Gradle wrapper.
+## Installation
+
+AmberCommander 0.1.0 is in development. When it is published, choose a package for your operating system and processor from [Releases](https://github.com/mdraminski/mucommander/releases).
+
+- **macOS.** Open the disk image and drag AmberCommander to **Applications**. If you have a ZIP package, extract it first.
+- **Windows.** Run the MSI installer and open AmberCommander from the Start menu.
+- **Linux.** Install a DEB or RPM package with your package manager, or extract the TGZ and run the `ambercommander` launcher.
+
+AmberCommander stores settings separately from muCommander. See the [User Guide](docs/USER_GUIDE.md) for installation details and keyboard shortcuts.
+
+## Build from source
+
+Use Git and JDK 21. From a checkout of this repository, use the Gradle wrapper to run the application and its tests.
 
 ```sh
 ./gradlew run
 ./gradlew test
 ```
 
-On Windows, use `gradlew.bat`. To package the application on the target operating system, use `dmg` on macOS, `msi` on Windows, or `deb`, `rpm`, and `tgz` on Linux. Native installers use the matching Java runtime and platform packaging tools. See the [upstream packaging notes](https://github.com/mucommander/mucommander/wiki/Packaging) for background.
+On Windows, use `gradlew.bat run` and `gradlew.bat test`. To start with a separate preferences directory, pass `--preferences <folder>` to AmberCommander.
 
-AmberCommander stores settings separately from muCommander. Use `--preferences <folder>` to select an alternate settings directory.
+### Package the application
+
+Build on the target operating system. Run `git submodule update --init jre` to fetch the pinned runtime images, or pass `-PruntimeImage=/path/to/runtime` to use an existing image for the target system and architecture.
+
+- **macOS.** Use `macAppImage` for `build/AmberCommander.app` or `dmg` for a disk image. For example, `./gradlew macAppImage -Parch=aarch64 -PskipDmgSign` builds an Apple Silicon app for local testing.
+- **Windows.** Use `gradlew.bat msi`.
+- **Linux.** Use the `deb`, `rpm`, or `tgz` task for the package you need.
+
+See the [upstream packaging notes](https://github.com/mucommander/mucommander/wiki/Packaging) for platform tooling and background.
 
 ## Contributing
 
-Open issues and pull requests in the [AmberCommander fork](https://github.com/mdraminski/mucommander). Describe what changed and how you verified it. Record user-visible changes under **Unreleased** in the changelog once they are implemented.
+- **Report a bug or suggest a feature.** For a bug report, include the AmberCommander version, operating system, steps to reproduce, and what you expected to happen. For a feature request, describe the workflow you want to improve. [Issue tracker](https://github.com/mdraminski/mucommander/issues)
+- **Open a pull request.** Describe the change and how you verified it. Record user-visible changes under **Unreleased** in the [changelog](CHANGELOG.md). [AmberCommander pull requests](https://github.com/mdraminski/mucommander/pulls)
 
 ## Credits and license
 
-Michal Draminski maintains AmberCommander. Thanks to the muCommander contributors for the foundation and to Oleg Trifonov and the trolCommander contributors for the features adapted from their project. See [LICENSE](LICENSE) for GPL v3 and third-party notices.
+**Michal Draminski** maintains AmberCommander. Thanks to the muCommander contributors for the foundation and to Oleg Trifonov and the trolCommander contributors for the features adapted from their project. See [LICENSE](LICENSE) for GPL v3 and third-party notices.
