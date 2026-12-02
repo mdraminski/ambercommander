@@ -2,7 +2,7 @@ name: AmberCommander release
 
 on:
   push:
-    tags: ['v0.1.0']
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch:
 
 permissions:
@@ -12,15 +12,11 @@ concurrency:
   group: ambercommander-release-${{ github.ref }}
   cancel-in-progress: false
 
-env:
-  RELEASE_TAG: v0.1.0
-  RELEASE_VERSION: '0.1.0'
-
 jobs:
   packages:
     uses: ./.github/workflows/package.yml
     with:
-      expected-version: '0.1.0'
+      version-tag: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
       stable: true
       sign-macos: ${{ github.event_name == 'push' }}
     secrets:
@@ -32,11 +28,14 @@ jobs:
       MACOS_TEAM_ID: ${{ secrets.MACOS_TEAM_ID }}
 
   release-draft:
-    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.1.0'
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     needs: packages
     runs-on: ubuntu-22.04
     permissions:
       contents: write
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+      RELEASE_VERSION: ${{ needs.packages.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
