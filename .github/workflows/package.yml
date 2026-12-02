@@ -70,13 +70,156 @@ jobs:
       - name: Run unit tests
         run: ./gradlew test
 
-  packages:
+  apple-silicon:
     needs: verify
     strategy:
       fail-fast: false
       matrix:
         include:
           - {platform: macos, arch: aarch64, runner: macos-26, java_arch: aarch64}
+    runs-on: ${{ matrix.runner }}
+    env:
+      ARCH: ${{ matrix.arch }}
+      VERSION: ${{ needs.verify.outputs.version }}
+      BUILD_KIND: ${{ inputs.stable && 'release' || 'snapshot' }}
+      ASSET_NAME: ambercommander-${{ needs.verify.outputs.version }}${{ !inputs.stable && '-nightly' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: e6b0041a8e02041d3f3684079df31a9d78ad5e50
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: microsoft
+          java-version: '21'
+          architecture: ${{ matrix.java_arch }}
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build bundled Java 21 runtime
+        shell: bash
+        run: jlink --add-modules ALL-MODULE-PATH --strip-debug --no-header-files --no-man-pages --output build/release-runtime
+
+      - name: Import Apple Developer ID certificate
+        if: matrix.platform == 'macos' && inputs.sign-macos
+        uses: apple-actions/import-codesign-certs@v3
+        with:
+          p12-file-base64: ${{ secrets.MACOS_CERTIFICATE }}
+          p12-password: ${{ secrets.MACOS_CERTIFICATE_PWD }}
+
+      - name: Build macOS DMG
+        if: matrix.platform == 'macos'
+        shell: bash
+        env:
+          MACOS_IDENTITY: ${{ secrets.MACOS_IDENTITY }}
+          SIGN_MACOS: ${{ inputs.sign-macos }}
+        run: |
+          signing=(-PskipDmgSign)
+          if [[ "$SIGN_MACOS" == true ]]; then
+            : "${MACOS_IDENTITY:?Configure the Apple Developer ID identity for signed builds}"
+            signing=("-Pidentity=$MACOS_IDENTITY")
+          fi
+          release=()
+          if [[ "$BUILD_KIND" == release ]]; then release=(-PstableRelease); fi
+          ./gradlew dmg "${release[@]}" "-Parch=$ARCH" -PruntimeImage=build/release-runtime "${signing[@]}"
+          mkdir -p release-assets
+          mv "build/distributions/ambercommander-$VERSION-$BUILD_KIND-$ARCH.dmg" \
+            "release-assets/$ASSET_NAME-macos-$ARCH.dmg"
+
+      - name: Sign, notarize and staple the DMG
+        if: matrix.platform == 'macos' && inputs.sign-macos
+        shell: bash
+        env:
+          MACOS_IDENTITY: ${{ secrets.MACOS_IDENTITY }}
+          MACOS_APPLE_ID: ${{ secrets.MACOS_APPLE_ID }}
+          MACOS_APP_SPECIFIC_PASSWORD: ${{ secrets.MACOS_APP_SPECIFIC_PASSWORD }}
+          MACOS_TEAM_ID: ${{ secrets.MACOS_TEAM_ID }}
+        run: |
+          : "${MACOS_APPLE_ID:?}" "${MACOS_APP_SPECIFIC_PASSWORD:?}" "${MACOS_TEAM_ID:?}"
+          dmg="release-assets/$ASSET_NAME-macos-$ARCH.dmg"
+          codesign --timestamp --sign "$MACOS_IDENTITY" "$dmg"
+          xcrun notarytool submit "$dmg" --apple-id "$MACOS_APPLE_ID" --password "$MACOS_APP_SPECIFIC_PASSWORD" \
+            --team-id "$MACOS_TEAM_ID" --wait --output-format json > notarization.json
+          cat notarization.json
+          [[ "$(plutil -extract status raw -o - notarization.json)" == Accepted ]]
+          xcrun stapler staple "$dmg"
+          xcrun stapler validate "$dmg"
+          codesign --verify --strict "$dmg"
+
+      - name: Install Linux packaging tools
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y binutils dpkg-dev fakeroot rpm
+
+      - name: Build Linux packages
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: |
+          release=()
+          if [[ "$BUILD_KIND" == release ]]; then release=(-PstableRelease); fi
+          ./gradlew tgz deb rpm "${release[@]}" "-Parch=$ARCH" -PruntimeImage=build/release-runtime
+          mkdir -p release-assets
+          shopt -s nullglob
+          for extension in tgz deb rpm; do
+            packages=(build/distributions/*."$extension")
+            if [[ ${#packages[@]} != 1 ]]; then
+              echo "Expected exactly one $extension package" >&2
+              exit 1
+            fi
+            mv "${packages[0]}" "release-assets/$ASSET_NAME-linux-$ARCH.$extension"
+          done
+
+      - name: Set up WiX 3 for Windows x64 MSI
+        if: matrix.platform == 'windows' && matrix.arch == 'x86_64'
+        shell: pwsh
+        run: |
+          $uri = 'https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip'
+          $archive = Join-Path $env:RUNNER_TEMP 'wix314-binaries.zip'
+          $wix = Join-Path $env:RUNNER_TEMP 'wix314'
+          Invoke-WebRequest -Uri $uri -OutFile $archive
+          Expand-Archive -LiteralPath $archive -DestinationPath $wix
+          foreach ($tool in 'candle.exe', 'light.exe') {
+            if (!(Test-Path (Join-Path $wix $tool))) { throw "Missing $tool in WiX archive" }
+          }
+          $wix | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Build Windows packages
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release-assets | Out-Null
+          $gradleArgs = @("-Parch=$env:ARCH", '-PruntimeImage=build/release-runtime')
+          if ($env:BUILD_KIND -eq 'release') { $gradleArgs += '-PstableRelease' }
+          $name = "$env:ASSET_NAME-windows-$env:ARCH"
+          if ($env:ARCH -eq 'x86_64') {
+            .\gradlew.bat msi @gradleArgs
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $packages = @(Get-ChildItem -LiteralPath build/distributions -Filter '*.msi' -File)
+            if ($packages.Count -ne 1) { throw 'Expected exactly one MSI package' }
+            Move-Item -LiteralPath $packages[0].FullName -Destination "release-assets/$name.msi"
+          } else {
+            .\gradlew.bat winAppImage @gradleArgs
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $image = 'build/AmberCommander'
+            if (!(Test-Path "$image/AmberCommander.exe")) { throw 'Missing Windows app image launcher' }
+            tar.exe -a -cf "release-assets/$name.zip" -C build AmberCommander
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ambercommander-${{ matrix.platform }}-${{ matrix.arch }}
+          path: release-assets/*
+          if-no-files-found: error
+
+  packages:
+    needs: [verify, apple-silicon]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
           - {platform: macos, arch: x86_64, runner: macos-15-intel, java_arch: x64}
           - {platform: linux, arch: aarch64, runner: ubuntu-22.04-arm, java_arch: aarch64}
           - {platform: linux, arch: x86_64, runner: ubuntu-22.04, java_arch: x64}
