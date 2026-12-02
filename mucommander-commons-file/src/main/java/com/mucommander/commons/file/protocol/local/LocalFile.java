@@ -63,6 +63,7 @@ import java.nio.channels.FileChannel;
 import java.nio.file.FileSystem;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileOwnerAttributeView;
@@ -455,6 +456,22 @@ public class LocalFile extends ProtocolFile {
     @Override
     public Object getUnderlyingFileObject() {
         return file;
+    }
+
+    /** Checks whether a local file is a POSIX named pipe without opening it. */
+    public static boolean isNamedPipe(AbstractFile candidate, LinkOption... options) {
+        if (!(candidate.getTopAncestor() instanceof LocalFile)
+                || !(candidate.getUnderlyingFileObject() instanceof File)
+                || !FileSystems.getDefault().supportedFileAttributeViews().contains("unix"))
+            return false;
+
+        try {
+            Path path = ((File) candidate.getUnderlyingFileObject()).toPath();
+            int mode = (Integer) Files.getAttribute(path, "unix:mode", options);
+            return (mode & 0170000) == 0010000; // POSIX S_IFMT and S_IFIFO
+        } catch (IOException | UnsupportedOperationException e) {
+            return false;
+        }
     }
 
     @Override

@@ -19,12 +19,18 @@
 package com.mucommander.commons.file.archive.zip.provider;
 
 import com.mucommander.commons.file.AbstractFile;
+import com.mucommander.commons.file.FileOperation;
 import com.mucommander.commons.file.UnsupportedFileOperationException;
+import com.mucommander.commons.file.protocol.local.LocalFile.LocalRandomAccessInputStream;
 import com.mucommander.commons.io.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.*;
+import java.lang.ref.Cleaner;
+import java.nio.channels.FileChannel;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Hashtable;
 import java.util.Iterator;
 import java.util.Vector;
@@ -72,6 +78,8 @@ import net.lingala.zip4j.model.enums.AesKeyStrength;
  * @author Apache Ant, Maxence Bernard
  */
 public class ZipFile implements ZipConstants {
+    private static final Cleaner READ_COPY_CLEANER = Cleaner.create();
+    private final Path localReadCopy;
     private static final Logger LOGGER = LoggerFactory.getLogger(ZipFile.class);
 
     /** The underlying archive file */
@@ -109,8 +117,7 @@ public class ZipFile implements ZipConstants {
     /**
      * Opens the given Zip file and parses information about the entries it contains.
      *
-     * <p>The given {@link AbstractFile} must have random read access. If not, an <code>IOException</code> will be
-     * thrown.</p>
+     * <p>Stream-only files are copied to a temporary file so their central directory can be read.</p>
      *
      * @param f the archive file
      * @throws IOException if an error occurred while reading the Zip file.
@@ -119,13 +126,44 @@ public class ZipFile implements ZipConstants {
      */
     public ZipFile(AbstractFile f) throws IOException, ZipException, UnsupportedFileOperationException {
         this.file = f;
+        this.localReadCopy = f.isFileOperationSupported(FileOperation.RANDOM_READ_FILE) ? null : createReadCopy(f);
 
         try {
-            openRead();
-            parseCentralDirectory();
+            try {
+                openRead();
+                parseCentralDirectory();
+            } finally {
+                closeRead();
+            }
+        } catch (IOException | RuntimeException e) {
+            if (localReadCopy != null)
+                removeReadCopy(localReadCopy);
+            throw e;
         }
-        finally {
-            closeRead();
+
+        if (localReadCopy != null) {
+            Path copy = localReadCopy;
+            READ_COPY_CLEANER.register(this, () -> removeReadCopy(copy));
+        }
+    }
+
+    private static Path createReadCopy(AbstractFile source) throws IOException {
+        Path copy = Files.createTempFile("amber-zip-", ".tmp");
+        copy.toFile().deleteOnExit();
+        try (InputStream input = source.getInputStream(); OutputStream output = Files.newOutputStream(copy)) {
+            input.transferTo(output);
+        } catch (IOException | RuntimeException e) {
+            removeReadCopy(copy);
+            throw e;
+        }
+        return copy;
+    }
+
+    private static void removeReadCopy(Path copy) {
+        try {
+            Files.deleteIfExists(copy);
+        } catch (IOException e) {
+            LOGGER.debug("Could not remove temporary ZIP {}", copy, e);
         }
     }
 
@@ -142,7 +180,8 @@ public class ZipFile implements ZipConstants {
             rais.close();
         }
 
-        rais = file.getRandomAccessInputStream();
+        rais = localReadCopy == null ? file.getRandomAccessInputStream()
+                : new LocalRandomAccessInputStream(FileChannel.open(localReadCopy));
     }
 
     /**
@@ -168,6 +207,9 @@ public class ZipFile implements ZipConstants {
      * @throws UnsupportedFileOperationException if a required operation is not supported by the underlying filesystem.
      */
     private void openWrite() throws IOException, UnsupportedFileOperationException {
+        if (localReadCopy != null)
+            throw new UnsupportedFileOperationException(FileOperation.RANDOM_WRITE_FILE);
+
         if(raos!=null) {
             LOGGER.info("Warning: an existing RandomAccessOutputStream was found, closing it now");
             raos.close();

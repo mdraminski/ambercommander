@@ -68,9 +68,7 @@ abstract class AbstractViewerAction extends SelectedFileAction {
 
         file = mainFrame.getActiveTable().getSelectedFile(false, true);
 
-        // At this stage, no assumption should be made on the type of file that is allowed to be viewed/edited:
-        // viewer/editor implementations will decide whether they allow a particular file or not.
-        if (file != null) {
+        if (file != null && canOpenFile(file)) {
             customCommand = getCustomCommand();
 
             // If we're using a custom command...
@@ -101,6 +99,10 @@ abstract class AbstractViewerAction extends SelectedFileAction {
 
     // - Abstract methods ----------------------------------------------------------------
     // -----------------------------------------------------------------------------------
+    protected boolean canOpenFile(AbstractFile file) {
+        return true;
+    }
+
     /**
      * Opens the specified file without a custom command.
      * @param file file to open.

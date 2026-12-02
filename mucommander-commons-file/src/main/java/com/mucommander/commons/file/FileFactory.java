@@ -679,7 +679,7 @@ public class FileFactory {
         // doesn't match any of the filters.
         if (filename.indexOf('.')!=-1) {
             ArchiveFormatProvider provider = getArchiveFormatProvider(filename);
-            if (provider != null) {
+            if (provider != null && !LocalFile.isNamedPipe(file)) {
                 return provider.getFile(file);
             }
         }
@@ -693,7 +693,7 @@ public class FileFactory {
     public static AbstractFile wrapArchive(AbstractFile file, String extension) throws IOException {
         String filename = "tmp" + extension;
         ArchiveFormatProvider provider = getArchiveFormatProvider(filename);
-        return provider != null ? provider.getFile(file) : file;
+        return provider != null && !LocalFile.isNamedPipe(file) ? provider.getFile(file) : file;
     }
 
     /**

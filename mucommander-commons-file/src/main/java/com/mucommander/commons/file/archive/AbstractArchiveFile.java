@@ -406,6 +406,14 @@ public abstract class AbstractArchiveFile extends ProxyFile {
         this.password = password;
     }
 
+    /**
+     * Whether an archive read failure should prompt for a password.
+     * Providers that can distinguish password failures from other errors should override this method.
+     */
+    public boolean shouldPromptForPassword(Exception failure) {
+        return true;
+    }
+
     
     //////////////////////
     // Abstract methods //

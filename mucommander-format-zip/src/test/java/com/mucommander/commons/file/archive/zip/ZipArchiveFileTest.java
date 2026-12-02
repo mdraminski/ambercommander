@@ -18,7 +18,12 @@
 package com.mucommander.commons.file.archive.zip;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.security.NoSuchAlgorithmException;
+import java.util.Base64;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
@@ -29,6 +34,8 @@ import com.mucommander.commons.file.AbstractFileTest;
 import com.mucommander.commons.file.FileFactory;
 import com.mucommander.commons.file.FileOperation;
 import com.mucommander.commons.file.archive.AbstractArchiveEntryFile;
+
+import static org.testng.Assert.assertEquals;
 
 /**
  * An {@link AbstractFileTest} implementation, which performs tests on {@link AbstractArchiveEntryFile}
@@ -123,6 +130,31 @@ public class ZipArchiveFileTest extends AbstractFileTest {
         // Test temporarily disabled because if fails. The failure seems to be caused by archive file caching:
         // the change is made to the archive file denoted by its absolute path ; when accessed by the canonical path,
         // the archive file is another instance which isn't aware of the change, because the file date hasn't changed (?).
+    }
+
+    @Test
+    public void opensNestedStoredEntryWithDataDescriptor() throws IOException {
+        // Generated with Python zipfile's ZIP_STORED on an unseekable stream.
+        // The local header has no sizes. The descriptor and central directory carry them.
+        byte[] nestedZip = Base64.getDecoder().decode(
+                "UEsDBBQACAAAAOuVgl0AAAAAAAAAAAAAAAAJAAAAcHJvb2YudHh0emlwIG5lc3RpbmcgcHJvb2ZQSwcI"
+                + "t1g0LREAAAARAAAAUEsBAhQDFAAIAAAA65WCXbdYNC0RAAAAEQAAAAkAAAAAAAAAAAAAAKSBAAAAAHBy"
+                + "b29mLnR4dFBLBQYAAAAAAQABADcAAABIAAAAAAA=");
+        var path = Files.createTempFile("nested-archive-", ".zip");
+        try {
+            try (var outer = new ZipOutputStream(Files.newOutputStream(path))) {
+                outer.putNextEntry(new ZipEntry("inner.zip"));
+                outer.write(nestedZip);
+                outer.closeEntry();
+            }
+            AbstractFile inner = FileFactory.getFile(path.toString()).getChild("inner.zip");
+            assertEquals(inner.ls().length, 1);
+            try (var input = inner.getChild("proof.txt").getInputStream()) {
+                assertEquals(new String(input.readAllBytes(), StandardCharsets.UTF_8), "zip nesting proof");
+            }
+        } finally {
+            Files.delete(path);
+        }
     }
 
 //    /**

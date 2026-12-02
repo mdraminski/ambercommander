@@ -76,7 +76,8 @@ public class SmbjConnectionHandler extends ConnectionHandler  {
                 .build();
 
         client = new SMBClient(smbConfig);
-        connection = client.connect(serverURL.getHost());
+        int port = serverURL.getPort();
+        connection = port > 0 ? client.connect(hostname, port) : client.connect(hostname);
         session = connection.authenticate(authenticationContext);
 
         // Strip first and last slash

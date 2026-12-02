@@ -18,7 +18,19 @@
 
 package com.mucommander.job.impl;
 
+import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.LinkedHashSet;
+import java.util.Objects;
+import java.util.Set;
+
+import javax.swing.SwingUtilities;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,10 +42,13 @@ import com.mucommander.commons.file.archive.AbstractArchiveFile;
 import com.mucommander.commons.file.archive.AbstractRWArchiveFile;
 import com.mucommander.commons.file.protocol.local.LocalFile;
 import com.mucommander.commons.file.util.FileSet;
+import com.mucommander.commons.io.FileTransferError;
+import com.mucommander.commons.io.FileTransferException;
 import com.mucommander.job.FileJobAction;
 import com.mucommander.job.FileJobState;
 import com.mucommander.translator.Translator;
 import com.mucommander.ui.dialog.DialogAction;
+import com.mucommander.ui.dialog.InformationDialog;
 import com.mucommander.ui.dialog.file.FileCollisionDialog;
 import com.mucommander.ui.dialog.file.ProgressDialog;
 import com.mucommander.ui.main.MainFrame;
@@ -46,6 +61,7 @@ import com.mucommander.ui.main.MainFrame;
  */
 public class CopyJob extends AbstractCopyJob {
 	private static final Logger LOGGER = LoggerFactory.getLogger(CopyJob.class);
+    private final Set<String> skippedNamedPipes = new LinkedHashSet<>();
 
     /** Destination file that is being copied, this value is updated every time #processFile() is called.
      * The value can be used by subclasses that override processFile should they need to work on the destination file. */
@@ -78,6 +94,86 @@ public class CopyJob extends AbstractCopyJob {
         this.errorDialogTitle = Translator.get(mode==TransferMode.DOWNLOAD?"download_dialog.error_title":"copy_dialog.error_title");
     }
 
+    public TransferMode getTransferMode() {
+        return mode;
+    }
+
+    @Override
+    protected void copyFile(AbstractFile sourceFile, AbstractFile destFile, boolean append) throws FileTransferException {
+        var destination = destFile.getTopAncestor();
+        if (!(destination instanceof LocalFile)) {
+            super.copyFile(sourceFile, destFile, append);
+            return;
+        }
+
+        if (sourceFile.equalsCanonical(destFile))
+            throw new FileTransferException(FileTransferError.SOURCE_AND_DESTINATION_IDENTICAL);
+
+        Path target = ((File) destination.getUnderlyingFileObject()).toPath().toAbsolutePath();
+        Path temporary = null;
+        try {
+            if (Files.isSymbolicLink(target))
+                target = target.toRealPath();
+            var original = readDestination(target);
+            if (original != null && !original.isRegularFile())
+                throw new IOException("Copy destination is not a regular file");
+
+            checkCopyCancelled();
+            // Staging in the same directory lets the completed copy replace the destination atomically.
+            temporary = Files.createTempFile(target.getParent(), ".amber-copy-", ".part");
+            if (append && original != null) {
+                try (var input = Files.newInputStream(target); var output = Files.newOutputStream(temporary)) {
+                    var buffer = new byte[128 * 1024];
+                    for (int count; (count = input.read(buffer)) != -1; ) {
+                        checkCopyCancelled();
+                        output.write(buffer, 0, count);
+                    }
+                }
+            }
+            checkCopyCancelled();
+            super.copyFile(sourceFile, FileFactory.getFile(temporary.toString(), true), append && original != null);
+            checkCopyCancelled();
+            if (destinationChanged(original, readDestination(target)))
+                throw new IOException("Copy destination changed during transfer");
+            checkCopyCancelled();
+            Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (FileTransferException e) {
+            throw e;
+        } catch (IOException e) {
+            var failure = new FileTransferException(FileTransferError.OPENING_DESTINATION);
+            failure.initCause(e);
+            throw failure;
+        } finally {
+            if (temporary != null) {
+                try {
+                    Files.deleteIfExists(temporary);
+                } catch (IOException e) {
+                    LOGGER.warn("Could not remove temporary copy {}", temporary, e);
+                }
+            }
+        }
+    }
+
+    private void checkCopyCancelled() throws FileTransferException {
+        if (getState() == FileJobState.INTERRUPTED || wasCurrentFileSkipped())
+            throw new FileTransferException(FileTransferError.UNKNOWN);
+    }
+
+    private static BasicFileAttributes readDestination(Path target) throws IOException {
+        try {
+            return Files.readAttributes(target, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        } catch (NoSuchFileException e) {
+            return null;
+        }
+    }
+
+    private static boolean destinationChanged(BasicFileAttributes original, BasicFileAttributes current) {
+        if (original == null || current == null)
+            return original != current;
+        return !current.isRegularFile() || original.size() != current.size()
+                || !original.lastModifiedTime().equals(current.lastModifiedTime())
+                || !Objects.equals(original.fileKey(), current.fileKey());
+    }
 
 
     ////////////////////////////////////
@@ -97,6 +193,12 @@ public class CopyJob extends AbstractCopyJob {
         // Stop if interrupted
         if (getState() == FileJobState.INTERRUPTED)
             return false;
+
+        // A named pipe has no file contents to copy. Symlinks still follow normal link-copy rules.
+        if (LocalFile.isNamedPipe(file, LinkOption.NOFOLLOW_LINKS)) {
+            skippedNamedPipes.add(file.getAbsolutePath());
+            return false;
+        }
 		
         // Destination folder
         AbstractFile destFolder = recurseParams==null ? baseDestFolder : (AbstractFile)recurseParams;
@@ -213,6 +315,20 @@ public class CopyJob extends AbstractCopyJob {
     ////////////////////////
     // Overridden methods //
     ////////////////////////
+
+    @Override
+    protected void setState(FileJobState state) {
+        super.setState(state);
+        if (state == FileJobState.FINISHED && !skippedNamedPipes.isEmpty()) {
+            String message = Translator.get("copy_dialog.named_pipes_skipped", skippedNamedPipes.size());
+            String example = Translator.get("copy_dialog.named_pipes_first", skippedNamedPipes.iterator().next());
+            SwingUtilities.invokeLater(() -> {
+                var dialog = getProgressDialog();
+                var owner = dialog != null && dialog.isShowing() ? dialog : getMainFrame().getJFrame();
+                InformationDialog.showWarningDialog(owner, Translator.get("copy_dialog.named_pipes_title"), message, example);
+            });
+        }
+    }
 
     @Override
     protected void jobCompleted() {

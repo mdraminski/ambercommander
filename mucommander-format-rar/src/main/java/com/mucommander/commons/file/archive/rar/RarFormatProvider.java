@@ -22,10 +22,7 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-import com.github.junrar.exception.UnsupportedRarV5Exception;
 import com.mucommander.commons.file.AbstractFile;
 import com.mucommander.commons.file.archive.AbstractArchiveFile;
 import com.mucommander.commons.file.archive.ArchiveFormatProvider;
@@ -42,7 +39,6 @@ import net.sf.sevenzipjbinding.ArchiveFormat;
  * @author Arik Hadas
  */
 public class RarFormatProvider implements ArchiveFormatProvider {
-    private static final Logger LOGGER = LoggerFactory.getLogger(RarFormatProvider.class);
 
     /** extensions of archive filenames */
     public static final String[] EXTENSIONS = new String[] {".rar", ".cbr"};
@@ -51,17 +47,13 @@ public class RarFormatProvider implements ArchiveFormatProvider {
 
     @Override
     public AbstractArchiveFile getFile(AbstractFile file) throws IOException {
-        RarArchiveFile rar4 = new RarArchiveFile(file);
-        AbstractArchiveFile rar = rar4;
-        try {
-            rar4.check();
-        } catch (UnsupportedRarV5Exception e) {
-            LOGGER.info("failed to open RAR file with junrar, trying as RAR 5+");
-            rar = new SevenZipJBindingROArchiveFile(file, ArchiveFormat.RAR5, RAR5_SIGNATURE);
-        } catch (Exception e) {
-            // no-op, failures will be thrown when browsing/extracting the file
+        try (var input = file.getInputStream()) {
+            if (Arrays.equals(input.readNBytes(RAR5_SIGNATURE.length), RAR5_SIGNATURE))
+                return new SevenZipJBindingROArchiveFile(file, ArchiveFormat.RAR5, RAR5_SIGNATURE);
+        } catch (IOException ignored) {
+            // Keep the file browsable so the read error can be reported when it is opened.
         }
-        return rar;
+        return new RarArchiveFile(file);
     }
 
     @Override

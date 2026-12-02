@@ -22,6 +22,8 @@ module org.mucommander.protocol.smb {
     requires org.mucommander.protocol.api;
     requires org.mucommander.translator;
     requires java.desktop;
+    requires jcifs.ng;
+    requires com.hierynomus.smbj;
 
     // Export protocol implementation
     exports com.mucommander.commons.file.protocol.smb;

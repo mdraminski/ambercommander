@@ -23,10 +23,13 @@ import javax.swing.ImageIcon;
 
 import com.mucommander.command.Command;
 import com.mucommander.commons.file.AbstractFile;
+import com.mucommander.commons.file.protocol.local.LocalFile;
 import com.mucommander.desktop.ActionType;
+import com.mucommander.translator.Translator;
 import com.mucommander.ui.action.AbstractActionDescriptor;
 import com.mucommander.ui.action.ActionCategory;
 import com.mucommander.ui.action.ActionDescriptor;
+import com.mucommander.ui.dialog.InformationDialog;
 import com.mucommander.ui.main.MainFrame;
 import com.mucommander.ui.main.table.FileTable;
 import com.mucommander.ui.main.table.FileTableModel;
@@ -56,6 +59,15 @@ public class InternalViewAction extends AbstractViewerAction {
 
     // - AbstractViewerAction implementation ---------------------------------------------------------------------------
     // -----------------------------------------------------------------------------------------------------------------
+    @Override
+    protected boolean canOpenFile(AbstractFile file) {
+        if (!LocalFile.isNamedPipe(file))
+            return true;
+
+        InformationDialog.showWarningDialog(mainFrame.getJFrame(), Translator.get("view.named_pipe", file.getName()));
+        return false;
+    }
+
     @Override
     protected void performInternalAction(AbstractFile file, boolean fromSearchWithContent) {
         if (file.isDirectory()) {

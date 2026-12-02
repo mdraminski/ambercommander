@@ -39,7 +39,7 @@ dependencies {
 }
 
 // JPMS module - compile module-info separately like mucommander-core
-// Note: SMB protocol uses non-modular jcifs-ng and smbj libraries
+// The Java code compiles on the classpath. The descriptor names the client JARs' automatic modules.
 
 // Compile module-info separately
 task compileModuleInfo(type: JavaCompile) {
@@ -53,8 +53,6 @@ task compileModuleInfo(type: JavaCompile) {
     doFirst {
         // Filter out dependencies with split packages or non-modular libs
         def filteredClasspath = compileJava.classpath.filter {
-            !it.name.contains('jcifs-') &&
-            !it.name.contains('smbj-') &&
             !it.name.contains('bcprov-') &&
             !it.name.contains('mbassador-') &&
             !it.name.contains('el-api-')

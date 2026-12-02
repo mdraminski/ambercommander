@@ -22,7 +22,9 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributeView;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
@@ -287,15 +289,14 @@ public abstract class TransferFileJob extends FileJob {
             return false;
         }
 
-        // Preserve source file's date
-        tryCopyFileDate(sourceFile, destFile);
-
-        // Preserve source file's permissions: preserve only the permissions bits that are supported by the source file
-        // and use default permissions for the rest of them.
-        tryCopyFilePermissions(sourceFile, destFile);
-
-        // Under Mac OS X only, preserving the file type and creator
-        DesktopManager.postCopy(sourceFile, destFile);
+        // The regular metadata setters follow links and could modify the destination's referent.
+        try {
+            var modified = Files.getLastModifiedTime(sourcePath, LinkOption.NOFOLLOW_LINKS);
+            Files.getFileAttributeView(destPath, BasicFileAttributeView.class, LinkOption.NOFOLLOW_LINKS)
+                    .setTimes(modified, null, null);
+        } catch (IOException | UnsupportedOperationException e) {
+            LOGGER.debug("Could not preserve the modification time of symbolic link {}", destFile, e);
+        }
 
         return true;
     }

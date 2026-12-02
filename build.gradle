@@ -48,7 +48,7 @@ allprojects {
 
     group = 'org.mucommander'
     version = '0.1.0'
-    ext.release = 'snapshot'
+    ext.release = providers.gradleProperty('stableRelease').isPresent() ? 'release' : 'snapshot'
     configurations {
         comprise
         compileOnly.extendsFrom comprise
@@ -369,6 +369,14 @@ tasks.register('prepareJpmsModules') {
     }
 }
 
+def archiveModuleReads = [
+    'org.mucommander.format.sevenzip=sevenzipjbindings',
+    'org.mucommander.format.sevenzip=ALL-UNNAMED',
+    'org.mucommander.format.rpm=sevenzipjbindings',
+    'org.mucommander.format.rpm=ALL-UNNAMED'
+]
+def archiveJavaOptions = archiveModuleReads.collect { '--add-reads ' + it }.join(' ')
+
 tasks.register('runJpms', JavaExec) {
     group = 'Run'
     description = 'Runs AmberCommander with JPMS (Java Platform Module System), optional parameters: -Pdebug=5005 -Psuspend=n'
@@ -381,6 +389,7 @@ tasks.register('runJpms', JavaExec) {
               ':mucommander-viewer-image:jar',
               ':mucommander-viewer-pdf:jar',
               ':mucommander-viewer-binary:jar',
+              ':mucommander-format-rar:jar',
               ':sevenzipjbindings:jar'
 
     // Build module path using classes directories (which now include resources)
@@ -389,10 +398,10 @@ tasks.register('runJpms', JavaExec) {
     // For modules that embed dependencies (comprise), use JAR files instead of class directories
     // Note: Cloud protocols are excluded - they compile with --add-reads=ALL-UNNAMED and should
     // use classes directory while their dependencies remain on classpath as unnamed modules
-    def modulesWithEmbeddedDeps = ['mucommander-core', 'jetbrains-jediterm', 'mucommander-os-macos', 'mucommander-viewer-text', 'mucommander-viewer-binary', 'mucommander-viewer-image', 'mucommander-viewer-pdf', 'sevenzipjbindings']
+    def jarModules = ['mucommander-core', 'jetbrains-jediterm', 'mucommander-os-macos', 'mucommander-viewer-text', 'mucommander-viewer-binary', 'mucommander-viewer-image', 'mucommander-viewer-pdf', 'mucommander-format-rar', 'sevenzipjbindings']
     def projectClassesList = project.subprojects.findAll { it.plugins.hasPlugin('java') && it.name != 'sun-net-www' }.collect {
-        if (modulesWithEmbeddedDeps.contains(it.name)) {
-            // Use JAR file for modules with embedded dependencies
+        if (jarModules.contains(it.name)) {
+            // JARs keep embedded dependencies and give automatic modules their JPMS identities.
             files(it.tasks.jar.archiveFile)
         } else {
             // Use compiled classes directory for regular modules
@@ -512,8 +521,6 @@ tasks.register('runJpms', JavaExec) {
     // but at runtime it lands on the module path (via ALL-MODULE-PATH) as an automatic module
     // named after its jar file (e.g. "sevenzipjbindings-0.1.0.jar" -> "sevenzipjbindings").
     // Grant explicit reads to that automatic module name here.
-    argFileArgs << '--add-reads' << 'org.mucommander.format.sevenzip=sevenzipjbindings'
-    argFileArgs << '--add-reads' << 'org.mucommander.format.rpm=sevenzipjbindings'
 
     // zip4j has no module descriptor nor Automatic-Module-Name: at runtime it lands on the module path as an
     // automatic module named after its jar file ("zip4j-x.y.z.jar" -> "zip4j").
@@ -524,8 +531,7 @@ tasks.register('runJpms', JavaExec) {
     // runtime classpath (see classpathLibs above), so these modules also need ALL-UNNAMED reads
     // (already granted at compile time via compileJava's --add-reads, but that doesn't carry
     // over to this separate runtime JVM launch).
-    argFileArgs << '--add-reads' << 'org.mucommander.format.sevenzip=ALL-UNNAMED'
-    argFileArgs << '--add-reads' << 'org.mucommander.format.rpm=ALL-UNNAMED'
+    archiveModuleReads.each { argFileArgs << '--add-reads' << it }
 
     // viewer-binary's bined/binary_data jars and vsphere's vim25.jar are likewise non-modular
     // (no Automatic-Module-Name), not comprise-embedded, and not in classpathLibs, so they land
@@ -643,6 +649,8 @@ tasks.register('createJpmsPackaging') {
         // Create jpms directory structure
         def jpmsDir = layout.buildDirectory.dir("jpms").get().asFile
         jpmsDir.mkdirs()
+        // The Java library and its separate native resource JAR need the same classpath.
+        delete(fileTree(jpmsDir) { include 'sevenzipjbinding-*.jar' })
 
         // Copy JPMS-specific main launcher JAR (without embedded comprise dependencies)
         copy {
@@ -730,7 +738,8 @@ tasks.register('createJpmsPackaging') {
                 file.name.contains('proto-google-common') ||
                 file.name.contains('proto-google-iam') ||
                 file.name.contains('grpc-') ||
-                file.name.contains('dropbox-core-sdk')) {
+                file.name.contains('dropbox-core-sdk') ||
+                file.name.startsWith('sevenzipjbinding-')) {
                 classpathDeps.add(file)
                 return
             }
@@ -797,6 +806,36 @@ launch4j {
     outfile = "ambercommander.exe"
 }
 
+// Allow local packaging with an existing runtime without changing the pinned release submodule.
+def packagingRuntime = { platform ->
+    file(project.findProperty('runtimeImage') ?: "jre/${platform}/${project.ext.arch}").absolutePath
+}
+
+// Keep runtime module access consistent between the Linux launcher and archive.
+def linuxJavaOptions = '--add-modules ALL-MODULE-PATH,jdk.httpserver \
+    --add-opens java.base/java.io=org.mucommander.commons.file \
+    --add-opens java.desktop/sun.awt.X11=ALL-UNNAMED \
+    --add-opens java.base/java.net=ALL-UNNAMED \
+    --add-opens java.desktop/javax.swing.plaf.basic=org.mucommander.core \
+    --add-opens java.transaction.xa/javax.transaction.xa=ALL-UNNAMED \
+    --add-opens java.management/javax.management=ALL-UNNAMED \
+    --add-opens java.rmi/java.rmi=ALL-UNNAMED \
+    --add-opens java.security.jgss/org.ietf.jgss=ALL-UNNAMED \
+    --add-opens java.sql/java.sql=ALL-UNNAMED \
+    --add-opens java.base/sun.net.www.protocol.http=ALL-UNNAMED \
+    --add-opens java.base/sun.net.www.protocol.https=ALL-UNNAMED \
+    --add-opens jdk.httpserver/com.sun.net.httpserver=ALL-UNNAMED \
+    --add-opens java.compiler/javax.lang.model.element=ALL-UNNAMED \
+    --add-reads org.mucommander.protocol.gcs=ALL-UNNAMED \
+    --add-reads org.mucommander.protocol.gdrive=ALL-UNNAMED \
+    --add-reads org.mucommander.protocol.dropbox=ALL-UNNAMED \
+    --add-reads org.mucommander.protocol.onedrive=ALL-UNNAMED \
+    --add-reads org.mucommander.protocol.s3=ALL-UNNAMED \
+    --add-reads org.mucommander.protocol.registry=ALL-UNNAMED \
+    --add-reads org.mucommander.format.zip=zip4j \
+    --add-reads org.mucommander.archiver=zip4j \
+    --add-reads org.mucommander.os.linux=ALL-UNNAMED'.replaceAll(/\s+/, ' ') + ' ' + archiveJavaOptions
+
 // Portable packaging
 tasks.register('portable', Zip) {
     dependsOn createExe, createJpmsPackaging
@@ -836,10 +875,12 @@ tasks.register('tgz', Tar) {
         exclude 'mucommander-os-win*'
         exclude 'mucommander-os-macos*'
         exclude 'mucommander-os-openvms*'
+        into 'mods'
     }
+    from (layout.buildDirectory.dir('jpms/lib')) { into 'mods/lib' }
     from ('package') { include 'license.txt', 'readme.txt' }
-    from ('package/unix/ambercommander.sh') {
-        filter(ReplaceTokens, tokens: [MU_VERSION: project.version])
+    from ('package/unix/ambercommander-jpms.sh') {
+        filter(ReplaceTokens, tokens: [JAVA_OPTIONS: linuxJavaOptions])
         rename { 'ambercommander' }
     }
     into ""
@@ -916,7 +957,7 @@ tasks.register('macAppImage', Exec) {
                 '--name', 'AmberCommander', \
                 '--app-version', macBundleVersion, \
                 '--icon', 'package/osx/ambercommander.icns', \
-                '--runtime-image', 'jre/macOS/'+project.ext.arch, \
+                '--runtime-image', packagingRuntime('macOS'), \
                 '--java-options', '\
                          -Dsun.java2d.d3d=false -Dsun.java2d.noddraw=false -Dsun.java2d.metal=false \
                          -Dapple.awt.enableTemplateImages=true \
@@ -950,7 +991,7 @@ tasks.register('macAppImage', Exec) {
                         --add-reads org.mucommander.os.macos=ALL-UNNAMED \
                         --add-reads org.mucommander.os.linux=ALL-UNNAMED \
                         --add-reads org.mucommander.os.win=ALL-UNNAMED \
-                        --add-reads org.mucommander.os.openvms=ALL-UNNAMED', \
+                        --add-reads org.mucommander.os.openvms=ALL-UNNAMED ' + archiveJavaOptions, \
                 '--mac-package-identifier', 'io.github.mdraminski.ambercommander', \
                 '--type', 'app-image', \
                 '--dest', layout.buildDirectory.file(".").get().asFile, \
@@ -1080,36 +1121,10 @@ tasks.register('linuxAppImage', Exec) {
                 '--name', 'AmberCommander', \
                 '--vendor', 'Michal Draminski', \
                 '--app-version', project.version, \
-                '--java-options', '-cp $APPDIR/mods/lib/* \
-                                   --add-modules ALL-MODULE-PATH,jdk.httpserver \
-                                   --add-opens java.base/java.io=org.mucommander.commons.file \
-                                   --add-opens java.desktop/sun.awt.X11=ALL-UNNAMED \
-                                   --add-opens java.base/java.net=ALL-UNNAMED \
-                                   --add-opens java.desktop/javax.swing.plaf.basic=org.mucommander.core \
-                                   --add-opens java.transaction.xa/javax.transaction.xa=ALL-UNNAMED \
-                                   --add-opens java.management/javax.management=ALL-UNNAMED \
-                                   --add-opens java.rmi/java.rmi=ALL-UNNAMED \
-                                   --add-opens java.security.jgss/org.ietf.jgss=ALL-UNNAMED \
-                                   --add-opens java.sql/java.sql=ALL-UNNAMED \
-                                   --add-opens java.base/sun.net.www.protocol.http=ALL-UNNAMED \
-                                   --add-opens java.base/sun.net.www.protocol.https=ALL-UNNAMED \
-                                   --add-opens jdk.httpserver/com.sun.net.httpserver=ALL-UNNAMED \
-                                   --add-opens java.compiler/javax.lang.model.element=ALL-UNNAMED \
-                                   --add-reads org.mucommander.protocol.gcs=ALL-UNNAMED \
-                                   --add-reads org.mucommander.protocol.gdrive=ALL-UNNAMED \
-                                   --add-reads org.mucommander.protocol.dropbox=ALL-UNNAMED \
-                                   --add-reads org.mucommander.protocol.onedrive=ALL-UNNAMED \
-                                   --add-reads org.mucommander.protocol.s3=ALL-UNNAMED \
-                                   --add-reads org.mucommander.protocol.registry=ALL-UNNAMED \
-                                   --add-reads org.mucommander.format.sevenzip=sevenzipjbindings \
-                                   --add-reads org.mucommander.format.sevenzip=sevenzipjbinding \
-                                   --add-reads org.mucommander.format.sevenzip=ALL-UNNAMED \
-                                   --add-reads org.mucommander.format.zip=zip4j \
-                                   --add-reads org.mucommander.archiver=zip4j \
-                                   --add-reads org.mucommander.os.linux=ALL-UNNAMED', \
+                '--java-options', '-cp $APPDIR/mods/lib/* ' + linuxJavaOptions, \
                 '--type', 'app-image', \
                 '--icon', 'package/linux/ambercommander.png', \
-                '--runtime-image', 'jre/linux/'+project.ext.arch, \
+                '--runtime-image', packagingRuntime('linux'), \
                 '--dest', layout.buildDirectory.file(".").get().asFile
     doLast {
         copy {
@@ -1201,10 +1216,10 @@ tasks.register('winAppImage', Exec) {
                     --add-reads org.mucommander.protocol.registry=ALL-UNNAMED \
                     --add-reads org.mucommander.format.zip=zip4j \
                     --add-reads org.mucommander.archiver=zip4j \
-                    --add-reads org.mucommander.os.win=ALL-UNNAMED', \
+                    --add-reads org.mucommander.os.win=ALL-UNNAMED ' + archiveJavaOptions, \
                 '--type', 'app-image', \
                 '--icon', 'package/windows/ambercommander.ico', \
-                '--runtime-image', 'jre/win/'+project.ext.arch, \
+                '--runtime-image', packagingRuntime('win'), \
                 '--dest', layout.buildDirectory.file(".").get().asFile, \
                 '--resource-dir', 'package/windows/'
     doLast {

@@ -25,7 +25,7 @@ import com.github.junrar.exception.RarException;
 import com.github.junrar.rarfile.FileHeader;
 import com.mucommander.commons.file.AbstractFile;
 import com.mucommander.commons.file.UnsupportedFileOperationException;
-import com.mucommander.commons.util.CircularByteBuffer;
+import com.mucommander.commons.file.archive.ArchiveEntryInputStream;
 
 /**
  * RAR 4 and lower
@@ -34,15 +34,17 @@ import com.mucommander.commons.util.CircularByteBuffer;
 public class RarFile {
 	
     /** Interface to junrar library */
-    private Archive archive;
+    private final Archive archive;
 
     public RarFile(AbstractFile file, String password) throws IOException, UnsupportedFileOperationException, RarException {
         try (InputStream fileIn = file.getInputStream()) {
             archive = new Archive(fileIn, password);
         }
 
-        if (archive.isPasswordProtected() && password == null)
+        if (password == null && archive.isPasswordProtected()) {
+            archive.close();
             throw new IOException("RAR archive is password-protected and no password was specified");
+        }
     }
 
     public String getPassword() {
@@ -59,32 +61,20 @@ public class RarFile {
                 .findFirst()
                 .orElse(null);
 
-    	// If the file that is going to be extracted is divided and continued in another archive 
-        // part - don't extract it and throw corresponding exception to raise an error. 
+        if (header == null)
+            throw new IOException("Archive entry not found: " + path);
+        // Extraction of entries split across multiple RAR parts is unavailable here.
         if (header.isSplitAfter())
     		throw new RarException(new Throwable("Splitting is not implemented yet"));
     	
-        final CircularByteBuffer cbb = new CircularByteBuffer(CircularByteBuffer.INFINITE_SIZE);
-        
-        new Thread(
-    		    new Runnable(){
-    		      public void run(){
-    		    	try {
-						archive.extractFile(header, cbb.getOutputStream());
-					} catch (RarException e) {
-					    e.printStackTrace();
-					}
-    		    	finally {
-    		    		try {
-							cbb.getOutputStream().close();
-						} catch (IOException e1) {
-							e1.printStackTrace();
-						}
-    		    	}
-    		      }
-    		    }
-    		  ).start();
-        
-        return cbb.getInputStream();
+        return new ArchiveEntryInputStream(output -> {
+            synchronized (archive) {
+                try {
+                    archive.extractFile(header, output);
+                } catch (RarException e) {
+                    throw new IOException(e);
+                }
+            }
+        });
     }
 }

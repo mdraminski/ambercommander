@@ -31,7 +31,6 @@ import com.mucommander.commons.io.StreamUtils;
 import java.io.*;
 import java.nio.charset.Charset;
 import java.util.Iterator;
-import java.util.zip.ZipInputStream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,14 +38,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * ZipArchiveFile provides read and write access (under certain conditions) to archives in the Zip format.
- * <p>
- * Two different packages that implement the actual Zip compression format are used: the homemade
- * <code>com.mucommander.commons.file.impl.zip.provider</code> package and Java's <code>java.util.zip</code>.
- * <code>com.mucommander.commons.file.impl.zip.provider</code> provides additional functionality and improved performance over
- * <code>java.util.zip</code> but requires the underlying file to supply a <code>RandomAccessInputStream</code> for read
- * access and a <code>RandomAccessOutputStream</code> for write access. If the underlying file can't provide at least a
- * <code>RandomAccessInputStream</code>, the lesser <code>java.util.zip</code> package is used.
- * </p>
+ * Stream-only archives use a temporary read copy and remain read-only.
  *
  * @see com.mucommander.commons.file.archive.zip.ZipFormatProvider
  * @see com.mucommander.commons.file.archive.zip.provider.ZipFile
@@ -118,15 +110,26 @@ public class ZipArchiveFile extends AbstractRWArchiveFile {
             return;
 
         if (password == null)
-            throw new IOException("Zip archive is password-protected: " + file.getName());
+            throw new PasswordException("Zip archive is password-protected: " + file.getName());
 
         if (password.equals(verifiedPassword))
             return;
 
         if (!zipFile.isPasswordValid(password))
-            throw new IOException("Wrong password for Zip archive: " + file.getName());
+            throw new PasswordException("Wrong password for Zip archive: " + file.getName());
 
         verifiedPassword = password;
+    }
+
+    @Override
+    public boolean shouldPromptForPassword(Exception failure) {
+        return failure instanceof PasswordException;
+    }
+
+    private static class PasswordException extends IOException {
+        PasswordException(String message) {
+            super(message);
+        }
     }
 
     /**
@@ -225,80 +228,27 @@ public class ZipArchiveFile extends AbstractRWArchiveFile {
 
     @Override
     public synchronized ArchiveEntryIterator getEntryIterator() throws IOException, UnsupportedFileOperationException {
-        // If the underlying AbstractFile has random read access, use our own ZipFile implementation to read entries
-        if (file.isFileOperationSupported(FileOperation.RANDOM_READ_FILE)) {
-            checkZipFile();
-            checkPassword();
+        checkZipFile();
+        checkPassword();
 
-            final Iterator<ZipEntry> iterator = zipFile.getEntries();
-
-            return new ArchiveEntryIterator() {
-                @Override
-                public ArchiveEntry nextEntry() throws IOException {
-                    ZipEntry entry;
-
-                    if(!iterator.hasNext() || (entry = iterator.next())==null)
-                        return null;
-
-                    return createArchiveEntry(entry);
-                }
-            };
-        }
-        // If the underlying AbstractFile doesn't have random read access, use java.util.zip.ZipInputStream to
-        // read the entries. This is much slower than the former method as the file cannot be sought through and needs
-        // to be traversed.
-        else {
-            return new JavaUtilZipEntryIterator(new ZipInputStream(file.getInputStream()), this::createArchiveEntry);
-        }
+        final Iterator<ZipEntry> iterator = zipFile.getEntries();
+        return new ArchiveEntryIterator() {
+            @Override
+            public ArchiveEntry nextEntry() {
+                return iterator.hasNext() ? createArchiveEntry(iterator.next()) : null;
+            }
+        };
     }
-
 
     @Override
     public synchronized InputStream getEntryInputStream(ArchiveEntry entry, ArchiveEntryIterator entryIterator) throws IOException, UnsupportedFileOperationException {
-        // If the underlying AbstractFile has random read access, use our own ZipFile implementation to read the entry
-        if (file.isFileOperationSupported(FileOperation.RANDOM_READ_FILE)) {
-            checkZipFile();
+        checkZipFile();
 
-            ZipEntry zipEntry = (com.mucommander.commons.file.archive.zip.provider.ZipEntry)entry.getEntryObject();
-            if(zipEntry==null)  // Should not normally happen
-                throw new IOException();
+        ZipEntry zipEntry = (ZipEntry) entry.getEntryObject();
+        if (zipEntry == null)
+            throw new IOException("Unknown Zip entry: " + entry.getName());
 
-            return zipFile.getInputStream(zipEntry, password);
-        }
-        // If the underlying AbstractFile doesn't have random read access, use java.util.InputStream to
-        // read the entry. This is much slower than the former method as the file cannot be seeked and needs
-        // to be traversed to locate the entry we're interested in.
-        else {
-            // Optimization: first check if the specified iterator is positionned at the beginning of the entry.
-            // This will typically be the case if an iterator is being used to read all the archive's entries
-            // (unpack operation). In that case, we save the cost of looking for the entry in the archive.
-            if(entryIterator!=null && (entryIterator instanceof JavaUtilZipEntryIterator)) {
-                ArchiveEntry currentEntry = ((JavaUtilZipEntryIterator)entryIterator).getCurrentEntry();
-                if(currentEntry.getPath().equals(entry.getPath())) {
-                    // The entry/zip stream is wrapped in a FilterInputStream where #close is implemented as a no-op:
-                    // we don't want the ZipInputStream to be closed when the caller closes the entry's stream.
-                    return new FilterInputStream(((JavaUtilZipEntryIterator)entryIterator).getZipInputStream()) {
-                        @Override
-                        public void close() throws IOException {
-                            // No-op
-                        }
-                    };
-                }
-
-                // This is not the one, look for the entry from the beginning of the archive
-            }
-
-            // Iterate through the archive until we've found the entry
-            java.util.zip.ZipInputStream zin = new java.util.zip.ZipInputStream(file.getInputStream());
-            java.util.zip.ZipEntry zipEntry;
-            String entryPath = entry.getPath();
-            // Iterate until we find the entry we're looking for
-            while ((zipEntry=zin.getNextEntry())!=null)
-                if (zipEntry.getName().equals(entryPath)) // That's the one, return it
-                    return zin;
-
-            throw new IOException("Unknown Zip entry: "+entry.getName());
-        }
+        return zipFile.getInputStream(zipEntry, password);
     }
 
     //////////////////////////////////////////

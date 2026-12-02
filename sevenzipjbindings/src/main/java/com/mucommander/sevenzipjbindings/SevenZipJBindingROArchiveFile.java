@@ -17,12 +17,14 @@
 
 package com.mucommander.sevenzipjbindings;
 
+import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
@@ -31,17 +33,17 @@ import org.slf4j.LoggerFactory;
 import com.mucommander.commons.file.AbstractFile;
 import com.mucommander.commons.file.archive.AbstractROArchiveFile;
 import com.mucommander.commons.file.archive.ArchiveEntry;
+import com.mucommander.commons.file.archive.ArchiveEntryInputStream;
 import com.mucommander.commons.file.archive.ArchiveEntryIterator;
 import com.mucommander.commons.file.archive.WrapperArchiveEntryIterator;
-import com.mucommander.commons.util.CircularByteBuffer;
 import com.mucommander.commons.util.StringUtils;
 import com.mucommander.sevenzipjbindings.multivolume.InArchiveWrapper;
 import com.mucommander.sevenzipjbindings.multivolume.SevenZipMultiVolumeCallbackHandler;
 import com.mucommander.sevenzipjbindings.multivolume.SevenZipRarMultiVolumeCallbackHandler;
 
 import net.sf.sevenzipjbinding.ArchiveFormat;
+import net.sf.sevenzipjbinding.ExtractOperationResult;
 import net.sf.sevenzipjbinding.IInArchive;
-import net.sf.sevenzipjbinding.IInStream;
 import net.sf.sevenzipjbinding.ISequentialOutStream;
 import net.sf.sevenzipjbinding.PropID;
 import net.sf.sevenzipjbinding.SevenZip;
@@ -58,8 +60,7 @@ public class SevenZipJBindingROArchiveFile extends AbstractROArchiveFile {
 
     private static final String MULTI_PART_7Z_EXT = ".7z.001";
 
-    protected IInArchive inArchive;
-    private ArchiveFormat sevenZipJBindingFormat;
+    private final ArchiveFormat sevenZipJBindingFormat;
 
     private final byte[] formatSignature;
 
@@ -83,116 +84,78 @@ public class SevenZipJBindingROArchiveFile extends AbstractROArchiveFile {
      * @throws IOException in case the file cannot be opened or its signature differs from the specified signature
      */
     public SevenZipJBindingROArchiveFile check() throws IOException {
-        openInArchive();
-        return this;
+        try (IInArchive ignored = openInArchive()) {
+            return this;
+        }
     }
 
     private IInArchive openInArchive() throws IOException {
-        if (inArchive == null) {
-            boolean multiPartRar = MULTI_PART_RAR_PATTERN.matcher(file.getName()).find();
-            boolean multiPartSevenZip = file.getName().toLowerCase().endsWith(MULTI_PART_7Z_EXT);
-
-            if (multiPartRar) {
-                SevenZipRarMultiVolumeCallbackHandler handler = new SevenZipRarMultiVolumeCallbackHandler(formatSignature, password);
-                IInStream firstStream = handler.getStream(file.getAbsolutePath());
-                IInArchive tmpInArchive = SevenZip.openInArchive(sevenZipJBindingFormat, firstStream, handler);
-                inArchive = new InArchiveWrapper(tmpInArchive, handler);
-            } else if (multiPartSevenZip) {
-                SevenZipMultiVolumeCallbackHandler handler = new SevenZipMultiVolumeCallbackHandler(formatSignature, file, password);
-                IInArchive tmpInArchive = SevenZip.openInArchive(sevenZipJBindingFormat, new VolumedArchiveInStream(handler));
-                if (isEnc(tmpInArchive) && password == null) {
-                    // Throwing this exception to trigger password dialog
-                    throw new IOException(String.format("Password protected file but password is null [file = %s]", file.getName()));
-                }
-                inArchive = new InArchiveWrapper(tmpInArchive, handler);
-            } else {
-                SignatureCheckedRandomAccessFile in = new SignatureCheckedRandomAccessFile(file, formatSignature);
-                IInArchive tmpInArchive = SevenZip.openInArchive(sevenZipJBindingFormat, in, password);
-                inArchive = new InArchiveWrapper(tmpInArchive, in);
-            }
-        }
-        return inArchive;
-    }
-
-    private boolean isEnc(IInArchive archive) {
+        Closeable owner = null;
         try {
-            if (Boolean.TRUE.equals(archive.getArchiveProperty(PropID.ENCRYPTED))) {
-                return true;
+            IInArchive archive;
+            if (MULTI_PART_RAR_PATTERN.matcher(file.getName()).find()) {
+                var handler = new SevenZipRarMultiVolumeCallbackHandler(formatSignature, password);
+                owner = handler;
+                archive = SevenZip.openInArchive(sevenZipJBindingFormat, handler.getStream(file.getAbsolutePath()), handler);
+            } else if (file.getName().toLowerCase(Locale.ROOT).endsWith(MULTI_PART_7Z_EXT)) {
+                var handler = new SevenZipMultiVolumeCallbackHandler(formatSignature, file, password);
+                owner = handler;
+                archive = SevenZip.openInArchive(sevenZipJBindingFormat, new VolumedArchiveInStream(handler), password);
+            } else {
+                var input = new SignatureCheckedRandomAccessFile(file, formatSignature);
+                owner = input;
+                archive = SevenZip.openInArchive(sevenZipJBindingFormat, input, password);
             }
-
-            for (int i = 0; i < archive.getNumberOfItems(); i++) {
-                if (Boolean.TRUE.equals(archive.getProperty(i, PropID.ENCRYPTED))) {
-                    return true;
+            return new InArchiveWrapper(archive, owner);
+        } catch (IOException | RuntimeException | LinkageError e) {
+            if (owner != null) {
+                try {
+                    owner.close();
+                } catch (IOException closeFailure) {
+                    e.addSuppressed(closeFailure);
                 }
             }
-        } catch (SevenZipException e) {
-            LOGGER.error("Error checking if file is encrypted", e);
+            throw e;
         }
-        return false;
     }
 
     @Override
     public ArchiveEntryIterator getEntryIterator() throws IOException {
-        try {
-            try (IInArchive sevenZipFile = openInArchive()) {
-                int nbEntries = sevenZipFile.getNumberOfItems();
-                List<ArchiveEntry> entries = new ArrayList<>();
-                for (int i = 0; i < nbEntries; i++) {
-                    entries.add(createArchiveEntry(i, sevenZipFile));
-                }
-                return new WrapperArchiveEntryIterator(entries.iterator());
+        try (IInArchive archive = openInArchive()) {
+            if (password == null && Boolean.TRUE.equals(archive.getArchiveProperty(PropID.ENCRYPTED)))
+                throw new IOException("Password required for " + file.getName());
+
+            int count = archive.getNumberOfItems();
+            List<ArchiveEntry> entries = new ArrayList<>(count);
+            for (int i = 0; i < count; i++) {
+                if (password == null && Boolean.TRUE.equals(archive.getProperty(i, PropID.ENCRYPTED)))
+                    throw new IOException("Password required for " + file.getName());
+                entries.add(createArchiveEntry(i, archive));
             }
+            return new WrapperArchiveEntryIterator(entries.iterator());
         } catch (SevenZipException e) {
-            LOGGER.warn("failed to list archive: " + e.getMessage());
-            LOGGER.debug("failed to list archive", e);
+            LOGGER.debug("Failed to list archive", e);
             throw new IOException(e);
-        } finally {
-            if (inArchive != null) {
-                inArchive.close();
-            }
-            inArchive = null;
         }
     }
 
     @Override
-    public InputStream getEntryInputStream(ArchiveEntry entry, ArchiveEntryIterator entryIterator) {
-        final CircularByteBuffer cbb = new CircularByteBuffer(CircularByteBuffer.INFINITE_SIZE);
-        new Thread(() -> {
-            synchronized (SevenZipJBindingROArchiveFile.this) {
-                try {
-                    try (IInArchive sevenZipFile = openInArchive()) {
-                        ISequentialOutStream outStream = data -> {
-                            try {
-                                cbb.getOutputStream().write(data);
-                            } catch (IOException e) {
-                                throw new SevenZipException(e);
-                            }
-                            return data.length; // Return amount of proceed data
-                        };
-                        sevenZipFile.extractSlow((Integer) entry.getEntryObject(), outStream, password);
-                    }
-                } catch (IOException e) {
-                    LOGGER.warn("failed to extract entry from archive: " + e.getMessage());
-                    LOGGER.debug("failed to extract entry from archive", e);
-
+    public InputStream getEntryInputStream(ArchiveEntry entry, ArchiveEntryIterator entryIterator) throws IOException {
+        return new ArchiveEntryInputStream(output -> {
+            try (IInArchive archive = openInArchive()) {
+                ISequentialOutStream writer = data -> {
                     try {
-                        // Close input stream to make sure reader thread will be notified
-                        cbb.getInputStream().close();
-                    } catch (IOException e2) {
-                        LOGGER.debug("failed to close input stream", e2);
-                    }
-                } finally {
-                    try {
-                        cbb.getOutputStream().close();
+                        output.write(data);
                     } catch (IOException e) {
-                        LOGGER.info("Error in closing outputstream: " + e.getMessage());
+                        throw new SevenZipException(e);
                     }
-                    inArchive = null;
-                }
+                    return data.length;
+                };
+                var result = archive.extractSlow((Integer) entry.getEntryObject(), writer, password);
+                if (result != ExtractOperationResult.OK)
+                    throw new IOException("Could not extract " + entry.getPath() + ": " + result);
             }
-        }).start();
-
-        return cbb.getInputStream();
+        });
     }
 
     /**

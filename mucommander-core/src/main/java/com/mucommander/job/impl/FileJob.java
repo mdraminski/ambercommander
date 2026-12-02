@@ -120,7 +120,7 @@ public abstract class FileJob implements com.mucommander.job.FileJob {
     private AbstractFile fileToSelect;
 
     /** Current state of this job */
-    private FileJobState jobState = FileJobState.NOT_STARTED;
+    private volatile FileJobState jobState = FileJobState.NOT_STARTED;
 
     /** List of registered FileJobListener stored as weak references */
     private WeakHashMap<FileJobListener, ?> listeners = new WeakHashMap<FileJobListener, Object>();
