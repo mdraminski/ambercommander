@@ -19,6 +19,7 @@ package com.mucommander.ui.icon;
 
 import java.awt.Dimension;
 import java.util.Hashtable;
+import java.util.Locale;
 import java.util.Map;
 
 import javax.swing.Icon;
@@ -97,6 +98,7 @@ public class CustomFileIconProvider implements FileIconProvider {
      * </ul>
      */
     final static String ICON_EXTENSIONS[][] = {
+        {ARCHIVE_ICON_NAME, "ar", "cpio", "gz", "jar", "tar", "tbz", "tbz2", "tgz", "txz", "xz", "zip"}, // Recognize common archives by extension when browsing is unavailable.
         {"archive_unsupported.png", "7z", "ace", "arj", "bin", "bz", "cab", "dmg", "hqx", "ipk", "lha", "lzh", "lzx", "msi", "mpkg", "pak", "pkg", "pq6", "rar", "rk", "rz", "sea", "sit", "sitx", "sqx", "z", "zoo"},	// Unsupported archive formats (no native support), see http://en.wikipedia.org/wiki/Archive_formats
         {"audio.png", "aac", "aif", "aiff", "aifc", "amr", "ape", "au", "cda", "mp3", "mpa", "mp2", "mpc", "m3u", "m4a", "m4b", "m4p", "nap", "ogg", "pls", "ra", "ram", "wav", "wave", "flac", "wma", "mid", "midi", "smf", "mod", "mtm", "xm", "s3m", "mka"},	// Audio formats, see http://en.wikipedia.org/wiki/Audio_file_format
         {"cd_image.png", "iso", "nrg"},	// CD/DVD image
@@ -154,16 +156,9 @@ public class CustomFileIconProvider implements FileIconProvider {
         initialized = true;
     }
 
-    /**
-     * Returns an icon symbolizing a symlink to the given target icon.
-     *
-     * @param targetIcon the icon representing the symlink's target
-     * @return an icon symbolizing a symlink to the given target
-     */
-    private static ImageIcon getSymlinkIcon(Icon targetIcon) {
-        return IconManager.getCompositeIcon(targetIcon, IconManager.getIcon(IconManager.FILE_ICON_SET, SYMLINK_ICON_NAME));
+    public static ImageIcon getSymlinkIcon(ImageIcon targetIcon) {
+        return IconManager.getBadgedIcon(targetIcon, IconManager.getInterfaceIcon(IconManager.FILE_ICON_SET, SYMLINK_ICON_NAME));
     }
-
 
     /////////////////////////////////////
     // FileIconProvider implementation //
@@ -179,7 +174,7 @@ public class CustomFileIconProvider implements FileIconProvider {
         if(isSymlink)
             file = file.getCanonicalFile();
 
-        if (BookmarkManager.isBookmark(file.getURL())) {
+        if (file != null && BookmarkManager.isBookmark(file.getURL())) {
         	for(Bookmark bookmark : BookmarkManager.getBookmarks()) {
                 if(file.getName().equals(bookmark.getName())) {
                     // Note: if several bookmarks match current folder, the first one will be used
@@ -190,7 +185,7 @@ public class CustomFileIconProvider implements FileIconProvider {
         }
 
         if (file == null)
-        	return IconManager.getIcon(IconManager.FILE_ICON_SET, DISCONNECTED_ICON_NAME);
+            return getSizedIcon(preferredResolution, DISCONNECTED_ICON_NAME);
         	
 
         ImageIcon icon;
@@ -198,42 +193,42 @@ public class CustomFileIconProvider implements FileIconProvider {
         String fileExtension = file.getExtension();
 
         if (!file.exists()) {
-        	icon = IconManager.getIcon(IconManager.FILE_ICON_SET, DISCONNECTED_ICON_NAME);
+            icon = getSizedIcon(preferredResolution, DISCONNECTED_ICON_NAME);
         }
         // Special icon for the root of remote (non-local) locations
         else if(!LocalFile.SCHEMA.equals(file.getURL().getScheme()) && file.isRoot()) {
-            icon = IconManager.getIcon(IconManager.FILE_ICON_SET, NETWORK_ICON_NAME);
+            icon = getSizedIcon(preferredResolution, NETWORK_ICON_NAME);
         }
         // If file is a directory, use folder icon. One exception is made for 'app' extension under MAC OS
         else if(file.isDirectory()) {
             // Mac OS X application are directories with the .app extension and have a dedicated icon
             if(fileExtension!=null && fileExtension.equals("app"))
-                icon = IconManager.getIcon(IconManager.FILE_ICON_SET, MAC_OS_APP_ICON_NAME);
+                icon = getSizedIcon(preferredResolution, MAC_OS_APP_ICON_NAME);
             // Default folder icon
             else
-                icon = IconManager.getIcon(IconManager.FILE_ICON_SET, FOLDER_ICON_NAME);
+                icon = getSizedIcon(preferredResolution, FOLDER_ICON_NAME);
         }
         // If the file is browsable (supported archive or other), use an icon symbolizing an archive
         else if(file.isBrowsable()) {
-            icon = IconManager.getIcon(IconManager.FILE_ICON_SET, ARCHIVE_ICON_NAME);
+            icon = getSizedIcon(preferredResolution, ARCHIVE_ICON_NAME);
         }
         // Regular file icon
         else {
             // Determine if the file's extension has an associated icon
             if(fileExtension==null)
                 // File has no extension, use default file icon
-                icon = IconManager.getIcon(IconManager.FILE_ICON_SET, FILE_ICON_NAME);
+                icon = getSizedIcon(preferredResolution, FILE_ICON_NAME);
             else {
                 // Compare extension against lower-cased extensions
-                String iconName = extensionMap.get(fileExtension.toLowerCase());
+                String iconName = extensionMap.get(fileExtension.toLowerCase(Locale.ROOT));
                 if(iconName==null)	// No icon associated to extension, use default file icon
-                    icon = IconManager.getIcon(IconManager.FILE_ICON_SET, FILE_ICON_NAME);
+                    icon = getSizedIcon(preferredResolution, FILE_ICON_NAME);
                 else {
                     // Retrieves the cached (or freshly loaded if not in cache already) ImageIcon instance corresponding to the icon's name
-                    icon = IconManager.getIcon(IconManager.FILE_ICON_SET, iconName);
+                    icon = getSizedIcon(preferredResolution, iconName);
                     // Returned IconImage should never be null, but if it is (icon file missing), return default file icon
-                    if(icon==null)
-                        return IconManager.getIcon(IconManager.FILE_ICON_SET, FILE_ICON_NAME);
+                    if (icon == null)
+                        icon = getSizedIcon(preferredResolution, FILE_ICON_NAME);
                 }
             }
         }
@@ -243,5 +238,14 @@ public class CustomFileIconProvider implements FileIconProvider {
             return getSymlinkIcon(icon);
 
         return icon;
+    }
+
+    private static ImageIcon getSizedIcon(Dimension resolution, String name) {
+        ImageIcon icon = IconManager.getInterfaceIcon(IconManager.FILE_ICON_SET, name);
+        if (resolution == null || icon == null) {
+            return icon;
+        }
+        int size = Math.min(resolution.width, resolution.height);
+        return IconManager.getScaledIcon(icon, (float) size / icon.getIconWidth());
     }
 }

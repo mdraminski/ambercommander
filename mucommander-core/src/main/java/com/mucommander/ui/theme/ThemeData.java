@@ -101,7 +101,7 @@ public class ThemeData {
      * by an instance of theme data by looping from 0 to this color.
      * </p>
      */
-    public static final int COLOR_COUNT = 72;
+    public static final int COLOR_COUNT = 73;
 
 
 
@@ -593,7 +593,7 @@ public class ThemeData {
     /**
      * Color used to paint the status bar's drive usage color when there's an average amount of space left.
      * <p>
-     * This defaults to <code>0xFF7F00</code>.
+     * This defaults to <code>0xD6A700</code>.
      * </p>
      */
     public static final int STATUS_BAR_WARNING_COLOR = 54;
@@ -605,6 +605,9 @@ public class ThemeData {
      * </p>
      */
     public static final int STATUS_BAR_CRITICAL_COLOR = 55;
+
+    /** Color used to paint high disk or JVM usage before the critical threshold. */
+    public static final int STATUS_BAR_HIGH_USAGE_COLOR = 72;
 
     /**
      * Color used to paint the outline of selected files.
@@ -970,9 +973,9 @@ public class ThemeData {
         registerColor(FILE_TABLE_INACTIVE_SELECTED_OUTLINE_COLOR,              FILE_TABLE_INACTIVE_SELECTED_BACKGROUND_COLOR);
 
         // Shell default values.
-        registerFont(TERMINAL_FONT,                               DEFAULT_TEXT_AREA_FONT);
-        registerColor(TERMINAL_FOREGROUND_COLOR,                  DEFAULT_TEXT_AREA_FOREGROUND);
-        registerColor(TERMINAL_BACKGROUND_COLOR,                  DEFAULT_TEXT_AREA_BACKGROUND);
+        registerFont(TERMINAL_FONT,                               new Font(Font.MONOSPACED, Font.PLAIN, 13));
+        registerColor(TERMINAL_FOREGROUND_COLOR,                  Color.WHITE);
+        registerColor(TERMINAL_BACKGROUND_COLOR,                  Color.BLACK);
         registerColor(TERMINAL_SELECTED_FOREGROUND_COLOR,         DEFAULT_TEXT_AREA_SELECTION_FOREGROUND);
         registerColor(TERMINAL_SELECTED_BACKGROUND_COLOR,         DEFAULT_TEXT_AREA_SELECTION_BACKGROUND);
 
@@ -998,9 +1001,20 @@ public class ThemeData {
         registerColor(STATUS_BAR_BORDER_COLOR,     Color.GRAY);
         registerColor(STATUS_BAR_BACKGROUND_COLOR, new Color(0xD5D5D5));
         registerColor(STATUS_BAR_OK_COLOR,         new Color(0x70EC2B));
-        registerColor(STATUS_BAR_WARNING_COLOR,    new Color(0xFF7F00));
+        registerColor(STATUS_BAR_WARNING_COLOR,    new Color(0xD6A700));
+        registerColor(STATUS_BAR_HIGH_USAGE_COLOR, new Color(0xFF7F00));
     }
 
+
+    private ThemeAppearance appearance = ThemeAppearance.NATIVE;
+
+    public ThemeAppearance getAppearance() {
+        return appearance;
+    }
+
+    void setAppearance(ThemeAppearance appearance) {
+        this.appearance = appearance;
+    }
 
     /**
      * Creates an empty set of theme data.
@@ -1035,6 +1049,7 @@ public class ThemeData {
         this();
         fonts  = from.fonts;
         colors = from.colors;
+        appearance = from.appearance;
     }
 
 
@@ -1054,6 +1069,7 @@ public class ThemeData {
      */
     public ThemeData cloneData(boolean freezeDefaults) {
         ThemeData data = new ThemeData();
+        data.appearance = appearance;
 
         // Clones the theme's colors.
         for (int i = 0; i < COLOR_COUNT; i++)
@@ -1093,6 +1109,7 @@ public class ThemeData {
      * @param data data to import.
      */
     public void importData(ThemeData data) {
+        appearance = data.appearance;
         // Imports the theme's colors.
         for (int i = 0; i < COLOR_COUNT; i++)
             setColor(i, data.colors[i]);
@@ -1280,6 +1297,10 @@ public class ThemeData {
      * @see                   #isColorDifferent(int,Color,boolean)
      */
     public boolean isIdentical(ThemeData data, boolean ignoreDefaults) {
+        if (appearance != data.appearance) {
+            return false;
+        }
+
         // Compares the colors.
         for (int i = 0; i < COLOR_COUNT; i++)
             if (isColorDifferent(i, data.colors[i] , ignoreDefaults))

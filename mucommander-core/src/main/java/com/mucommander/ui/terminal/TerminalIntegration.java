@@ -19,6 +19,7 @@ package com.mucommander.ui.terminal;
 import com.jediterm.terminal.ui.JediTermWidget;
 import com.mucommander.commons.conf.ConfigurationEvent;
 import com.mucommander.commons.conf.ConfigurationListener;
+import com.mucommander.commons.file.protocol.local.LocalFile;
 import com.mucommander.conf.MuConfigurations;
 import com.mucommander.conf.MuPreference;
 import com.mucommander.conf.MuPreferences;
@@ -51,6 +52,8 @@ import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.util.Timer;
@@ -71,18 +74,12 @@ public class TerminalIntegration implements ThemeListener {
 
     private JediTermWidget terminal;
 
-    /**
-     * When divider is close to max by this value we conclude it is maximised.
-     */
-    private static final float TREAT_AS_MAXIMIZED = 0.3f;
+    private static final double DEFAULT_DIVIDER_RATIO = 0.7;
     private static final String CHANGE_DIR_FORMAT = " cd \"%s\"" + System.lineSeparator(); // leading space added deliberately to skip history (sometimes doesn't work, tho :/)
 
     private String cwd; // keep it as String or as MonitoredFile maybe?
-    private boolean terminalMaximized; // is terminal maximized?
-    private int lastMinDividerLocation; // last vertical split pane divider location when minimized
-    private int lastMaxDividerLocation; // last vertical split pane divider location when maximised
+    private double dividerRatio = DEFAULT_DIVIDER_RATIO;
 
-    @SuppressWarnings("FieldCanBeLocal")
     private final ConfigurationListener shellConfigurationListener;
 
     /**
@@ -94,7 +91,9 @@ public class TerminalIntegration implements ThemeListener {
         this.mainFrame = mainFrame;
         this.verticalSplitPane = verticalSplitPane;
         ThemeManager.addCurrentThemeListener(this);
+        verticalSplitPane.setResizeWeight(1.0);
         prepareVerticalSplitPaneForTerminal();
+        verticalSplitPane.addPropertyChangeListener("UI", event -> prepareVerticalSplitPaneForTerminal());
         shellConfigurationListener = new ConfigurationListener() {
             @Override
             public void configurationChanged(ConfigurationEvent event) {
@@ -105,19 +104,21 @@ public class TerminalIntegration implements ThemeListener {
                         return;
                     }
                 case MuPreferences.USE_CUSTOM_SHELL:
-                    if (terminal != null) {
-                        terminal.close();
-                        // if the terminal is not visible, it will be set with the selected shell when we show it.
-                        // otherwise, we need to refresh it. however, it seems we can't discover whether the terminal
-                        // had the focus before updating the configuration so in this case we show the terminal anyway.
-                        if (terminal.isVisible()) {
-                            SwingUtilities.invokeLater(TerminalIntegration.this::showTerminal);
-                        }
-                    }
+                    SwingUtilities.invokeLater(TerminalIntegration.this::refreshShell);
                 }
             }
         };
         MuConfigurations.addPreferencesListener(shellConfigurationListener);
+        mainFrame.getJFrame().addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosed(WindowEvent event) {
+                MuConfigurations.removePreferencesListener(shellConfigurationListener);
+                if (terminal != null) {
+                    terminal.close();
+                    terminal = null;
+                }
+            }
+        });
     }
 
     @Override
@@ -156,23 +157,46 @@ public class TerminalIntegration implements ThemeListener {
         });
     }
 
-    /**
-     * Toggles the Terminal, i.e. shows (maximized) or hides it (minimized).
-     */
     public void toggleTerminal() {
-        if (!isTerminalMaximized() || terminal == null) {
-            showTerminal();
-        } else {
+        if (isVisible()) {
             hideTerminal();
+        } else {
+            showTerminal(true);
         }
     }
 
-    private void setTerminalMaximized(boolean terminalMaximized) {
-        this.terminalMaximized = terminalMaximized;
+    public boolean isVisible() {
+        return terminal != null && verticalSplitPane.getBottomComponent() == terminal;
     }
 
-    private boolean isTerminalMaximized() {
-        return terminalMaximized;
+    public double getDividerRatio() {
+        int usableHeight = verticalSplitPane.getHeight() - verticalSplitPane.getDividerSize();
+        if (isVisible() && usableHeight > terminal.getMinimumSize().height) {
+            double currentRatio = 1.0 - (double) terminal.getHeight() / usableHeight;
+            if (isValidDividerRatio(currentRatio)) {
+                return currentRatio;
+            }
+        }
+        return dividerRatio;
+    }
+
+    public void restoreLayout(boolean visible, double savedRatio) {
+        dividerRatio = isValidDividerRatio(savedRatio) ? savedRatio : DEFAULT_DIVIDER_RATIO;
+        if (visible) {
+            mainFrame.getJFrame().addWindowListener(new WindowAdapter() {
+                @Override
+                public void windowOpened(WindowEvent event) {
+                    mainFrame.getJFrame().removeWindowListener(this);
+                    if (mainFrame.getJFrame().isShowing() && !isVisible()) {
+                        showTerminal(false);
+                    }
+                }
+            });
+        }
+    }
+
+    private static boolean isValidDividerRatio(double ratio) {
+        return ratio > 0 && ratio < 1;
     }
 
     private KeyAdapter termCloseKeyHandler() {
@@ -200,44 +224,81 @@ public class TerminalIntegration implements ThemeListener {
         return terminal;
     }
 
-    private void showTerminal() {
+    private String getLocalPanelPath() {
+        var folder = mainFrame.getActivePanel().getCurrentFolder();
+        return folder != null && LocalFile.SCHEMA.equals(folder.getURL().getScheme())
+                ? folder.getAbsolutePath() : null;
+    }
+
+    private void showTerminal(boolean requestFocus) {
         try {
-            LOGGER.info("Going to show Terminal...");
-            var newCwd = mainFrame.getActivePanel().getCurrentFolder().getAbsolutePath();
-            // If !connected means that terminal process has ended (via `exit` command for ex.).
+            var newCwd = getLocalPanelPath();
+            // The process may have ended while the panel was hidden.
             if (terminal == null || !terminal.getTtyConnector().isConnected()) {
-                Cursor orgCursor = mainFrame.getJFrame().getCursor();
+                releaseTerminal();
+                Cursor originalCursor = mainFrame.getJFrame().getCursor();
                 try {
                     mainFrame.getJFrame().setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-                    terminal = getTerminal(newCwd);
+                    terminal = getTerminal(newCwd == null ? System.getProperty("user.home") : newCwd);
                     terminal.getTerminalPanel().addFocusListener(new FocusAdapter() {
-                        public void focusGained(FocusEvent e) {
-                            syncCWD(mainFrame.getActivePanel().getCurrentFolder().getAbsolutePath());
+                        @Override
+                        public void focusGained(FocusEvent event) {
+                            syncCWD(getLocalPanelPath());
                         }
                     });
-                    // TODO do this better? For now 2 lines ~height + 20%
-                    terminal.setMinimumSize(new Dimension(-1,
+                    terminal.setMinimumSize(new Dimension(0,
                             (int) (terminal.getFontMetrics(terminal.getFont()).getHeight() * 2 * 1.2)));
-                    verticalSplitPane.setBottomComponent(terminal);
                 } finally {
-                    mainFrame.getJFrame().setCursor(orgCursor);
+                    mainFrame.getJFrame().setCursor(originalCursor);
                 }
-            } else {
-                syncCWD(newCwd);
             }
 
-            verticalSplitPane.setDividerLocation(lastMaxDividerLocation);
-
-            SwingUtilities.invokeLater(terminal::requestFocusInWindow);
-            setTerminalMaximized(true);
+            if (!isVisible()) {
+                verticalSplitPane.setBottomComponent(terminal);
+                verticalSplitPane.setDividerLocation(dividerRatio);
+                mainFrame.getJFrame().getRootPane().putClientProperty(MainFrame.TERMINAL_VISIBLE_PROPERTY, true);
+            }
+            if (requestFocus) {
+                JediTermWidget shownTerminal = terminal;
+                SwingUtilities.invokeLater(() -> {
+                    if (terminal == shownTerminal && isVisible()) {
+                        shownTerminal.requestFocusInWindow();
+                    }
+                });
+            }
         } catch (Exception e) {
             LOGGER.error("Caught exception while trying to show Terminal", e);
             hideTerminal();
         }
     }
 
+    private void refreshShell() {
+        if (terminal == null) {
+            return;
+        }
+        boolean wasVisible = isVisible();
+        releaseTerminal();
+        if (wasVisible) {
+            showTerminal(false);
+            if (!isVisible()) {
+                mainFrame.getJFrame().getRootPane().putClientProperty(MainFrame.TERMINAL_VISIBLE_PROPERTY, false);
+            }
+        }
+    }
+
+    private void releaseTerminal() {
+        if (terminal != null) {
+            if (isVisible()) {
+                dividerRatio = getDividerRatio();
+                verticalSplitPane.setBottomComponent(null);
+            }
+            terminal.close();
+            terminal = null;
+        }
+    }
+
     private void syncCWD(String newCwd) {
-        if (cwd == null || !cwd.equals(newCwd)) {
+        if (newCwd != null && isVisible() && !newCwd.equals(cwd)) {
             // TODO check somehow if term is busy..... or find another way to set CWD
             // TODO cont'd: In Idea they've got TerminalUtil#hasRunningCommands for that...
             try {
@@ -251,46 +312,33 @@ public class TerminalIntegration implements ThemeListener {
     }
 
     private void hideTerminal() {
-        LOGGER.info("Going to hide Terminal...");
-        if (terminal != null && !terminal.getTtyConnector().isConnected()) {
-            verticalSplitPane.remove(terminal);
-            terminal = null;
+        if (!isVisible()) {
+            return;
         }
-
-        // try to use last location falling back to the minimum of terminal constraints
-        // however, user may move divider below terminal constraints (hide it completely) and we
-        // should accept that
-        SwingUtilities.invokeLater(() -> {
-            mainFrame.getActiveTable().requestFocusInWindow();
-            verticalSplitPane.setDividerLocation(
-                    lastMinDividerLocation <= 0 ||    // ignore unknown or max
-                            lastMinDividerLocation > verticalSplitPane.getHeight() || // or outside vertical height
-                            lastMinDividerLocation < verticalSplitPane.getHeight() * TREAT_AS_MAXIMIZED // or too close to max
-                            ? verticalSplitPane.getMaximumDividerLocation() : lastMinDividerLocation);
-        });
-        setTerminalMaximized(false);
+        dividerRatio = getDividerRatio();
+        verticalSplitPane.setBottomComponent(null);
+        if (!terminal.getTtyConnector().isConnected()) {
+            releaseTerminal();
+        }
+        mainFrame.getJFrame().getRootPane().putClientProperty(MainFrame.TERMINAL_VISIBLE_PROPERTY, false);
+        mainFrame.getActiveTable().requestFocusInWindow();
     }
 
     private void alterSplitPaneButton(String buttonName, JSplitPane splitPane, Runnable action, String tooltip) {
-        // https://stackoverflow.com/a/31709568/1715521
         try {
             Field field = BasicSplitPaneDivider.class.getDeclaredField(buttonName);
             field.setAccessible(true);
-            var maxTries = 10;
-            for (int i = 0; i < maxTries; i++) {
-                JButton oneTouchButton = (JButton) field.get(((BasicSplitPaneUI) splitPane.getUI()).getDivider());
-                if (oneTouchButton != null) {
-                    oneTouchButton.setToolTipText(tooltip);
-                    oneTouchButton.setActionCommand(buttonName);
-                    oneTouchButton.addActionListener(e -> SwingUtilities.invokeLater(action));
-                    break;
-                } else {
-                    LOGGER.debug("Vertical split pane is not ready, unable to alter its buttons (attempt {} of {})", i + 1, maxTries);
-                    Thread.sleep(10); // :/ but it should not delay start-up much
+            JButton button = (JButton) field.get(((BasicSplitPaneUI) splitPane.getUI()).getDivider());
+            if (button != null) {
+                button.setToolTipText(tooltip);
+                // The default listener moves the divider before we can remember its position.
+                for (var listener : button.getActionListeners()) {
+                    button.removeActionListener(listener);
                 }
+                button.addActionListener(event -> action.run());
             }
-        } catch (Exception e) {
-            LOGGER.error("Problem running reflection on vertical split pane: {}", e.getMessage(), e);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            LOGGER.debug("Could not customize the terminal divider button", e);
         }
     }
 
@@ -359,7 +407,7 @@ public class TerminalIntegration implements ThemeListener {
 
     private void prepareVerticalSplitPaneForTerminal() {
         alterSplitPaneButton("leftButton", verticalSplitPane,
-                this::showTerminal,
+                () -> showTerminal(true),
                 Translator.get(ActionType.ToggleTerminal + ".show"));
         alterSplitPaneButton("rightButton", verticalSplitPane,
                 this::hideTerminal,
@@ -368,22 +416,5 @@ public class TerminalIntegration implements ThemeListener {
                 verticalSplitPane,
                 this::toggleTerminal,
                 Translator.get(ActionType.ToggleTerminal + ".toggle"));
-
-        verticalSplitPane.addPropertyChangeListener(
-                JSplitPane.DIVIDER_LOCATION_PROPERTY,
-                e -> {
-                    if (terminal != null) {
-                        var location = (Integer) e.getNewValue();
-                        if (terminal == null) {
-                            setTerminalMaximized(false);
-                        } else if (location > verticalSplitPane.getMaximumDividerLocation() * TREAT_AS_MAXIMIZED) {
-                            lastMinDividerLocation = location;
-                            setTerminalMaximized(false);
-                        } else {
-                            lastMaxDividerLocation = location;
-                            setTerminalMaximized(true);
-                        }
-                    }
-                });
     }
 }

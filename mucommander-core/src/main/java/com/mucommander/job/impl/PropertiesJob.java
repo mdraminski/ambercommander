@@ -19,108 +19,181 @@
 package com.mucommander.job.impl;
 
 import com.mucommander.commons.file.AbstractFile;
-import com.mucommander.commons.file.util.FileSet;
-import com.mucommander.conf.MuConfigurations;
-import com.mucommander.conf.MuPreference;
-import com.mucommander.conf.MuPreferences;
-import com.mucommander.job.FileJobState;
-import com.mucommander.ui.main.MainFrame;
+import com.mucommander.commons.file.protocol.local.LocalFile;
+import com.mucommander.commons.file.protocol.local.UNCFile;
 
+import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.Iterator;
+import java.util.List;
+import java.util.PriorityQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
+/** Collects summary and direct-child usage in a single traversal. */
+public final class PropertiesJob {
+    public static final class Entry {
+        public final String name;
+        public final long bytes;
 
-/**
- * This FileJob calculates the number of files contained in a list of file and folders and
- * computes their size.
- *
- * @author Maxence Bernard
- */
-public class PropertiesJob extends FileJob {
-    
-    /** Number of folders encountered so far */
-    private int nbFolders;
-
-    /** Number of regular files (not folders) encountered so far */
-    private int nbFilesRecurse;
-	
-    /** Combined size of all files encountered so far */
-    private long totalBytes;
-	
-	
-    public PropertiesJob(FileSet files, MainFrame mainFrame) {
-        super(mainFrame, files);
-        setAutoUnmark(false);
+        private Entry(String name, long bytes) {
+            this.name = name;
+            this.bytes = bytes;
+        }
     }
 
-    /**
-     * Returns the size in bytes of all the files seen so far.
-     */
-    public long getTotalBytes() {
-        return totalBytes;
+    public static final class Summary {
+        public final long files;
+        public final long folders;
+        public final long bytes;
+        public final long unreadable;
+        public final long entries;
+        public final List<Entry> largest;
+
+        private Summary(PropertiesJob job, List<Entry> largest) {
+            files = job.files;
+            folders = job.folders;
+            bytes = job.bytes;
+            unreadable = job.unreadable;
+            entries = job.entries;
+            this.largest = largest;
+        }
     }
 
-    /**
-     * Returns the number of folders counted so far.
-     */
-    public int getNbFolders() {
-        return nbFolders;
+    private static final int DISPLAY_LIMIT = 5;
+    private static final Comparator<Entry> BY_SIZE = Comparator.comparingLong((Entry entry) -> entry.bytes)
+            .thenComparing(entry -> entry.name, Comparator.reverseOrder());
+    private static final long REFRESH_INTERVAL = TimeUnit.MILLISECONDS.toNanos(300);
+
+    private final BooleanSupplier cancelled;
+    private final Consumer<Summary> progress;
+    private final PriorityQueue<Entry> largest = new PriorityQueue<>(BY_SIZE);
+    private long files;
+    private long folders;
+    private long bytes;
+    private long unreadable;
+    private long entries;
+    private long lastRefresh = System.nanoTime();
+
+    private PropertiesJob(BooleanSupplier cancelled, Consumer<Summary> progress) {
+        this.cancelled = cancelled;
+        this.progress = progress;
     }
- 
-    /**
-     * Returns the number of files (folders excluded) counted so far.
-     */
-    public int getNbFilesRecurse() {
-        return nbFilesRecurse;
+
+    public static Summary scan(List<AbstractFile> selection, boolean analyzeFolder,
+                               BooleanSupplier cancelled, Consumer<Summary> progress) {
+        PropertiesJob job = new PropertiesJob(cancelled, progress);
+        if (analyzeFolder && !cancelled.getAsBoolean()) {
+            job.scanContents(selection.get(0));
+        } else {
+            for (AbstractFile file : selection) {
+                if (cancelled.getAsBoolean()) {
+                    break;
+                }
+                job.scanEntry(file);
+            }
+        }
+        List<Entry> entries = job.largest.stream().sorted(BY_SIZE.reversed())
+                .collect(Collectors.toUnmodifiableList());
+        return new Summary(job, entries);
     }
- 
 
-    ////////////////////////////
-    // FileJob implementation //
-    ////////////////////////////
-
-    /**
-     * Adds the given file to the total of files or folders and the total size,
-     * and recurses if it is a folder.
-     */
-    @Override
-    protected boolean processFile(AbstractFile file, Object recurseParams) {
-        // Stop if interrupted
-        if (getState() == FileJobState.INTERRUPTED)
-            return false;
-
-        if (file.isHidden() && !MuConfigurations.getPreferences().getVariable(MuPreference.SHOW_HIDDEN_FILES, MuPreferences.DEFAULT_SHOW_HIDDEN_FILES))
-            return true;
-
-        // If file is a directory, increase folder counter and recurse
-        if (file.isDirectory() && !file.isSymlink()) {
-            nbFolders++;
-
-            try {
-                AbstractFile[] subFiles = file.ls();
-                for(int i=0; i<subFiles.length && getState() != FileJobState.INTERRUPTED; i++) {
-                    // Notify job that we're starting to process this file (needed for recursive calls to processFile)
-                    nextFile(subFiles[i]);
-                    processFile(subFiles[i], null);
+    private void scanContents(AbstractFile directory) {
+        try {
+            // Validate the selected directory again in case it changed after the dialog opened.
+            Path path = localPath(directory);
+            boolean realDirectory = path == null
+                    ? !directory.isSymlink() && directory.isDirectory()
+                    : Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS).isDirectory();
+            if (!realDirectory) {
+                unreadable++;
+                return;
+            }
+            for (AbstractFile child : directory.ls()) {
+                if (cancelled.getAsBoolean()) {
+                    return;
+                }
+                if (child == null) {
+                    unreadable++;
+                    continue;
+                }
+                long before = bytes;
+                scanEntry(child);
+                entries++;
+                Entry entry = new Entry(child.getName(), bytes - before);
+                if (largest.size() < DISPLAY_LIMIT) {
+                    largest.add(entry);
+                } else if (BY_SIZE.compare(entry, largest.element()) > 0) {
+                    largest.remove();
+                    largest.add(entry);
                 }
             }
-            catch(IOException e) {
-                // Should we tell the user?
-            }
+        } catch (IOException | SecurityException e) {
+            unreadable++;
         }
-        // If not, increase file counter and bytes total
-        else {
-            nbFilesRecurse++;
-            long fileSize = file.getSize();
-            if(fileSize>0)		// Can be equal to -1 if size not available
-                totalBytes += fileSize;
-        }
-	
-        return true;
     }
 
-    // This job does not modify anything
-    @Override
-    protected boolean hasFolderChangedImpl(AbstractFile folder) {
-        return false;
+    private void scanEntry(AbstractFile root) {
+        ArrayDeque<Iterator<AbstractFile>> pending = new ArrayDeque<>();
+        pending.push(List.of(root).iterator());
+        while (!pending.isEmpty() && !cancelled.getAsBoolean()) {
+            if (!pending.peek().hasNext()) {
+                pending.pop();
+                continue;
+            }
+
+            AbstractFile file = pending.peek().next();
+            if (file == null) {
+                unreadable++;
+                continue;
+            }
+            try {
+                Path path = localPath(file);
+                BasicFileAttributes attributes = path == null ? null
+                        : Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                boolean link = attributes == null ? file.isSymlink() : attributes.isSymbolicLink() || attributes.isOther();
+                if (link) {
+                    files++;
+                } else if (attributes == null ? file.isDirectory() : attributes.isDirectory()) {
+                    folders++;
+                    if (!cancelled.getAsBoolean()) {
+                        pending.push(Arrays.asList(file.ls()).iterator());
+                    }
+                } else {
+                    files++;
+                    long size = attributes == null ? file.getSize() : attributes.size();
+                    if (size < 0 || size > Long.MAX_VALUE - bytes) {
+                        unreadable++;
+                    } else {
+                        bytes += size;
+                    }
+                }
+            } catch (IOException | SecurityException e) {
+                unreadable++;
+            }
+            long now = System.nanoTime();
+            if (now - lastRefresh >= REFRESH_INTERVAL) {
+                lastRefresh = now;
+                progress.accept(new Summary(this, List.of()));
+            }
+        }
+    }
+
+    /** Returns the native path when the platform exposes local or Windows UNC attributes. */
+    public static Path localPath(AbstractFile file) {
+        if ((file.hasAncestor(LocalFile.class) || file.hasAncestor(UNCFile.class))
+                && file.getUnderlyingFileObject() instanceof File) {
+            return ((File) file.getUnderlyingFileObject()).toPath();
+        }
+        return null;
     }
 }

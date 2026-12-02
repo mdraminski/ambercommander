@@ -26,6 +26,7 @@ import java.awt.event.MouseEvent;
 import javax.swing.InputMap;
 import javax.swing.JComponent;
 import javax.swing.JScrollPane;
+import javax.swing.UIManager;
 import javax.swing.border.Border;
 
 import com.mucommander.commons.file.AbstractFile;
@@ -38,6 +39,7 @@ import com.mucommander.ui.main.menu.TablePopupMenu;
 import com.mucommander.ui.theme.ColorChangedEvent;
 import com.mucommander.ui.theme.FontChangedEvent;
 import com.mucommander.ui.theme.Theme;
+import com.mucommander.ui.theme.Theme.ThemeType;
 import com.mucommander.ui.theme.ThemeListener;
 import com.mucommander.ui.theme.ThemeManager;
 
@@ -80,7 +82,7 @@ public class FileTableWrapperForDisplay extends JScrollPane implements FocusList
         unfocusedBackgroundColor = ThemeManager.getCurrentColor(Theme.FILE_TABLE_INACTIVE_BACKGROUND_COLOR);
         
 		// Sets the table border.
-        setBorder(new MutableLineBorder(unfocusedBorderColor, 1));
+        setBorder(new MutableLineBorder(inactiveOutline(), 1));
         borderColor = ThemeManager.getCurrentColor(Theme.FILE_TABLE_BORDER_COLOR);
 
         // Set scroll pane's background color to match the one of this panel and FileTable
@@ -162,6 +164,20 @@ public class FileTableWrapperForDisplay extends JScrollPane implements FocusList
         }
     }
 
+    @Override
+    public void updateUI() {
+        super.updateUI();
+        if (fileTable != null) {
+            setBorderColor(fileTable.hasFocus() ? borderColor : inactiveOutline());
+        }
+    }
+
+    private Color inactiveOutline() {
+        Color outline = UIManager.getColor("AmberCommander.filePaneInactiveBorder");
+        return outline != null && ThemeManager.getCurrentTheme().getType() == ThemeType.PREDEFINED_THEME
+                ? outline : unfocusedBorderColor;
+    }
+
     ///////////////////////////
     // FocusListener methods //
     ///////////////////////////
@@ -174,7 +190,7 @@ public class FileTableWrapperForDisplay extends JScrollPane implements FocusList
     }
 
     public void focusLost(FocusEvent e) {
-    	setBorderColor(unfocusedBorderColor);
+        setBorderColor(inactiveOutline());
     	getViewport().setBackground(unfocusedBackgroundColor);
     	fileTable.setBackground(unfocusedBackgroundColor);
     }
@@ -204,7 +220,7 @@ public class FileTableWrapperForDisplay extends JScrollPane implements FocusList
         case Theme.FILE_TABLE_INACTIVE_BORDER_COLOR:
             unfocusedBorderColor = event.getColor();
             if(!fileTable.hasFocus()) {
-                setBorderColor(unfocusedBorderColor);
+                setBorderColor(inactiveOutline());
                 repaint();
             }
             break;

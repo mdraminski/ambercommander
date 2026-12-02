@@ -26,7 +26,7 @@ import com.mucommander.ui.action.NoIcon;
 import com.mucommander.ui.main.MainFrame;
 
 /**
- * This action opens the mucommander.com forums URL in the system's default browser.
+ * This action opens the AmberCommander issue tracker in the system's default browser.
  *
  * @author Maxence Bernard
  */
@@ -35,13 +35,18 @@ public class GoToForumsAction extends OpenURLInBrowserAction {
     public GoToForumsAction(MainFrame mainFrame, Map<String, Object> properties) {
         super(mainFrame, properties);
 
-        putValue(URL_PROPERTY_KEY, com.mucommander.RuntimeConstants.FORUMS_URL);
+        putValue(URL_PROPERTY_KEY, com.mucommander.RuntimeConstants.ISSUES_URL);
     }
 
     @NoIcon
     public static class Descriptor extends AbstractActionDescriptor {
         public String getId() {
             return ActionType.GoToForums.getId();
+        }
+
+        @Override
+        public String getLabelKey() {
+            return "BrowseIssues.label";
         }
 
         public ActionCategory getCategory() {

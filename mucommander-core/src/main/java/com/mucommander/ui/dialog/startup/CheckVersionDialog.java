@@ -22,9 +22,7 @@ import com.mucommander.conf.MuConfigurations;
 import com.mucommander.conf.MuPreference;
 import com.mucommander.conf.MuPreferences;
 import com.mucommander.core.desktop.DesktopManager;
-import com.mucommander.desktop.ActionType;
 import com.mucommander.translator.Translator;
-import com.mucommander.ui.action.ActionProperties;
 import com.mucommander.ui.dialog.DialogAction;
 import com.mucommander.ui.dialog.InformationDialog;
 import com.mucommander.ui.dialog.QuestionDialog;
@@ -43,7 +41,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * This class takes care of retrieving the information about the latest muCommander version from a remote server and
+ * This class takes care of retrieving the information about the latest AmberCommander version from a remote server and
  * displaying the result to the end user.
  *
  * @author Maxence Bernard
@@ -70,8 +68,7 @@ public class CheckVersionDialog extends QuestionDialog implements Runnable {
     public enum CheckVersionAction implements DialogAction {
 
         OK(Translator.get("ok")),
-        // TODO not nice (to load the name into enum and in this way)
-        GO_TO_WEBSITE(ActionProperties.getActionLabel(ActionType.GoToWebsite)),
+        VIEW_RELEASE(Translator.get("version_dialog.view_release")),
         INSTALL_AND_RESTART("COMMENTED-OUT");
 
         private final String actionName;
@@ -154,8 +151,15 @@ public class CheckVersionDialog extends QuestionDialog implements Runnable {
                 message = Translator.get("version_dialog.no_new_version");
             }
         }
-        // Check failed
-        catch (Exception e) {
+        catch (VersionChecker.NoPublishedReleaseException e) {
+            if (!userInitiated) {
+                dispose();
+                return;
+            }
+
+            title = Translator.get("version_dialog.no_release_title");
+            message = Translator.get("version_dialog.no_release");
+        } catch (Exception e) {
             // If the version check was not initiated by the user (i.e. was automatic),
             // we do not need to inform the user that the check failed
             if (!userInitiated) {
@@ -173,9 +177,8 @@ public class CheckVersionDialog extends QuestionDialog implements Runnable {
         List<DialogAction> actions = new ArrayList<>();
         actions.add(CheckVersionAction.OK);
 
-        // 'Go to website' choice (if available)
         if (downloadOption) {
-            actions.add(CheckVersionAction.GO_TO_WEBSITE);
+            actions.add(CheckVersionAction.VIEW_RELEASE);
         }
 
         init(new InformationPane(message, null, Font.PLAIN, InformationPane.INFORMATION_ICON),
@@ -192,7 +195,7 @@ public class CheckVersionDialog extends QuestionDialog implements Runnable {
         // Show dialog and get user action
         DialogAction action = getActionValue();
 
-        if (action == CheckVersionAction.GO_TO_WEBSITE) {
+        if (action == CheckVersionAction.VIEW_RELEASE) {
             try {
                 DesktopManager.executeOperation(DesktopManager.BROWSE, new Object[]{downloadURL});
             } catch (Exception e) {

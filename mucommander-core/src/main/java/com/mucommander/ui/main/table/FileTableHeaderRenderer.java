@@ -18,9 +18,11 @@
 
 package com.mucommander.ui.main.table;
 
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Font;
 
+import javax.swing.BorderFactory;
 import javax.swing.ImageIcon;
 import javax.swing.JLabel;
 import javax.swing.JTable;
@@ -40,19 +42,28 @@ import com.mucommander.ui.icon.IconManager;
  */
 public class FileTableHeaderRenderer extends DefaultTableCellRenderer {
 
-    private final static ImageIcon ASCENDING_ICON = IconManager.getIcon(IconManager.COMMON_ICON_SET, "arrow_up.png");
-    private final static ImageIcon DESCENDING_ICON = IconManager.getIcon(IconManager.COMMON_ICON_SET, "arrow_down.png");
+    private final static ImageIcon ASCENDING_ICON = IconManager.getSvgIcon(IconManager.COMMON_ICON_SET, "arrow_up.svg", 9);
+    private final static ImageIcon DESCENDING_ICON = IconManager.getSvgIcon(IconManager.COMMON_ICON_SET, "arrow_down.svg", 9);
 
+
+    private final Border themedCellBorder;
 
     public FileTableHeaderRenderer() {
+        this(null);
+    }
+
+    FileTableHeaderRenderer(Color separator) {
+        themedCellBorder = separator == null ? null : BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 1, separator),
+                BorderFactory.createEmptyBorder(2, 3, 2, 3));
+
         // These properties can be set only once
 
         // Icon should be on the right
         setHorizontalTextPosition(LEFT);
         // Increase gap size between text and icon (defaut is 4 pixels)
         setIconTextGap(6);
-        // Note: the label is left-aligned by default
-        setHorizontalAlignment(JLabel.CENTER);
+        setHorizontalAlignment(themedCellBorder == null ? JLabel.CENTER : JLabel.LEADING);
     }
 
 
@@ -90,7 +101,7 @@ public class FileTableHeaderRenderer extends DefaultTableCellRenderer {
         }
 
         // Use borders made specifically for table headers
-        Border border = UIManager.getBorder("TableHeader.cellBorder");
+        Border border = themedCellBorder == null ? UIManager.getBorder("TableHeader.cellBorder") : themedCellBorder;
         label.setBorder(border);
 
         // Add a tooltip as headers are sometimes too small for the text to fit entirely

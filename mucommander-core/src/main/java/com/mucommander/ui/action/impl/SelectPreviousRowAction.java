@@ -40,7 +40,7 @@ public class SelectPreviousRowAction extends SelectBackwardAction {
 
     @Override
     protected int getRowDecrement() {
-        return 1;
+        return mainFrame.getActiveTable().getVerticalSelectionStep();
     }
 
     @Override

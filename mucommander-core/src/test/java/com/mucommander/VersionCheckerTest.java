@@ -19,6 +19,7 @@ package com.mucommander;
 
 import org.testng.annotations.Test;
 
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
@@ -102,6 +103,25 @@ public class VersionCheckerTest {
         String downloadURL = checker.getDownloadURL();
         assertNotNull(downloadURL);
         assertEquals(downloadURL, "https://github.com/mdraminski/mucommander/releases/tag/nightly");
+    }
+
+    @Test
+    public void checksFirstStableReleaseWhenNightlyHasNotBeenPublished() throws Exception {
+        String releaseUrl = "https://github.com/mdraminski/mucommander/releases/tag/0.1.0";
+        VersionChecker checker = VersionChecker.getInstance(true, url -> {
+            if (url.endsWith("/nightly"))
+                throw new FileNotFoundException(url);
+            assertTrue(url.endsWith("/releases/latest"));
+            return "{\"tag_name\":\"0.1.0\",\"html_url\":\"" + releaseUrl
+                    + "\",\"target_commitish\":\"abc1234\",\"published_at\":\"2026-12-02T09:00:00Z\"}";
+        });
+        assertEquals(checker.getDownloadURL(), releaseUrl);
+        assertTrue(checker.isNewVersionAvailable("def5678", "20261201"));
+    }
+
+    @Test(expectedExceptions = VersionChecker.NoPublishedReleaseException.class)
+    public void reportsMissingReleaseWhenNeitherChannelIsPublished() throws Exception {
+        VersionChecker.getInstance(true, url -> { throw new FileNotFoundException(url); });
     }
 
     @Test

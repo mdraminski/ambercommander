@@ -119,7 +119,7 @@ public class CellLabel extends JLabel {
      */
     @Override
     public void setBackground(Color c) {
-        if((c != null && !c.equals(lastBackgroundColor)) || (lastBackgroundColor != null && !lastBackgroundColor.equals(c))) {
+        if (gradientColor != null || !java.util.Objects.equals(c, lastBackgroundColor)) {
             super.setBackground(c); 
             lastBackgroundColor = c;
             gradientColor       = null;

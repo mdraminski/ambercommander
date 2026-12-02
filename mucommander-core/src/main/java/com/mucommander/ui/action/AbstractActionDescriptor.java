@@ -49,7 +49,10 @@ public abstract class AbstractActionDescriptor implements ActionDescriptor {
     }
 
     public ImageIcon getIcon() {
-        return this.getClass().isAnnotationPresent(NoIcon.class) ? null : getStandardIcon(ActionId.asGenericAction(getId()));
+        if (getClass().isAnnotationPresent(NoIcon.class)) {
+            return IconManager.getSvgIcon(IconManager.ACTION_ICON_SET, getId() + ".svg", 16);
+        }
+        return getStandardIcon(ActionId.asGenericAction(getId()));
     }
     
     public String getTooltip() {
@@ -113,23 +116,10 @@ public abstract class AbstractActionDescriptor implements ActionDescriptor {
      * @return the standard icon image corresponding to the specified MuAction, <code>null</code> if none was found
      */
     private static ImageIcon getStandardIcon(ActionId actionId) {
-        String iconPath;
-
-        // Look for an icon image file with the /action/<action id>.png path and use it if it exists
-        iconPath = getStandardIconPath(actionId);
-        return IconManager.getIcon(iconPath);
+        return IconManager.getInterfaceIcon(IconManager.ACTION_ICON_SET, actionId.getActionId() + ".png");
     }
     
-    /**
-     * Returns the standard path to the icon image for the specified {@link MuAction} id. 
-     * The returned path is relative to the application's JAR file.
-     *
-     * @param actionId a String identification of MuAction
-     * @return the standard path to the icon image corresponding to the specified MuAction
-     */
-    private static String getStandardIconPath(ActionId actionId) {
-        return IconManager.getIconSetFolder(IconManager.ACTION_ICON_SET) + actionId.getActionId() + ".png";
-    }
+
     
     /**
      * Queries {@link Translator} for a tooltip corresponding to the specified action using standard naming conventions.

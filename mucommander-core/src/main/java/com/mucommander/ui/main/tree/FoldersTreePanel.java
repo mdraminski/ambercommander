@@ -115,7 +115,7 @@ public class FoldersTreePanel implements TreeSelectionListener,
         );
 
         var languageTag = MuConfigurations.getPreferences().getVariable(MuPreference.FILENAME_LOCALE);
-        var locale = LocaleUtils.forLanguageTag(languageTag);
+        var locale = LocaleUtils.forLanguageTagOrDefault(languageTag);
 
         FileComparator.Mode fileComparatorMode = FileComparator.Mode.getMode(
                 MuConfigurations.getPreferences().getVariable(
@@ -194,7 +194,7 @@ public class FoldersTreePanel implements TreeSelectionListener,
         switch(event.getVariable()) {
         case MuPreferences.FILENAME_LOCALE:
             var languageTag = MuConfigurations.getPreferences().getVariable(MuPreference.FILENAME_LOCALE);
-            var locale = LocaleUtils.forLanguageTag(languageTag);
+            var locale = LocaleUtils.forLanguageTagOrDefault(languageTag);
 
             FileComparator.Mode fileComparatorMode = FileComparator.Mode.getMode(
                     MuConfigurations.getPreferences().getVariable(

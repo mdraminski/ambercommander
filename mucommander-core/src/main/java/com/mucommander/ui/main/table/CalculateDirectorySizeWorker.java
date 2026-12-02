@@ -18,94 +18,134 @@
 package com.mucommander.ui.main.table;
 
 import com.mucommander.commons.file.AbstractFile;
-import com.mucommander.ui.main.table.FileTableModel;
-// import com.mucommander.ui.main.table.views.BaseFileTableModel;
+import com.mucommander.commons.file.protocol.local.LocalFile;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.swing.SwingWorker;
+import java.awt.Cursor;
+import java.io.File;
 import java.io.IOException;
+import java.nio.file.FileVisitResult;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
 
-/**
- * @author Oleg Trifonov
- * Created on 09/01/14.
- */
-public class CalculateDirectorySizeWorker extends SwingWorker<Long, Long> {
-    /** Refresh rate in milliseconds  */
-    private static final long REFRESH_RATE_MS = 300;
+/** Calculates directory sizes outside the event dispatch thread. */
+final class CalculateDirectorySizeWorker extends SwingWorker<Long, Long> {
+    private static final Logger LOGGER = LoggerFactory.getLogger(CalculateDirectorySizeWorker.class);
+    private static final long REFRESH_INTERVAL = TimeUnit.MILLISECONDS.toNanos(300);
 
-    private final FileTableModel fileTableModel;
-    private final AbstractFile path;
+    private final FileTableModel model;
     private final FileTable table;
+    private final AbstractFile root;
     private long size;
     private long lastRefreshTime;
 
-    public CalculateDirectorySizeWorker(FileTableModel fileTableModel, FileTable table, AbstractFile path) {
-        this.fileTableModel = fileTableModel;
+    CalculateDirectorySizeWorker(FileTableModel model, FileTable table, AbstractFile root) {
+        this.model = model;
         this.table = table;
-        this.path = path;
+        this.root = root;
     }
 
     @Override
-    protected Long doInBackground() {
-        size = 0;
-        try {
-            calcDirectorySize(path);
-        } catch (Exception e) {
-            e.printStackTrace();
-            size = -1;
+    protected Long doInBackground() throws IOException {
+        lastRefreshTime = System.nanoTime();
+        if (root.getAncestor() instanceof LocalFile && root.getUnderlyingFileObject() instanceof File) {
+            Path path = ((File) root.getUnderlyingFileObject()).toPath();
+            scanLocalDirectory(Files.isSymbolicLink(path) ? path.toRealPath() : path);
+        } else {
+            scanDirectory(root);
         }
         return size;
     }
 
-    @Override
-    protected void done() {
-        fileTableModel.addProcessedDirectory(path, table, size, true);
-        fileTableModel.fillCellCache();
-        table.repaint();
+    private void scanLocalDirectory(Path path) throws IOException {
+        // NIO supplies metadata during the walk and reports unreadable entries as errors.
+        Files.walkFileTree(path, new SimpleFileVisitor<Path>() {
+            @Override
+            public FileVisitResult preVisitDirectory(Path directory, BasicFileAttributes attributes) {
+                return isCancelled() ? FileVisitResult.TERMINATE : FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) throws IOException {
+                if (isCancelled()) {
+                    return FileVisitResult.TERMINATE;
+                }
+                if (!attributes.isSymbolicLink()) {
+                    if (path.equals(file)) {
+                        throw new IOException("Folder is no longer a directory");
+                    }
+                    addSize(attributes.size());
+                }
+                return FileVisitResult.CONTINUE;
+            }
+        });
     }
 
-    @Override
-    protected void process(List<Long> chunks) {
-        fileTableModel.addProcessedDirectory(path, table, size, false);
-        fileTableModel.fillCellCache();
-        table.repaint();
-        // table.updateSelectedFilesStatusBar();
-    }
-
-    private void calcDirectorySize(AbstractFile path) throws IOException {
+    private void scanDirectory(AbstractFile directory) throws IOException {
         if (isCancelled()) {
             return;
         }
-        long tm = System.currentTimeMillis();
-        if (tm - lastRefreshTime > REFRESH_RATE_MS) {
-            lastRefreshTime = tm;
-            publish(size);
-        }
-        if (path.isSymlink() && path != this.path) {
-            return;
-        }
-        AbstractFile[] childs;
-        try {
-            childs = path.ls();
-        } catch (IOException e) {
-            return;
-        }
-        for (AbstractFile f : childs) {
+        for (AbstractFile child : directory.ls()) {
             if (isCancelled()) {
                 return;
             }
-            if (f.isDirectory()) {
-                calcDirectorySize(f);
-            } else if (!f.isSymlink()) {
-                size += f.getSize();
+            if (!child.isSymlink()) {
+                if (child.isDirectory()) {
+                    scanDirectory(child);
+                } else {
+                    addSize(child.getSize());
+                }
             }
         }
-
     }
 
-
-    public AbstractFile getFile() {
-        return path;
+    private void addSize(long bytes) throws IOException {
+        if (bytes < 0) {
+            throw new IOException("File size is unavailable");
+        }
+        size = Math.addExact(size, bytes);
+        long now = System.nanoTime();
+        if (now - lastRefreshTime >= REFRESH_INTERVAL) {
+            lastRefreshTime = now;
+            publish(size);
+        }
     }
 
+    @Override
+    protected void process(List<Long> snapshots) {
+        model.updateDirectorySizeProgress(this, table, snapshots.get(snapshots.size() - 1));
+    }
+
+    @Override
+    protected void done() {
+        Long completedSize = null;
+        if (!isCancelled()) {
+            try {
+                completedSize = get();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (ExecutionException e) {
+                LOGGER.debug("Could not calculate directory size", e.getCause());
+            }
+        }
+        model.directorySizeFinished(this, table, completedSize);
+    }
+
+    void cancelScan() {
+        cancel(true);
+        if (table.getParent() != null) {
+            table.getParent().setCursor(Cursor.getDefaultCursor());
+        }
+    }
+
+    AbstractFile getFile() {
+        return root;
+    }
 }

@@ -147,25 +147,33 @@ public abstract class MainFrameBuilder {
 
     protected FileTableConfiguration getFileTableConfiguration(FolderPanelType folderPanelType, int window) {
         FileTableConfiguration conf = new FileTableConfiguration();
+        Configuration snapshot = MuSnapshot.getSnapshot();
+        boolean left = folderPanelType == FolderPanelType.LEFT;
+        conf.setThumbnailsVisible(snapshot.getBooleanVariable(MuSnapshot.getThumbnailsVisible(window, left)));
+        try {
+            conf.setThumbnailSize(snapshot.getIntegerVariable(MuSnapshot.getThumbnailSize(window, left)));
+        } catch (NumberFormatException ignored) {
+            // Keep the default size if the snapshot contains an invalid value.
+        }
 
         // Loop on columns
         for(Column c  : Column.values()) {
             if(c!=Column.NAME) {       // Skip the special name column (always visible, width automatically calculated)
                 // Sets the column's initial visibility.
                 conf.setEnabled(c,
-                        MuSnapshot.getSnapshot().getVariable(
-                                MuSnapshot.getShowColumnVariable(window, c, folderPanelType == FolderPanelType.LEFT),
+                        snapshot.getVariable(
+                                MuSnapshot.getShowColumnVariable(window, c, left),
                                 c.showByDefault()
                                 )
                         );
 
                 // Sets the column's initial width.
-                conf.setWidth(c, MuSnapshot.getSnapshot().getIntegerVariable(MuSnapshot.getColumnWidthVariable(window, c, folderPanelType == FolderPanelType.LEFT)));
+                conf.setWidth(c, snapshot.getIntegerVariable(MuSnapshot.getColumnWidthVariable(window, c, left)));
             }
 
             // Sets the column's initial order
-            conf.setPosition(c, MuSnapshot.getSnapshot().getVariable(
-                    MuSnapshot.getColumnPositionVariable(window, c, folderPanelType == FolderPanelType.LEFT),
+            conf.setPosition(c, snapshot.getVariable(
+                    MuSnapshot.getColumnPositionVariable(window, c, left),
                     c.ordinal())
                     );
         }

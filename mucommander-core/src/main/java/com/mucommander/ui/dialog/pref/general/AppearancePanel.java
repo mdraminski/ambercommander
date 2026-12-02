@@ -28,17 +28,18 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Iterator;
+import java.util.Objects;
 import java.util.Vector;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
+import javax.swing.DefaultListCellRenderer;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
-import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.plaf.basic.BasicComboBoxRenderer;
 
@@ -52,6 +53,7 @@ import com.mucommander.commons.util.ui.layout.YBoxPanel;
 import com.mucommander.conf.MuConfigurations;
 import com.mucommander.conf.MuPreference;
 import com.mucommander.conf.MuPreferences;
+import com.mucommander.conf.StatusBarClockMode;
 import com.mucommander.conf.SystemIconsPolicy;
 import com.mucommander.extension.ClassFinder;
 import com.mucommander.extension.ExtensionManager;
@@ -64,6 +66,7 @@ import com.mucommander.ui.dialog.QuestionDialog;
 import com.mucommander.ui.dialog.file.FileCollisionDialog;
 import com.mucommander.ui.dialog.pref.PreferencesDialog;
 import com.mucommander.ui.dialog.pref.PreferencesPanel;
+import com.mucommander.ui.dialog.pref.component.PrefCheckBox;
 import com.mucommander.ui.dialog.pref.component.PrefComboBox;
 import com.mucommander.ui.dialog.pref.theme.ThemeEditorDialog;
 import com.mucommander.ui.icon.FileIcons;
@@ -106,6 +109,11 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
     /**
      * Combo box containing the list of available look&feels.
      */
+    private PrefComboBox<String> iconStyleComboBox;
+    private PrefCheckBox showJvmHeapCheckBox;
+    private PrefCheckBox showDiskUsageCheckBox;
+    private PrefComboBox<StatusBarClockMode> statusBarClockComboBox;
+    private PrefComboBox<Boolean> statusBarTimeFormatComboBox;
     private PrefComboBox<String> lookAndFeelComboBox;
     /**
      * All available look&feels.
@@ -262,15 +270,94 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
         mainPanel.add(createIconSizePanel());
         mainPanel.add(Box.createRigidArea(new Dimension(0, 10)));
 
+        mainPanel.add(createStatusBarPanel());
+
         setLayout(new BorderLayout());
         add(mainPanel, BorderLayout.NORTH);
 
         lookAndFeelComboBox.addDialogListener(parent);
         themeComboBox.addDialogListener(parent);
         useSystemFileIconsComboBox.addDialogListener(parent);
+        iconStyleComboBox.addDialogListener(parent);
         toolbarIconsSizeComboBox.addDialogListener(parent);
         commandBarIconsSizeComboBox.addDialogListener(parent);
         fileIconsSizeComboBox.addDialogListener(parent);
+    }
+
+    private JPanel createStatusBarPanel() {
+        var panel = new YBoxPanel();
+        panel.setBorder(BorderFactory.createTitledBorder(Translator.get("prefs_dialog.status_bar_group")));
+        showJvmHeapCheckBox = new PrefCheckBox(Translator.get("prefs_dialog.show_jvm_heap"),
+                () -> MuConfigurations.getPreferences().getVariable(MuPreference.SHOW_JVM_HEAP,
+                        MuPreferences.DEFAULT_SHOW_JVM_HEAP));
+        showJvmHeapCheckBox.addDialogListener(parent);
+
+        showDiskUsageCheckBox = new PrefCheckBox(Translator.get("prefs_dialog.show_disk_usage"),
+                () -> MuConfigurations.getPreferences().getVariable(MuPreference.SHOW_DISK_USAGE,
+                        MuPreferences.DEFAULT_SHOW_DISK_USAGE));
+        showDiskUsageCheckBox.addDialogListener(parent);
+
+        var heapRow = new JPanel(new FlowLayout(FlowLayout.LEADING));
+        heapRow.add(showJvmHeapCheckBox);
+        panel.add(heapRow);
+
+        var diskRow = new JPanel(new FlowLayout(FlowLayout.LEADING));
+        diskRow.add(showDiskUsageCheckBox);
+        panel.add(diskRow);
+
+        statusBarClockComboBox = new PrefComboBox<>() {
+            @Override
+            public boolean hasChanged() {
+                return getSelectedItem() != StatusBarClockMode.getConfiguredMode();
+            }
+        };
+        for (StatusBarClockMode mode : StatusBarClockMode.values())
+            statusBarClockComboBox.addItem(mode);
+        statusBarClockComboBox.setSelectedItem(StatusBarClockMode.getConfiguredMode());
+        statusBarClockComboBox.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected,
+                    boolean cellHasFocus) {
+                String label = value instanceof StatusBarClockMode
+                        ? Translator.get("prefs_dialog.status_bar_clock." + ((StatusBarClockMode) value).key()) : "";
+                return super.getListCellRendererComponent(list, label, index, isSelected, cellHasFocus);
+            }
+        });
+        statusBarClockComboBox.addDialogListener(parent);
+
+        var clockRow = new JPanel(new FlowLayout(FlowLayout.LEADING));
+        var label = new JLabel(Translator.get("prefs_dialog.status_bar_clock"));
+        label.setLabelFor(statusBarClockComboBox);
+        clockRow.add(label);
+        clockRow.add(statusBarClockComboBox);
+
+        statusBarTimeFormatComboBox = new PrefComboBox<>() {
+            @Override
+            public boolean hasChanged() {
+                return getSelectedItem() != MuConfigurations.getPreferences().getVariable(
+                        MuPreference.STATUS_BAR_CLOCK_24_HOUR, MuPreferences.DEFAULT_STATUS_BAR_CLOCK_24_HOUR);
+            }
+        };
+        statusBarTimeFormatComboBox.addItem(true);
+        statusBarTimeFormatComboBox.addItem(false);
+        statusBarTimeFormatComboBox.setSelectedItem(MuConfigurations.getPreferences().getVariable(
+                MuPreference.STATUS_BAR_CLOCK_24_HOUR, MuPreferences.DEFAULT_STATUS_BAR_CLOCK_24_HOUR));
+        statusBarTimeFormatComboBox.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected,
+                    boolean cellHasFocus) {
+                String label = value == null ? "" : Translator.get(Boolean.TRUE.equals(value)
+                        ? "prefs_dialog.status_bar_time_format.24_hour" : "prefs_dialog.status_bar_time_format.12_hour");
+                return super.getListCellRendererComponent(list, label, index, isSelected, cellHasFocus);
+            }
+        });
+        statusBarTimeFormatComboBox.addDialogListener(parent);
+        var formatLabel = new JLabel(Translator.get("prefs_dialog.status_bar_time_format"));
+        formatLabel.setLabelFor(statusBarTimeFormatComboBox);
+        clockRow.add(formatLabel);
+        clockRow.add(statusBarTimeFormatComboBox);
+        panel.add(clockRow);
+        return panel;
     }
 
     /**
@@ -282,10 +369,10 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
 
         // Populates the combo box.
         int currentIndex = -1;
-        String currentName = UIManager.getLookAndFeel().getClass().getName();
+        String currentName = MuConfigurations.getPreferences().getVariable(MuPreference.LOOK_AND_FEEL);
         for (int i = 0; i < lookAndFeels.length; i++) {
             // Looks for the currently selected look&feel.
-            if (lookAndFeels[i].getClassName().equals(currentName))
+            if (Objects.equals(lookAndFeels[i].getClassName(), currentName))
                 currentIndex = i;
 
             lookAndFeelComboBox.addItem(lookAndFeels[i].getName());
@@ -317,7 +404,8 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
                 if (selectedIndex < 0)
                     return false;
 
-                return !lookAndFeels[selectedIndex].getClassName().equals(MuConfigurations.getPreferences().getVariable(MuPreference.LOOK_AND_FEEL));
+                return !Objects.equals(lookAndFeels[selectedIndex].getClassName(),
+                        MuConfigurations.getPreferences().getVariable(MuPreference.LOOK_AND_FEEL));
             }
         };
         lookAndFeelComboBox.setRenderer(new BasicComboBoxRenderer() {
@@ -327,7 +415,7 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
 
                 label = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
 
-                if (index < 0)
+                if (index <= 0)
                     return label;
 
                 // All look and feels that are not modifiable must be flagged with a lock icon.
@@ -370,6 +458,20 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
     private JPanel createIconSizePanel() {
         ProportionalGridPanel gridPanel = new ProportionalGridPanel(2);
 
+        iconStyleComboBox = new PrefComboBox<String>() {
+            @Override
+            public boolean hasChanged() {
+                return (getSelectedIndex() == 1) != IconManager.isColorfulIcons();
+            }
+        };
+        iconStyleComboBox.addItem(Translator.get("prefs_dialog.icons_flat"));
+        iconStyleComboBox.addItem(Translator.get("prefs_dialog.icons_colorful"));
+        iconStyleComboBox.setSelectedIndex(IconManager.isColorfulIcons() ? 1 : 0);
+        JLabel iconStyleLabel = new JLabel(Translator.get("prefs_dialog.icon_style"));
+        iconStyleLabel.setLabelFor(iconStyleComboBox);
+        gridPanel.add(iconStyleLabel);
+        gridPanel.add(iconStyleComboBox);
+
         gridPanel.add(new JLabel(Translator.get("prefs_dialog.toolbar_icons")));
         gridPanel.add(toolbarIconsSizeComboBox = createIconSizeCombo(MuPreference.TOOLBAR_ICON_SCALE, MuPreferences.DEFAULT_TOOLBAR_ICON_SCALE));
 
@@ -380,7 +482,7 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
         gridPanel.add(fileIconsSizeComboBox = createIconSizeCombo(MuPreference.TABLE_ICON_SCALE, MuPreferences.DEFAULT_TABLE_ICON_SCALE));
 
         JPanel flowPanel = new JPanel(new FlowLayout(FlowLayout.LEADING));
-        flowPanel.setBorder(BorderFactory.createTitledBorder(Translator.get("prefs_dialog.icons_size")));
+        flowPanel.setBorder(BorderFactory.createTitledBorder(Translator.get("prefs_dialog.icons_group")));
         flowPanel.add(gridPanel);
 
         return flowPanel;
@@ -420,7 +522,7 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
         themeComboBox.addActionListener(this);
 
         // Sets the combobox's renderer.
-        lockIcon = IconManager.getIcon(IconManager.PREFERENCES_ICON_SET, "lock.png");
+        lockIcon = IconManager.getInterfaceIcon(IconManager.PREFERENCES_ICON_SET, "lock.png");
         transparentIcon = new ImageIcon(new BufferedImage(lockIcon.getIconWidth(), lockIcon.getIconHeight(), BufferedImage.TYPE_INT_ARGB));
         themeComboBox.setRenderer(new BasicComboBoxRenderer() {
             @Override
@@ -572,9 +674,28 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
     @Override
     protected void commit() {
         // Look and Feel
-        if (MuConfigurations.getPreferences().setVariable(MuPreference.LOOK_AND_FEEL, lookAndFeels[lookAndFeelComboBox.getSelectedIndex()].getClassName())) {
+        if (lookAndFeelComboBox.hasChanged()) {
+            MuConfigurations.getPreferences().setVariable(MuPreference.LOOK_AND_FEEL,
+                    lookAndFeels[lookAndFeelComboBox.getSelectedIndex()].getClassName());
             resetLookAndFeelButtons();
-            SwingUtilities.updateComponentTreeUI(parent);
+        }
+
+        boolean colorful = iconStyleComboBox.getSelectedIndex() == 1;
+        MuConfigurations.getPreferences().setVariable(MuPreference.COLORFUL_ICONS, colorful);
+        IconManager.setColorfulIcons(colorful);
+        if (showJvmHeapCheckBox.hasChanged()) {
+            MuConfigurations.getPreferences().setVariable(MuPreference.SHOW_JVM_HEAP, showJvmHeapCheckBox.isSelected());
+        }
+        if (showDiskUsageCheckBox.hasChanged()) {
+            MuConfigurations.getPreferences().setVariable(MuPreference.SHOW_DISK_USAGE, showDiskUsageCheckBox.isSelected());
+        }
+        if (statusBarClockComboBox.hasChanged()) {
+            MuConfigurations.getPreferences().setVariable(MuPreference.STATUS_BAR_CLOCK,
+                    statusBarClockComboBox.getSelectedItem().key());
+        }
+        if (statusBarTimeFormatComboBox.hasChanged()) {
+            MuConfigurations.getPreferences().setVariable(MuPreference.STATUS_BAR_CLOCK_24_HOUR,
+                    statusBarTimeFormatComboBox.getSelectedItem().booleanValue());
         }
 
         // Set ToolBar's icon size
@@ -638,19 +759,11 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
                 Thread.sleep(100);
             } catch (InterruptedException e) {}
         }
-        // Loads all available look and feels.
-        lookAndFeels = UIManager.getInstalledLookAndFeels();
-
-        // Sorts them.
-        Arrays.sort(lookAndFeels, new Comparator<UIManager.LookAndFeelInfo>() {
-            public int compare(UIManager.LookAndFeelInfo a, UIManager.LookAndFeelInfo b) {
-                return a.getName().compareTo(b.getName());
-            }
-
-            public boolean equals(Object a) {
-                return false;
-            }
-        });
+        UIManager.LookAndFeelInfo[] installed = UIManager.getInstalledLookAndFeels();
+        Arrays.sort(installed, Comparator.comparing(UIManager.LookAndFeelInfo::getName));
+        lookAndFeels = new UIManager.LookAndFeelInfo[installed.length + 1];
+        lookAndFeels[0] = new UIManager.LookAndFeelInfo(Translator.get("prefs_dialog.theme_default_look_and_feel"), null);
+        System.arraycopy(installed, 0, lookAndFeels, 1, installed.length);
     }
 
     /**
@@ -676,7 +789,7 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
      */
     private boolean isLookAndFeelModifiable(UIManager.LookAndFeelInfo laf) {
         if (isCustomLookAndFeel(laf.getClassName()))
-            return !laf.getClassName().equals(UIManager.getLookAndFeel().getClass().getName());
+            return !laf.getClassName().equals(MuConfigurations.getPreferences().getVariable(MuPreference.LOOK_AND_FEEL));
         return false;
     }
 
@@ -705,14 +818,15 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
         buffer = new UIManager.LookAndFeelInfo[lookAndFeels.length - 1];
         bufferIndex = 0;
         for (UIManager.LookAndFeelInfo lookAndFeel : lookAndFeels) {
-            if (!selection.getClassName().equals(lookAndFeel.getClassName())) {
+            if (!Objects.equals(selection.getClassName(), lookAndFeel.getClassName())) {
                 buffer[bufferIndex] = lookAndFeel;
                 bufferIndex++;
             }
         }
 
         // Resets the list of installed look and feels.
-        UIManager.setInstalledLookAndFeels(lookAndFeels = buffer);
+        lookAndFeels = buffer;
+        UIManager.setInstalledLookAndFeels(Arrays.copyOfRange(buffer, 1, buffer.length));
     }
 
     /**

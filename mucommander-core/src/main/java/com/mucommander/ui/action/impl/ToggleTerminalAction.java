@@ -21,12 +21,12 @@ import java.util.Map;
 
 import com.mucommander.commons.file.AbstractFile;
 import com.mucommander.commons.file.protocol.local.LocalFile;
-import com.mucommander.core.desktop.DesktopManager;
 import com.mucommander.desktop.ActionType;
 import com.mucommander.translator.Translator;
 import com.mucommander.ui.action.AbstractActionDescriptor;
 import com.mucommander.ui.action.ActionCategory;
 import com.mucommander.ui.action.ActionDescriptor;
+import com.mucommander.ui.action.NoIcon;
 import com.mucommander.ui.main.MainFrame;
 
 /**
@@ -37,7 +37,8 @@ public class ToggleTerminalAction extends ActiveTabAction {
 
     public ToggleTerminalAction(MainFrame mainFrame, Map<String, Object> properties) {
         super(mainFrame, properties);
-        setEnabled(DesktopManager.canOpenInFileManager());
+        mainFrame.getJFrame().getRootPane().addPropertyChangeListener(
+                MainFrame.TERMINAL_VISIBLE_PROPERTY, event -> toggleEnabledState());
     }
 
     @Override
@@ -50,6 +51,7 @@ public class ToggleTerminalAction extends ActiveTabAction {
         return new Descriptor();
     }
 
+    @NoIcon
     public static class Descriptor extends AbstractActionDescriptor {
         public static final String ACTION_ID = ActionType.ToggleTerminal.getId();
 
@@ -65,13 +67,14 @@ public class ToggleTerminalAction extends ActiveTabAction {
 
         @Override
         public String getLabel() {
-            return Translator.get(ACTION_ID);
+            return Translator.get(ACTION_ID + ".toggle");
         }
     }
 
     @Override
     protected void toggleEnabledState() {
         AbstractFile currentFolder = mainFrame.getActivePanel().getCurrentFolder();
-        setEnabled(currentFolder.getURL().getScheme().equals(LocalFile.SCHEMA));
+        setEnabled(mainFrame.isTerminalVisible()
+                || (currentFolder != null && LocalFile.SCHEMA.equals(currentFolder.getURL().getScheme())));
     }
 }

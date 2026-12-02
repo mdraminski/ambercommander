@@ -19,6 +19,7 @@ package com.mucommander.ui.main;
 
 import java.awt.AWTKeyStroke;
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.GridBagConstraints;
@@ -88,6 +89,7 @@ public class FolderPanel implements FocusListener, QuickListContainer, ActiveTab
     private MainFrame  mainFrame;
 
     private final JPanel panel;
+    private JComponent previewComponent;
 
     private LocationManager locationManager = new LocationManager(this);
 
@@ -125,7 +127,9 @@ public class FolderPanel implements FocusListener, QuickListContainer, ActiveTab
      * @param conf - configuration for this panel's file table
      */
     FolderPanel(MainFrame mainFrame, ConfFileTableTab[] initialTabs, int indexOfSelectedTab, FileTableConfiguration conf) {
-        panel = PreloadedJFrame.getJPanel(new BorderLayout());
+        panel = PreloadedJFrame.getJPanel(new CardLayout());
+        JPanel filePane = PreloadedJFrame.getJPanel(new BorderLayout());
+        panel.add(filePane, "files");
 
         LOGGER.trace(" initialTabs:");
         for (FileTableTab tab:initialTabs)
@@ -138,9 +142,9 @@ public class FolderPanel implements FocusListener, QuickListContainer, ActiveTab
 
         JPanel locationPanel = PreloadedJFrame.getJPanel(new GridBagLayout());
 
-        panel.add(locationPanel, BorderLayout.NORTH);
+        filePane.add(locationPanel, BorderLayout.NORTH);
 
-        new Thread(() -> {
+        Runnable initializeLocationBar = () -> {
             GridBagConstraints c = new GridBagConstraints();
             c.fill = GridBagConstraints.HORIZONTAL;
             c.gridy = 0;
@@ -174,19 +178,17 @@ public class FolderPanel implements FocusListener, QuickListContainer, ActiveTab
                     new FileDropTransferHandler(this, true, locationTextField.getTransferHandler()));
             driveButton.setTransferHandler(new FileDropTransferHandler(this, true));
             locationTextField.addFocusListener(this);
-        }).start();
+        };
 
-        // Initialize quick lists in background
-        fileTablePopups =  CompletableFuture.supplyAsync(() -> {
-            return new QuickList[] {
-                            new ParentFoldersQL(this),
-                            new RecentLocationsQL(this),
-                            new RecentExecutedFilesQL(this),
-                            new BookmarksQL(this),
-                            new RootFoldersQL(this),
-                            new TabsQL(this)
-            };
-        });
+        // Nimbus's shared style caches cannot be used by both folder panels during parallel construction.
+        boolean sequential = MainFrame.requiresSequentialSwingInitialization();
+        if (sequential) {
+            initializeLocationBar.run();
+            fileTablePopups = CompletableFuture.completedFuture(createQuickLists());
+        } else {
+            new Thread(initializeLocationBar).start();
+            fileTablePopups = CompletableFuture.supplyAsync(this::createQuickLists);
+        }
 
         // Create the FileTable
         fileTable = new FileTable(mainFrame, this, conf);
@@ -214,7 +216,7 @@ public class FolderPanel implements FocusListener, QuickListContainer, ActiveTab
         treeSplitPane.setDividerLocation(0);
         // Remove default border
         treeSplitPane.setBorder(null);
-        panel.add(treeSplitPane, BorderLayout.CENTER);
+        filePane.add(treeSplitPane, BorderLayout.CENTER);
 
         // Disable Ctrl+Tab and Shift+Ctrl+Tab focus traversal keys
 
@@ -236,6 +238,17 @@ public class FolderPanel implements FocusListener, QuickListContainer, ActiveTab
         fileDragSourceListener.enableDrag(fileTable);
     }
 
+
+    private QuickList[] createQuickLists() {
+        return new QuickList[] {
+                new ParentFoldersQL(this),
+                new RecentLocationsQL(this),
+                new RecentExecutedFilesQL(this),
+                new BookmarksQL(this),
+                new RootFoldersQL(this),
+                new TabsQL(this)
+        };
+    }
 
     /**
      * Removes the Control+Tab and Shift+Control+Tab focus traversal keys from the given component so that those
@@ -273,6 +286,22 @@ public class FolderPanel implements FocusListener, QuickListContainer, ActiveTab
                 JComponent.WHEN_FOCUSED);
     }
 
+
+    void setPreviewComponent(JComponent preview) {
+        if (previewComponent != null) {
+            panel.remove(previewComponent);
+        }
+        previewComponent = preview;
+        CardLayout cards = (CardLayout) panel.getLayout();
+        if (preview == null) {
+            cards.show(panel, "files");
+        } else {
+            panel.add(preview, "preview");
+            cards.show(panel, "preview");
+        }
+        panel.revalidate();
+        panel.repaint();
+    }
 
     public FileDragSourceListener getFileDragSourceListener() {
         return this.fileDragSourceListener;

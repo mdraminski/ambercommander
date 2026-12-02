@@ -26,7 +26,7 @@ import com.mucommander.ui.action.NoIcon;
 import com.mucommander.ui.main.MainFrame;
 
 /**
- * This action opens the mucommander.com URL in the system's default browser.
+ * This action opens the AmberCommander project page in the system's default browser.
  *
  * @author Maxence Bernard
  */

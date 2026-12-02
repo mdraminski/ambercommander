@@ -17,8 +17,11 @@
 
 package com.mucommander.ui.icon;
 
+import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.Graphics;
 import java.awt.Image;
+import java.awt.image.MultiResolutionImage;
 
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
@@ -119,6 +122,43 @@ public class FileIcons {
         return getCustomFileIcon(file, iconDimension);
     }
 
+    /** Uses a native icon only when its source is large enough for the Properties preview. */
+    public static Icon getPropertiesIcon(AbstractFile file, Dimension dimension) {
+        if (shouldUseSystemIconFor(file) && file.getUnderlyingFileObject() instanceof java.io.File) {
+            Icon nativeIcon = systemFileIconProvider.getFileIcon(file, dimension);
+            if (nativeIcon instanceof ImageIcon) {
+                Image image = ((ImageIcon) nativeIcon).getImage();
+                if (image instanceof MultiResolutionImage) {
+                    Image resolution = ((MultiResolutionImage) image)
+                            .getResolutionVariant(dimension.width, dimension.height);
+                    if (resolution.getWidth(null) >= dimension.width && resolution.getHeight(null) >= dimension.height) {
+                        return new Icon() {
+                            @Override
+                            public void paintIcon(Component c, Graphics g, int x, int y) {
+                                g.drawImage(image, x, y, dimension.width, dimension.height, c);
+                            }
+
+                            @Override
+                            public int getIconWidth() {
+                                return dimension.width;
+                            }
+
+                            @Override
+                            public int getIconHeight() {
+                                return dimension.height;
+                            }
+                        };
+                    }
+                }
+            }
+            if (nativeIcon != null && nativeIcon.getIconWidth() >= dimension.width
+                    && nativeIcon.getIconHeight() >= dimension.height) {
+                return fitIcon(nativeIcon, dimension);
+            }
+        }
+        return getCustomFileIcon(file, dimension);
+    }
+
     private static boolean shouldUseSystemIconFor(AbstractFile file) {
         switch(systemIconsPolicy) {
         case ALWAYS:
@@ -195,9 +235,10 @@ public class FileIcons {
      */
     private static Icon getFileProviderIcon(FileIconProvider fip, AbstractFile file, Dimension iconDimension) {
         Icon icon = fip.getFileIcon(file, iconDimension);
-        if(icon==null)
-            return null;
+        return icon == null ? null : fitIcon(icon, iconDimension);
+    }
 
+    private static Icon fitIcon(Icon icon, Dimension iconDimension) {
         if(iconDimension.width==icon.getIconWidth() && iconDimension.height==icon.getIconHeight())
             return icon;    // the icon already has the right dimension
 

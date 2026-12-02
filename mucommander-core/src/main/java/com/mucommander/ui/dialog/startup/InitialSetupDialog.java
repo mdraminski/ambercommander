@@ -117,26 +117,15 @@ public class InitialSetupDialog extends FocusDialog implements ActionListener {
         // Initializes the L&F combo box.
         lfComboBox = new JComboBox<>();
         lfInfo = UIManager.getInstalledLookAndFeels();
-        String currentLf = UIManager.getLookAndFeel().getClass().getName(); // Name of the current look&feel.
-        int selectedIndex = -1; // Index of the current look and feel in the list.
-        // Goes through all available look&feels and selects the current one.
+        String preferred = MuConfigurations.getPreferences().getVariable(MuPreference.LOOK_AND_FEEL);
+        int selectedIndex = 0;
+        lfComboBox.addItem(Translator.get("prefs_dialog.theme_default_look_and_feel"));
         for (int i = 0; i < lfInfo.length; i++) {
-            String className = lfInfo[i].getClassName(); // Buffer for look&feel names.
-
-            // Tries to select current L&F
-            if (currentLf.equals(className))
-                selectedIndex = i;
-            // Under Mac OS X, Mac L&F is either reported as 'MacOS' or 'MacOS Adaptative'
-            // so we need this test
-            else if (selectedIndex == -1 && (currentLf.startsWith(className) || className.startsWith(currentLf)))
-                selectedIndex = i;
-
+            if (lfInfo[i].getClassName().equals(preferred)) {
+                selectedIndex = i + 1;
+            }
             lfComboBox.addItem(lfInfo[i].getName());
         }
-
-        // If no match, selects first one
-        if (selectedIndex == -1)
-            selectedIndex = 0;
         lfComboBox.setSelectedIndex(selectedIndex);
         lfComboBox.addActionListener(this);
         lfPanel.add(lfComboBox);
@@ -191,16 +180,21 @@ public class InitialSetupDialog extends FocusDialog implements ActionListener {
     }
 
 
+    private String getSelectedLookAndFeel() {
+        int index = lfComboBox.getSelectedIndex();
+        return index > 0 ? lfInfo[index - 1].getClassName() : null;
+    }
+
     // - ActionListener code -------------------------------------------------------------
     // -----------------------------------------------------------------------------------
     public void actionPerformed(ActionEvent e) {
         if(e.getSource() == themeComboBox)
             ThemeManager.setCurrentTheme((Theme)themeComboBox.getSelectedItem());
         else if(e.getSource() == lfComboBox)
-            MuConfigurations.getPreferences().setVariable(MuPreference.LOOK_AND_FEEL, lfInfo[lfComboBox.getSelectedIndex()].getClassName());
+            MuConfigurations.getPreferences().setVariable(MuPreference.LOOK_AND_FEEL, getSelectedLookAndFeel());
         else if(e.getSource() == okButton) {
             ThemeManager.setCurrentTheme((Theme)themeComboBox.getSelectedItem());
-            MuConfigurations.getPreferences().setVariable(MuPreference.LOOK_AND_FEEL, lfInfo[lfComboBox.getSelectedIndex()].getClassName());
+            MuConfigurations.getPreferences().setVariable(MuPreference.LOOK_AND_FEEL, getSelectedLookAndFeel());
             dispose();
         }
     }

@@ -87,6 +87,7 @@ public class DefaultMainFramesBuilder extends MainFrameBuilder {
                 int height = snapshot.getIntegerVariable(MuSnapshot.getHeight(index));
 
                 mainFrame.getJFrame().setBounds(new Rectangle(x, y, width, height));
+                restoreTerminalLayout(mainFrame, index);
             }
 
             return Collections.singleton(mainFrame);
@@ -154,7 +155,18 @@ public class DefaultMainFramesBuilder extends MainFrameBuilder {
         if (MuSnapshot.getSnapshot().getBooleanVariable(MuSnapshot.getSinglePanelViewToggleState(index))) {
             ActionManager.performAction(ActionType.ToggleUseSinglePanel, mainFrame);
         }
+        restoreTerminalLayout(mainFrame, index);
         return mainFrame;
+    }
+
+    private void restoreTerminalLayout(MainFrame mainFrame, int index) {
+        double ratio;
+        try {
+            ratio = snapshot.getDoubleVariable(MuSnapshot.getTerminalDividerRatio(index));
+        } catch (NumberFormatException ignored) {
+            ratio = 0;
+        }
+        mainFrame.restoreTerminalLayout(snapshot.getBooleanVariable(MuSnapshot.getTerminalVisible(index)), ratio);
     }
 
     private int getInitialSelectedTab(FolderPanelType folderPanelType, int window) {

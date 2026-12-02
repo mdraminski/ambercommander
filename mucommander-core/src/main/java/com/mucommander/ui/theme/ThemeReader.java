@@ -165,6 +165,7 @@ class ThemeReader extends DefaultHandler implements ThemeXmlConstants {
                 if (state != STATE_UNKNOWN)
                     traceIllegalDeclaration(ELEMENT_ROOT);
                 state = STATE_ROOT;
+                template.setAppearance(ThemeAppearance.fromId(attributes.getValue(ATTRIBUTE_APPEARANCE)));
                 break;
             // File table declaration.
             case ELEMENT_TABLE:
@@ -579,6 +580,13 @@ class ThemeReader extends DefaultHandler implements ThemeXmlConstants {
             case ELEMENT_WARNING:
                 if (state == STATE_STATUS_BAR) {
                     template.setColor(ThemeData.STATUS_BAR_WARNING_COLOR, createColor(attributes));
+                } else {
+                    traceIllegalDeclaration(qName);
+                }
+                break;
+            case ELEMENT_HIGH_USAGE:
+                if (state == STATE_STATUS_BAR) {
+                    template.setColor(ThemeData.STATUS_BAR_HIGH_USAGE_COLOR, createColor(attributes));
                 } else {
                     traceIllegalDeclaration(qName);
                 }

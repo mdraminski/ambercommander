@@ -24,6 +24,7 @@ import javax.swing.BorderFactory;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 
+import com.mucommander.ui.tabs.ThemedTabbedPane;
 import com.mucommander.commons.util.ui.layout.ProportionalGridPanel;
 import com.mucommander.commons.util.ui.layout.YBoxPanel;
 import com.mucommander.translator.Translator;
@@ -56,7 +57,7 @@ class FolderPanePanel extends ThemeEditorPanel {
      * Initialises the panel's UI.
      */
     private void initUI() {
-        JTabbedPane tabbedPane = new JTabbedPane(JTabbedPane.TOP);
+        JTabbedPane tabbedPane = new ThemedTabbedPane(JTabbedPane.TOP);
 
         // Adds the general panel.
         FontChooser fontChooser = createFontChooser(ThemeData.FILE_TABLE_FONT);

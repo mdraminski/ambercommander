@@ -21,13 +21,20 @@ package com.mucommander.ui.icon;
 import java.awt.Graphics;
 import java.awt.Image;
 import java.awt.Insets;
+import java.awt.Window;
 import java.awt.image.BufferedImage;
 import java.net.URL;
 import java.util.Hashtable;
 import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
+import javax.swing.JFrame;
+import javax.swing.JMenuItem;
+import javax.swing.MenuElement;
+import javax.swing.SwingUtilities;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,8 +47,14 @@ import com.mucommander.commons.file.util.ResourceLoader;
  * @author Maxence Bernard
  */
 public class IconManager {
+    /** Client property for navigation controls that share the toolbar's icon contrast. */
+    public static final String NAVIGATION_ICON_PROPERTY = "AmberCommander.navigationIcon";
+
 	private static final Logger LOGGER = LoggerFactory.getLogger(IconManager.class);
 	
+    private static volatile boolean colorfulIcons;
+    private static final Map<String, Optional<SvgIcon>> interfaceIcons = new ConcurrentHashMap<>();
+
     /** Caches for the different icon sets */
     private final static Map<String, ImageIcon> caches[];
 
@@ -95,6 +108,85 @@ public class IconManager {
     private IconManager() {}
 
 
+    /** Looks up a bundled UI icon, with the original PNG as a fallback. */
+    public static ImageIcon getInterfaceIcon(int iconSet, String bitmapName) {
+        if (bitmapName == null) {
+            return null;
+        }
+        if (!bitmapName.endsWith(".png")) {
+            return getIcon(iconSet, bitmapName);
+        }
+        String svgName = bitmapName.substring(0, bitmapName.length() - ".png".length()) + ".svg";
+        ImageIcon icon = getSvgIcon(iconSet, svgName, 16);
+        return icon == null ? getIcon(iconSet, bitmapName) : icon;
+    }
+
+    /** Looks up a bundled SVG at the requested logical size. */
+    public static ImageIcon getSvgIcon(int iconSet, String svgName, int size) {
+        String path = ICON_SET_FOLDERS[iconSet] + svgName;
+        SvgIcon icon = interfaceIcons.computeIfAbsent(path, IconManager::loadSvg).orElse(null);
+        return icon == null || icon.getIconWidth() == size ? icon : icon.scaled((float) size / icon.getIconWidth());
+    }
+
+    /** Returns the monochrome drawing of a bundled SVG, retaining its logical size. */
+    public static Icon getMonochromeIcon(Icon icon) {
+        return icon instanceof SvgIcon ? ((SvgIcon) icon).monochrome() : icon;
+    }
+
+    private static Optional<SvgIcon> loadSvg(String path) {
+        URL resource = ResourceLoader.getResourceAsURL(path);
+        if (resource == null) {
+            return Optional.empty();
+        }
+        URL color = ResourceLoader.getResourceAsURL("/images/amber-color" + path.substring(BASE_IMAGE_FOLDER.length()));
+        return Optional.ofNullable(SvgIcon.load(resource, color));
+    }
+
+    public static boolean isColorfulIcons() {
+        return colorfulIcons;
+    }
+
+    public static void setColorfulIcons(boolean colorful) {
+        if (colorfulIcons == colorful) {
+            return;
+        }
+        colorfulIcons = colorful;
+        SwingUtilities.invokeLater(() -> {
+            for (Window window : Window.getWindows()) {
+                if (window instanceof JFrame && ((JFrame) window).getJMenuBar() != null) {
+                    refreshMenuImages(((JFrame) window).getJMenuBar());
+                }
+                window.repaint();
+            }
+        });
+    }
+
+    private static void refreshMenuImages(MenuElement menu) {
+        for (MenuElement child : menu.getSubElements()) {
+            if (child instanceof JMenuItem) {
+                JMenuItem item = (JMenuItem) child;
+                Icon icon = item.getIcon();
+                if (isVectorIcon(icon)) {
+                    // macOS screen menus keep a native image until the icon property changes.
+                    item.setIcon(null);
+                    item.setIcon(icon);
+                }
+            }
+            refreshMenuImages(child);
+        }
+    }
+
+    public static ImageIcon getBadgedIcon(ImageIcon background, ImageIcon badge) {
+        if (background instanceof SvgIcon && badge instanceof SvgIcon) {
+            return ((SvgIcon) background).withBadge((SvgIcon) badge);
+        }
+        return getCompositeIcon(background, badge);
+    }
+
+    public static boolean isVectorIcon(Icon icon) {
+        return icon instanceof SvgIcon;
+    }
+
     /**
      * Creates and returns an ImageIcon instance using the specified icon path and scale factor. No caching.
      *
@@ -130,6 +222,10 @@ public class IconManager {
     public static ImageIcon getScaledIcon(ImageIcon icon, float scaleFactor) {
         if(scaleFactor==1.0f || icon==null)
             return icon;
+
+        if (icon instanceof SvgIcon) {
+            return ((SvgIcon) icon).scaled(scaleFactor);
+        }
 
         Image image = icon.getImage();
         return new ImageIcon(image.getScaledInstance((int)(scaleFactor*image.getWidth(null)), (int)(scaleFactor*image.getHeight(null)), Image.SCALE_AREA_AVERAGING));
@@ -215,6 +311,10 @@ public class IconManager {
      * @return an icon made of the specified icon and some transparent space around it
      */
     public static ImageIcon getPaddedIcon(ImageIcon icon, Insets insets) {
+        if (icon instanceof SvgIcon) {
+            return ((SvgIcon) icon).padded(insets);
+        }
+
         BufferedImage bi = new BufferedImage(
                 icon.getIconWidth()+insets.left+insets.right,
                 icon.getIconHeight()+insets.top+insets.bottom,

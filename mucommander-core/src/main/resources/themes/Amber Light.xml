@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<theme appearance="amber-light">
+  <file_table>
+    <border color="c0a88f" />
+    <inactive_border color="d0d5dd" />
+    <outline color="ffb454" />
+    <inactive_outline color="f1d5b4" />
+    <normal>
+      <background color="ffffff" />
+      <inactive_background color="ffffff" />
+    </normal>
+    <alternate>
+      <background color="ffffff" />
+      <inactive_background color="ffffff" />
+    </alternate>
+    <selected>
+      <background color="ffb454" />
+      <secondary_background color="ffb454" />
+      <inactive_background color="f1d5b4" />
+      <inactive_secondary_background color="f1d5b4" />
+    </selected>
+    <unmatched>
+      <foreground color="606773" />
+      <background color="ffffff" />
+    </unmatched>
+    <file>
+      <normal>
+        <foreground color="20242b" />
+        <inactive_foreground color="20242b" />
+      </normal>
+      <selected>
+        <foreground color="20160d" />
+        <inactive_foreground color="20160d" />
+      </selected>
+    </file>
+    <folder>
+      <normal>
+        <foreground color="20242b" />
+        <inactive_foreground color="20242b" />
+      </normal>
+      <selected>
+        <foreground color="20160d" />
+        <inactive_foreground color="20160d" />
+      </selected>
+    </folder>
+    <hidden>
+      <normal>
+        <foreground color="606773" />
+        <inactive_foreground color="606773" />
+      </normal>
+      <selected>
+        <foreground color="20160d" />
+        <inactive_foreground color="20160d" />
+      </selected>
+    </hidden>
+    <read_only>
+      <normal>
+        <foreground color="606773" />
+        <inactive_foreground color="606773" />
+      </normal>
+      <selected>
+        <foreground color="20160d" />
+        <inactive_foreground color="20160d" />
+      </selected>
+    </read_only>
+    <archive>
+      <normal>
+        <foreground color="20242b" />
+        <inactive_foreground color="20242b" />
+      </normal>
+      <selected>
+        <foreground color="20160d" />
+        <inactive_foreground color="20160d" />
+      </selected>
+    </archive>
+    <symlink>
+      <normal>
+        <foreground color="285788" />
+        <inactive_foreground color="285788" />
+      </normal>
+      <selected>
+        <foreground color="20160d" />
+        <inactive_foreground color="20160d" />
+      </selected>
+    </symlink>
+    <marked>
+      <normal>
+        <foreground color="9a4100" />
+        <inactive_foreground color="9a4100" />
+      </normal>
+      <selected>
+        <foreground color="642900" />
+        <inactive_foreground color="642900" />
+      </selected>
+    </marked>
+  </file_table>
+  <shell>
+    <normal>
+      <foreground color="20242b" />
+      <background color="fff8ec" />
+    </normal>
+    <selected>
+      <foreground color="20160d" />
+      <background color="ffb454" />
+    </selected>
+  </shell>
+  <editor>
+    <normal>
+      <foreground color="20242b" />
+      <background color="ffffff" />
+    </normal>
+    <selected>
+      <foreground color="20160d" />
+      <background color="ffb454" />
+    </selected>
+  </editor>
+  <location_bar>
+    <normal>
+      <foreground color="20242b" />
+      <background color="ffffff" />
+    </normal>
+    <selected>
+      <foreground color="20160d" />
+      <background color="ffb454" />
+    </selected>
+    <progress color="ffb454" alpha="30" />
+  </location_bar>
+  <status_bar>
+    <foreground color="20242b" />
+    <background color="f2f4f7" />
+    <border color="d0d5dd" />
+    <ok color="31672c" />
+    <warning color="9d7c00" />
+    <high_usage color="c65a12" />
+    <critical color="b42318" />
+  </status_bar>
+  <quick_list>
+    <header>
+      <foreground color="20242b" />
+      <background color="f2f4f7" />
+      <secondary_background color="f2f4f7" />
+    </header>
+    <item>
+      <normal>
+        <foreground color="20242b" />
+        <background color="ffffff" />
+      </normal>
+      <selected>
+        <foreground color="20160d" />
+        <background color="ffb454" />
+      </selected>
+    </item>
+  </quick_list>
+</theme>

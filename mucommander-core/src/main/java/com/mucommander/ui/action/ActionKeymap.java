@@ -28,6 +28,7 @@ import javax.swing.InputMap;
 import javax.swing.JComponent;
 import javax.swing.KeyStroke;
 
+import com.mucommander.desktop.ActionType;
 import com.mucommander.ui.main.MainFrame;
 
 /**
@@ -152,6 +153,15 @@ public class ActionKeymap {
     public static void registerActions(Map<ActionId, KeyStroke> primary, Map<ActionId, KeyStroke> alternate) {
         // Add the action/keystroke mapping
         primary.forEach((actionId, ks) ->  ActionKeymap.registerActionAccelerators(actionId, ks, alternate.get(actionId)));
+
+        // Keep a saved file-panel F2 assignment when upgrading to the new terminal shortcut.
+        ActionId toggleTerminal = ActionId.asGenericAction(ActionType.ToggleTerminal.getId());
+        KeyStroke terminalAlternate = ActionProperties.getDefaultAlternativeAccelerator(toggleTerminal);
+        ActionId savedOwner = acceleratorMap.getActionId(terminalAlternate);
+        if (!customAlternateActionKeymap.containsKey(toggleTerminal) && savedOwner != null
+                && isSameType(savedOwner, toggleTerminal) && !savedOwner.equals(toggleTerminal)) {
+            registerActionAccelerators(toggleTerminal, getAccelerator(toggleTerminal), null);
+        }
     }
 
     /**
@@ -250,6 +260,9 @@ public class ActionKeymap {
      * Register MuAction instance to MainFrame instance.
      */
     private static void registerAction(MainFrame mainFrame, MuAction action) {
+        if (ActionType.ShowAbout.getId().equals(action.getDescriptor().getId())) {
+            registerActionAccelerators(action, mainFrame.getJFrame().getRootPane(), JComponent.WHEN_IN_FOCUSED_WINDOW);
+        }
         registerActionAccelerators(action, mainFrame.getLeftPanel().getFileTable(), JComponent.WHEN_FOCUSED);
         registerActionAccelerators(action, mainFrame.getRightPanel().getFileTable(), JComponent.WHEN_FOCUSED);
     }
@@ -274,6 +287,9 @@ public class ActionKeymap {
      * Unregister MuAction instance from MainFrame instance.
      */
     private static void unregisterAction(MainFrame mainFrame, MuAction action) {
+        if (ActionType.ShowAbout.getId().equals(action.getDescriptor().getId())) {
+            unregisterActionAccelerators(action, mainFrame.getJFrame().getRootPane(), JComponent.WHEN_IN_FOCUSED_WINDOW);
+        }
         unregisterActionAccelerators(action, mainFrame.getLeftPanel().getFileTable(), JComponent.WHEN_FOCUSED);
         unregisterActionAccelerators(action, mainFrame.getRightPanel().getFileTable(), JComponent.WHEN_FOCUSED);
     }

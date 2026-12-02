@@ -26,6 +26,7 @@ import java.util.concurrent.ConcurrentLinkedDeque;
 
 import javax.swing.JFrame;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 
 /**
  * A class that extends JFrame to be later on used by core.
@@ -48,7 +49,7 @@ public class PreloadedJFrame extends JFrame {
     private Object mainFrameObj;
 
     private static void preLoad() {
-        new Thread(() -> {
+        SwingUtilities.invokeLater(() -> {
             LOGGER.info("Going to pre-create a couple of JFrames...");
             var pre = System.currentTimeMillis();
             preloadedFrame.add(new PreloadedJFrame());
@@ -65,7 +66,7 @@ public class PreloadedJFrame extends JFrame {
             preloadedPanels.add(new JPanel());
             LOGGER.info("JPanel pre-creation completed in {}ms", (System.currentTimeMillis() - pre));
 
-        }, "Preload-JFrame").start();
+        });
     }
 
     private void setMainFrameObj(Object mainFrameObj) {
@@ -112,8 +113,7 @@ public class PreloadedJFrame extends JFrame {
             result = new JPanel(layout);
         } else {
             result.setLayout(layout);
-            // Re-apply the current L&F defaults. Preloaded panels are created eagerly
-            // in a background thread, potentially before the user's chosen L&F is installed.
+            // Preloaded panels may have been created before the saved look and feel was installed.
             result.updateUI();
         }
         return result;

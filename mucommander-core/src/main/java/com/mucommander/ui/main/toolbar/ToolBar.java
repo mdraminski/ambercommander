@@ -191,6 +191,7 @@ public class ToolBar extends JToolBar implements ConfigurationListener, MouseLis
             icon = IconManager.getPaddedIcon(icon, new Insets(3, 4, 3, 4));
 
         button.setIcon(icon);
+        button.setDisabledIcon(IconManager.isVectorIcon(icon) ? icon : null);
     }
 
     

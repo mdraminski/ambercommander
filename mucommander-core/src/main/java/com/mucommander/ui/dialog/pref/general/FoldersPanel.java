@@ -34,7 +34,6 @@ import java.io.File;
 import java.util.Comparator;
 import java.util.Locale;
 import java.util.function.Function;
-import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import javax.swing.BorderFactory;
@@ -98,6 +97,7 @@ class FoldersPanel extends PreferencesPanel implements ItemListener, KeyListener
 
     // Display compact file size ?
     private PrefCheckBox compactSizeCheckBox;
+    private PrefCheckBox colorDirectorySizesCheckBox;
 
     // Follow symlinks when changing directory ?
     private PrefCheckBox followSymlinksCheckBox;
@@ -109,7 +109,8 @@ class FoldersPanel extends PreferencesPanel implements ItemListener, KeyListener
     private PrefSpinner quickSearchTimeoutSpinner;
 
     // Locale that is used to sort by filenames
-    private PrefComboBox<Locale> localeComboBox;
+    private PrefComboBox<String> localeComboBox;
+    private String appliedLanguageTag;
 
     // Show parent folder (as "..") in the file table
     private PrefCheckBox showParentFolderCheckBox;
@@ -211,22 +212,22 @@ class FoldersPanel extends PreferencesPanel implements ItemListener, KeyListener
 
         JPanel localePanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
         localePanel.setBorder(BorderFactory.createTitledBorder(Translator.get("prefs_dialog.filename_language")));
-        Function<Locale, String> localeToDisplayName = locale -> {
-            var languageTag = locale.toLanguageTag();
+        var systemLanguageTag = Locale.getDefault().toLanguageTag();
+        var storedLanguageTag = MuConfigurations.getPreferences().getVariable(MuPreference.FILENAME_LOCALE);
+        appliedLanguageTag = storedLanguageTag == null ? "" : LocaleUtils.forLanguageTag(storedLanguageTag).toLanguageTag();
+        Function<String, String> localeToDisplayName = languageTag -> {
+            if (languageTag.isEmpty())
+                return Translator.get("prefs_dialog.filename_language.system_default", systemLanguageTag);
+
             var language = Translator.get(languageTag);
-            // if there's no translation for the language tag, use the "display string" of the locale
             if (languageTag.equals(language))
-                language = locale.getDisplayLanguage();
+                language = LocaleUtils.forLanguageTag(languageTag).getDisplayLanguage();
             return String.format("%s (%s)", language, languageTag);
         };
-        var locales = Stream.of(Locale.getAvailableLocales())
-                .filter(locale -> !locale.getLanguage().isEmpty())
-                .sorted(Comparator.comparing(localeToDisplayName))
-                .toArray(Locale[]::new);
-        Supplier<String> currentLanguageTag = () -> MuConfigurations.getPreferences().getVariable(MuPreference.FILENAME_LOCALE, Locale.getDefault().toLanguageTag());
         localeComboBox = new PrefComboBox<>() {
+            @Override
             public boolean hasChanged() {
-                return !locales[getSelectedIndex()].toLanguageTag().equals(currentLanguageTag.get());
+                return !appliedLanguageTag.equals(getSelectedItem());
             }
         };
         localeComboBox.setRenderer(new BasicComboBoxRenderer() {
@@ -234,15 +235,22 @@ class FoldersPanel extends PreferencesPanel implements ItemListener, KeyListener
             public Component getListCellRendererComponent(JList list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
                 JLabel label = (JLabel)super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
 
-                Locale locale = (Locale)value;
-                label.setText(localeToDisplayName.apply(locale));
+                label.setText(value == null ? "" : localeToDisplayName.apply((String)value));
 
                 return label;
             }
         });
+        localeComboBox.addItem("");
+        var availableLanguageTags = Stream.of(Locale.getAvailableLocales())
+                .filter(locale -> !locale.getLanguage().isEmpty())
+                .map(Locale::toLanguageTag);
+        Stream.concat(availableLanguageTags, Stream.of(systemLanguageTag, appliedLanguageTag))
+                .filter(languageTag -> !languageTag.isEmpty())
+                .distinct()
+                .sorted(Comparator.comparing(localeToDisplayName))
+                .forEach(localeComboBox::addItem);
+        localeComboBox.setSelectedItem(appliedLanguageTag);
         localeComboBox.addDialogListener(parent);
-        Stream.of(locales).forEach(localeComboBox::addItem);
-        localeComboBox.setSelectedItem(LocaleUtils.forLanguageTag(currentLanguageTag.get()));
 
         localePanel.add(localeComboBox);
         northPanel.add(localePanel);
@@ -288,6 +296,13 @@ class FoldersPanel extends PreferencesPanel implements ItemListener, KeyListener
                 MuPreferences.DEFAULT_DISPLAY_COMPACT_FILE_SIZE));
         compactSizeCheckBox.addDialogListener(parent);
         northPanel.add(compactSizeCheckBox);
+
+        colorDirectorySizesCheckBox = new PrefCheckBox(Translator.get("prefs_dialog.color_directory_sizes"),
+                () -> MuConfigurations.getPreferences().getVariable(MuPreference.COLOR_DIRECTORY_SIZES,
+                        MuPreferences.DEFAULT_COLOR_DIRECTORY_SIZES));
+        colorDirectorySizesCheckBox.setToolTipText(Translator.get("prefs_dialog.color_directory_sizes.tooltip"));
+        colorDirectorySizesCheckBox.addDialogListener(parent);
+        northPanel.add(colorDirectorySizesCheckBox);
 
         followSymlinksCheckBox = new PrefCheckBox(Translator.get("prefs_dialog.follow_symlinks_when_cd"), () -> MuConfigurations.getPreferences().getVariable(
                 MuPreference.CD_FOLLOWS_SYMLINKS,
@@ -338,10 +353,17 @@ class FoldersPanel extends PreferencesPanel implements ItemListener, KeyListener
         MuConfigurations.getPreferences().setVariable(MuPreference.LEFT_CUSTOM_FOLDER, leftCustomFolderTextField.getFilePath());
         MuConfigurations.getPreferences().setVariable(MuPreference.RIGHT_CUSTOM_FOLDER, rightCustomFolderTextField.getFilePath());
         MuConfigurations.getPreferences().setVariable(MuPreference.DISPLAY_COMPACT_FILE_SIZE, compactSizeCheckBox.isSelected());
+        MuConfigurations.getPreferences().setVariable(MuPreference.COLOR_DIRECTORY_SIZES, colorDirectorySizesCheckBox.isSelected());
         MuConfigurations.getPreferences().setVariable(MuPreference.CD_FOLLOWS_SYMLINKS, followSymlinksCheckBox.isSelected());
         MuConfigurations.getPreferences().setVariable(MuPreference.SHOW_TAB_HEADER, showTabHeaderCheckBox.isSelected());
         MuConfigurations.getPreferences().setVariable(MuPreference.QUICK_SEARCH_TIMEOUT, (int) quickSearchTimeoutSpinner.getValue());
-        MuConfigurations.getPreferences().setVariable(MuPreference.FILENAME_LOCALE, localeComboBox.getSelectedItem().toLanguageTag());
+        if (localeComboBox.hasChanged()) {
+            appliedLanguageTag = localeComboBox.getSelectedItem();
+            if (appliedLanguageTag.isEmpty())
+                MuConfigurations.getPreferences().removeVariable(MuPreferences.FILENAME_LOCALE);
+            else
+                MuConfigurations.getPreferences().setVariable(MuPreference.FILENAME_LOCALE, appliedLanguageTag);
+        }
         MuConfigurations.getPreferences().setVariable(MuPreference.SHOW_PARENT_FOLDER, showParentFolderCheckBox.isSelected());
 
         // If one of the show/hide file filters have changed, refresh current folders of current MainFrame

@@ -21,8 +21,7 @@ import java.awt.Cursor;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedList;
-import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -58,6 +57,7 @@ public class FileTableModel extends AbstractTableModel {
 
     /** Date of the current folder when it was changed */
     private long currentFolderDateSnapshot;
+    private long listingVersion;
 
     /** The current folder's parent folder, may be null */
     private AbstractFile parent;
@@ -105,13 +105,13 @@ public class FileTableModel extends AbstractTableModel {
     private final Map<AbstractFile, Long> directorySizes = new HashMap<>();
 
     /** Tasks queue for directory size calculate */
-    private final List<AbstractFile> calculateSizeQueue = new LinkedList<>();
+    private final Set<AbstractFile> calculateSizeQueue = new LinkedHashSet<>();
 
     /** Worker to calculate directories sizes */
     private CalculateDirectorySizeWorker calculateDirectorySizeWorker;
 
-    /** True if the table has directories with calculated size */
-    private boolean hasCalculatedDirectories;
+    private Long activeDirectorySize;
+    private long largestDirectorySize;
 
     /** Stores marked directories to calculate these size if need */
     private final Set<AbstractFile> markedDirectories = new HashSet<>();
@@ -187,6 +187,11 @@ public class FileTableModel extends AbstractTableModel {
         return currentFolder;
     }
 
+    /** Changes whenever the table receives a new listing, including a refresh of the same folder. */
+    public synchronized long getListingVersion() {
+        return listingVersion;
+    }
+
     /**
      * Returns the date of the current folder, when it was set using {@link #setCurrentFolder(com.mucommander.commons.file.AbstractFile, com.mucommander.commons.file.AbstractFile[])}.
      * In other words, the returned date is a snapshot of the current folder's date which is never updated.
@@ -233,6 +238,7 @@ public class FileTableModel extends AbstractTableModel {
      */
     synchronized void setCurrentFolder(AbstractFile folder, AbstractFile children[]) {
         int nbFiles = children.length;
+        listingVersion++;
 
         this.currentFolder = (folder instanceof CachedFile)?folder:new CachedFile(folder, true);
 
@@ -325,26 +331,7 @@ public class FileTableModel extends AbstractTableModel {
 		}
             }
             int cellIndex = fileArrayIndex[fileIndex] + indexOffset;
-            Object sizeValue;
-            if (file.isDirectory()) {
-                if (hasCalculatedDirectories) {
-                    Long dirSize;
-                    synchronized (directorySizes) {
-                        dirSize = directorySizes.get(file);
-                    }
-                    if (dirSize != null) {
-                        sizeValue = SizeFormat.format(dirSize, sizeFormat);
-                    } else {
-                        synchronized (calculateSizeQueue) {
-                            sizeValue = calculateSizeQueue.contains(file) ? QUEUED_DIRECTORY_SIZE_STRING : DIRECTORY_SIZE_STRING;
-                        }
-                    }
-                } else {
-                    sizeValue = DIRECTORY_SIZE_STRING;
-                }
-            } else {
-                sizeValue = SizeFormat.format(file.getSize(), sizeFormat);
-            }
+            String sizeValue = file.isDirectory() ? DIRECTORY_SIZE_STRING : SizeFormat.format(file.getSize(), sizeFormat);
 
             cellValuesCache[cellIndex][Column.NAME.ordinal()-1] = nameFunc.apply(file);
             cellValuesCache[cellIndex][Column.SIZE.ordinal()-1] = sizeValue;
@@ -549,7 +536,11 @@ public class FileTableModel extends AbstractTableModel {
         long fileSize;
 
         if (file.isDirectory()) {
-            markedDirectories.add(file);
+            if (marked) {
+                markedDirectories.add(file);
+            } else {
+                markedDirectories.remove(file);
+            }
             fileSize = 0;
         } else {
             fileSize = file.getSize();
@@ -821,8 +812,22 @@ public class FileTableModel extends AbstractTableModel {
         // Handle special '..' file
         if(rowIndex==0 && parent!=null)
             return cellValuesCache[0][columnIndex];
-        int fileIndex = parent==null?rowIndex:rowIndex-1;
-        return cellValuesCache[fileArrayIndex[fileIndex]+(parent==null?0:1)][columnIndex];
+        int fileIndex = parent == null ? rowIndex : rowIndex - 1;
+        int cellIndex = fileArrayIndex[fileIndex] + (parent == null ? 0 : 1);
+        if (column == Column.SIZE && DIRECTORY_SIZE_STRING.equals(cellValuesCache[cellIndex][columnIndex])) {
+            AbstractFile file = cachedFiles[fileArrayIndex[fileIndex]];
+            Long size = directorySizes.get(file);
+            if (size != null) {
+                return SizeFormat.format(size, sizeFormat);
+            }
+            if (calculateDirectorySizeWorker != null && file.equals(calculateDirectorySizeWorker.getFile())) {
+                return activeDirectorySize == null ? QUEUED_DIRECTORY_SIZE_STRING : SizeFormat.format(activeDirectorySize, sizeFormat);
+            }
+            if (calculateSizeQueue.contains(file)) {
+                return QUEUED_DIRECTORY_SIZE_STRING;
+            }
+        }
+        return cellValuesCache[cellIndex][columnIndex];
     }
 
 
@@ -841,118 +846,110 @@ public class FileTableModel extends AbstractTableModel {
     }
 
 
-    /**
-     * Add directory to size calculation and start calculation worker if it doesn't busy
-     * @param table
-     * @param file
-     */
-    public void startDirectorySizeCalculation(FileTable table, AbstractFile file) {
-        if (!file.isDirectory()) {
-            return;
+    public synchronized void startDirectorySizeCalculation(FileTable table, AbstractFile file) {
+        queueDirectory(file);
+        startQueuedScan(table);
+    }
+
+    /** Queue the current listing as a batch, excluding the parent navigation row. */
+    public synchronized void startDirectorySizeCalculation(FileTable table) {
+        for (AbstractFile file : cachedFiles) {
+            queueDirectory(file);
         }
-        hasCalculatedDirectories = true;
-        synchronized (directorySizes) {
-            if (directorySizes.containsKey(file)) {
-                return;
-            }
-        }
-        synchronized (calculateSizeQueue) {
-            if (calculateSizeQueue.contains(file)) {
-                return;
-            }
+        startQueuedScan(table);
+    }
+
+    private void queueDirectory(AbstractFile file) {
+        if (file != null && file.isDirectory() && !directorySizes.containsKey(file)
+                && (calculateDirectorySizeWorker == null || !file.equals(calculateDirectorySizeWorker.getFile()))) {
             calculateSizeQueue.add(file);
         }
-        if (calculateDirectorySizeWorker == null) {
-            processNextQueuedFile(table);
+    }
 
+    private void startQueuedScan(FileTable table) {
+        if (calculateDirectorySizeWorker == null && !calculateSizeQueue.isEmpty()) {
+            processNextQueuedFile(table);
         }
     }
 
-    /**
-     * Takes a first ask for queue and starts calculation worker
-     * @param table
-     */
     private void processNextQueuedFile(FileTable table) {
-        AbstractFile nextFile;
-        synchronized (calculateSizeQueue) {
-            if (calculateSizeQueue.size() > 0) {
-                nextFile = calculateSizeQueue.remove(0);
-            } else {
-                nextFile = null;
-            }
-        }
-        if (nextFile == null) {
-            calculateDirectorySizeWorker = null;
-            table.getParent().setCursor(Cursor.getDefaultCursor());
-        } else {
-            calculateDirectorySizeWorker = new CalculateDirectorySizeWorker(this, table, nextFile);
-            table.getParent().setCursor(WAIT_CURSOR);
+        var pending = calculateSizeQueue.iterator();
+        activeDirectorySize = null;
+        if (pending.hasNext()) {
+            AbstractFile file = pending.next();
+            pending.remove();
+            calculateDirectorySizeWorker = new CalculateDirectorySizeWorker(this, table, file);
+            setScanCursor(table, WAIT_CURSOR);
             calculateDirectorySizeWorker.execute();
+        } else {
+            calculateDirectorySizeWorker = null;
+            setScanCursor(table, Cursor.getDefaultCursor());
+        }
+        table.repaint();
+    }
+
+    private void setScanCursor(FileTable table, Cursor cursor) {
+        if (table.getParent() != null) {
+            table.getParent().setCursor(cursor);
         }
     }
 
-    /**
-     * Called from size-calculation worker after it finish or requests to repaint table.
-     * Updates map of directory sizes and starts next task if worker finished
-     *
-     * @param path
-     * @param table
-     * @param size calculated directory size
-     * @param finish true if worker completely finish task, false if it will just repaint table
-     */
-    public void addProcessedDirectory(AbstractFile path, FileTable table, long size, boolean finish) {
-        synchronized (directorySizes) {
-            directorySizes.put(path, size);
+    synchronized void updateDirectorySizeProgress(CalculateDirectorySizeWorker worker, FileTable table, long size) {
+        if (calculateDirectorySizeWorker == worker) {
+            activeDirectorySize = size;
+            table.repaint();
         }
-        synchronized (calculateSizeQueue) {
-            calculateSizeQueue.remove(path);
-        }
-        if (finish) {
+    }
+
+    void directorySizeFinished(CalculateDirectorySizeWorker worker, FileTable table, Long size) {
+        boolean markedSizeChanged;
+        synchronized (this) {
+            // A cancelled worker may finish after the panel has navigated elsewhere.
+            if (calculateDirectorySizeWorker != worker) {
+                return;
+            }
+            AbstractFile file = worker.getFile();
+            if (size != null) {
+                directorySizes.put(file, size);
+                largestDirectorySize = Math.max(largestDirectorySize, size);
+            }
+            markedSizeChanged = size != null && markedDirectories.contains(file);
             processNextQueuedFile(table);
         }
+        if (markedSizeChanged) {
+            table.fireMarkedFilesChangedEvent();
+        }
     }
 
-
-    /**
-     * Stops directory calculation, clears calculated size ant tasks queue, interrupts currently executed worker if exists
-     */
-    private void stopSizeCalculation() {
-        synchronized (directorySizes) {
-            directorySizes.clear();
-        }
-        synchronized (calculateSizeQueue) {
-            calculateSizeQueue.clear();
-        }
+    synchronized DirectorySizeColor getDirectorySizeColor(AbstractFile file) {
         if (calculateDirectorySizeWorker != null) {
-            try {
-                calculateDirectorySizeWorker.cancel(true);
-            } catch (Exception e) { }
-            calculateDirectorySizeWorker = null;
+            return null;
         }
-        synchronized (this) {
-            markedDirectories.clear();
-        }
-        hasCalculatedDirectories = false;
+        Long size = directorySizes.get(file);
+        return size == null ? null : DirectorySizeColor.forSize(size, largestDirectorySize);
     }
 
-
-    private long calcMarkedDirectoriesSize() {
-        if (!hasCalculatedDirectories) {
-            return 0;
+    private void stopSizeCalculation() {
+        CalculateDirectorySizeWorker worker = calculateDirectorySizeWorker;
+        calculateDirectorySizeWorker = null;
+        if (worker != null) {
+            worker.cancelScan();
         }
+        calculateSizeQueue.clear();
+        directorySizes.clear();
+        markedDirectories.clear();
+        activeDirectorySize = null;
+        largestDirectorySize = 0;
+    }
+
+    private synchronized long calcMarkedDirectoriesSize() {
         long result = 0;
-        synchronized (this) {
-            for (AbstractFile file : markedDirectories) {
-                Long dirSize;
-                synchronized (directorySizes) {
-                    dirSize = directorySizes.get(file);
-                }
-                if (dirSize != null) {
-                    result += dirSize;
-                }
+        for (AbstractFile file : markedDirectories) {
+            Long size = directorySizes.get(file);
+            if (size != null) {
+                result += size;
             }
         }
         return result;
     }
-
 }

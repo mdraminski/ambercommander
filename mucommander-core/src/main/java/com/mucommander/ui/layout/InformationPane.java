@@ -25,6 +25,8 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.UIManager;
 
+import com.mucommander.ui.icon.IconManager;
+
 import com.mucommander.commons.util.ui.layout.YBoxPanel;
 import com.mucommander.commons.util.ui.text.MultiLineLabel;
 
@@ -142,29 +144,35 @@ public class InformationPane extends JPanel {
      */
     public static Icon getPredefinedIcon(int predefinedIconId) {
         String optionPaneIcon;
+        String svgName;
 
         switch(predefinedIconId) {
         case ERROR_ICON:
             optionPaneIcon = "errorIcon";
+            svgName = "alert_error.svg";
             break;
 
         case INFORMATION_ICON:
             optionPaneIcon = "informationIcon";
+            svgName = "alert_info.svg";
             break;
 
         case WARNING_ICON:
             optionPaneIcon = "warningIcon";
+            svgName = "alert_warning.svg";
             break;
 
         case QUESTION_ICON:
             optionPaneIcon = "questionIcon";
+            svgName = "alert_question.svg";
             break;
 
         default:
             return null;
         }
 
-        return UIManager.getIcon("OptionPane."+optionPaneIcon);
+        Icon icon = IconManager.getSvgIcon(IconManager.COMMON_ICON_SET, svgName, 32);
+        return icon == null ? UIManager.getIcon("OptionPane." + optionPaneIcon) : icon;
     }
 
     /**

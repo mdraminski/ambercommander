@@ -44,6 +44,7 @@ public class CommandBarAttributes {
     /** Command bar default actions */
     private static final ActionId DEFAULT_ACTION_IDS[] =
             {
+                    ActionId.asCommandBarAction(ActionType.ToggleTerminal.getId()),
                     ActionId.asCommandBarAction(ActionType.View.getId()),
                     ActionId.asCommandBarAction(ActionType.Edit.getId()),
                     ActionId.asCommandBarAction(ActionType.Copy.getId()),
@@ -56,6 +57,7 @@ public class CommandBarAttributes {
     /** Command bar default alternate actions */
     private static final ActionId DEFAULT_ALTERNATE_ACTION_IDS[] =
             {
+                    null,
                     null,
                     null,
                     ActionId.asCommandBarAction(ActionType.LocalCopy.getId()),

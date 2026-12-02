@@ -82,6 +82,7 @@ public class MainMenuBar extends JMenuBar implements ActionListener, MenuListene
     // View menu
     private JMenu viewMenu;
     private JMenu themesMenu;
+    private JMenu sortByMenu;
     private JCheckBoxMenuItem[] sortByItems = new JCheckBoxMenuItem[Column.values().length];
     private JMenu columnsMenu;
     private JCheckBoxMenuItem[] toggleColumnItems = new JCheckBoxMenuItem[Column.values().length];
@@ -91,6 +92,7 @@ public class MainMenuBar extends JMenuBar implements ActionListener, MenuListene
     private JCheckBoxMenuItem toggleShowParentFolderItem;
     private JCheckBoxMenuItem toggleTreeItem;
     private JCheckBoxMenuItem toggleUseSinglePanel;
+    private JCheckBoxMenuItem toggleThumbnails;
 
     /* TODO branch private JCheckBoxMenuItem toggleBranchView; */
 
@@ -160,7 +162,6 @@ public class MainMenuBar extends JMenuBar implements ActionListener, MenuListene
 
         fileMenu.add(new JSeparator());
         MenuToolkit.addMenuItem(fileMenu, ActionManager.getActionInstance(ActionType.Find, mainFrame), menuItemMnemonicHelper);
-        MenuToolkit.addMenuItem(fileMenu, ActionManager.getActionInstance(ActionType.ToggleTerminal, mainFrame), menuItemMnemonicHelper);
         MenuToolkit.addMenuItem(fileMenu, ActionManager.getActionInstance(ActionType.Pack, mainFrame), menuItemMnemonicHelper);
         MenuToolkit.addMenuItem(fileMenu, ActionManager.getActionInstance(ActionType.Unpack, mainFrame), menuItemMnemonicHelper);
         MenuToolkit.addMenuItem(fileMenu, ActionManager.getActionInstance(ActionType.Email, mainFrame), menuItemMnemonicHelper);
@@ -168,6 +169,9 @@ public class MainMenuBar extends JMenuBar implements ActionListener, MenuListene
         MenuToolkit.addMenuItem(fileMenu, ActionManager.getActionInstance(ActionType.SplitFile, mainFrame), menuItemMnemonicHelper);
         MenuToolkit.addMenuItem(fileMenu, ActionManager.getActionInstance(ActionType.CombineFiles, mainFrame), menuItemMnemonicHelper);
 
+        fileMenu.add(new JSeparator());
+        MenuToolkit.addMenuItem(fileMenu, ActionManager.getActionInstance(ActionType.CreateSymbolicLink, mainFrame), menuItemMnemonicHelper);
+        MenuToolkit.addMenuItem(fileMenu, ActionManager.getActionInstance(ActionType.EditSymbolicLink, mainFrame), menuItemMnemonicHelper);
         fileMenu.add(new JSeparator());
         MenuToolkit.addMenuItem(fileMenu, ActionManager.getActionInstance(ActionType.ShowFileProperties, mainFrame), menuItemMnemonicHelper);
         MenuToolkit.addMenuItem(fileMenu, ActionManager.getActionInstance(ActionType.CalculateChecksum, mainFrame), menuItemMnemonicHelper);
@@ -201,14 +205,14 @@ public class MainMenuBar extends JMenuBar implements ActionListener, MenuListene
         MenuToolkit.addMenuItem(markMenu, ActionManager.getActionInstance(ActionType.InvertSelection, mainFrame), menuItemMnemonicHelper);
 
         markMenu.add(new JSeparator());
-        MenuToolkit.addMenuItem(markMenu, ActionManager.getActionInstance(ActionType.CopyFilesToClipboard, mainFrame), menuItemMnemonicHelper);
-        MenuToolkit.addMenuItem(markMenu, ActionManager.getActionInstance(ActionType.CopyFileNames, mainFrame), menuItemMnemonicHelper);
-        MenuToolkit.addMenuItem(markMenu, ActionManager.getActionInstance(ActionType.CopyFileBaseNames, mainFrame), menuItemMnemonicHelper);
-        MenuToolkit.addMenuItem(markMenu, ActionManager.getActionInstance(ActionType.CopyFilePaths, mainFrame), menuItemMnemonicHelper);
-        MenuToolkit.addMenuItem(markMenu, ActionManager.getActionInstance(ActionType.PasteClipboardFiles, mainFrame), menuItemMnemonicHelper);
-
-        markMenu.add(new JSeparator());
-        MenuToolkit.addMenuItem(markMenu, ActionManager.getActionInstance(ActionType.CompareFolders, mainFrame), menuItemMnemonicHelper);
+        JMenu clipboardMenu = MenuToolkit.addMenu(Translator.get("mark_menu.clipboard"), menuItemMnemonicHelper, null);
+        menuItemMnemonicHelper2.clear();
+        MenuToolkit.addMenuItem(clipboardMenu, ActionManager.getActionInstance(ActionType.CopyFilesToClipboard, mainFrame), menuItemMnemonicHelper2);
+        MenuToolkit.addMenuItem(clipboardMenu, ActionManager.getActionInstance(ActionType.CopyFileNames, mainFrame), menuItemMnemonicHelper2);
+        MenuToolkit.addMenuItem(clipboardMenu, ActionManager.getActionInstance(ActionType.CopyFileBaseNames, mainFrame), menuItemMnemonicHelper2);
+        MenuToolkit.addMenuItem(clipboardMenu, ActionManager.getActionInstance(ActionType.CopyFilePaths, mainFrame), menuItemMnemonicHelper2);
+        MenuToolkit.addMenuItem(clipboardMenu, ActionManager.getActionInstance(ActionType.PasteClipboardFiles, mainFrame), menuItemMnemonicHelper2);
+        markMenu.add(clipboardMenu);
 
         add(markMenu);
 
@@ -219,23 +223,33 @@ public class MainMenuBar extends JMenuBar implements ActionListener, MenuListene
         MenuToolkit.addMenuItem(viewMenu, ActionManager.getActionInstance(ActionType.SetSameFolder, mainFrame), menuItemMnemonicHelper);
 
         viewMenu.add(new JSeparator());
-        toggleShowFoldersFirstItem = MenuToolkit.addCheckBoxMenuItem(viewMenu, ActionManager.getActionInstance(ActionType.ToggleShowFoldersFirst, mainFrame), menuItemMnemonicHelper);
-        toggleShowHiddenFilesItem = MenuToolkit.addCheckBoxMenuItem(viewMenu, ActionManager.getActionInstance(ActionType.ToggleHiddenFiles, mainFrame), menuItemMnemonicHelper);
-        toggleShowParentFolderItem = MenuToolkit.addCheckBoxMenuItem(viewMenu, ActionManager.getActionInstance(ActionType.ToggleShowParentFolder, mainFrame), menuItemMnemonicHelper);
-        toggleTreeItem = MenuToolkit.addCheckBoxMenuItem(viewMenu, ActionManager.getActionInstance(ActionType.ToggleTree, mainFrame), menuItemMnemonicHelper);
-        toggleUseSinglePanel = MenuToolkit.addCheckBoxMenuItem(viewMenu, ActionManager.getActionInstance(ActionType.ToggleUseSinglePanel, mainFrame), menuItemMnemonicHelper);
-        MenuToolkit.addMenuItem(viewMenu, ActionManager.getActionInstance(ActionType.ShowFoldersSize, mainFrame), menuItemMnemonicHelper);
+        toggleShowFoldersFirstItem = MenuToolkit.addCheckBoxMenuItemWithIcon(viewMenu, ActionManager.getActionInstance(ActionType.ToggleShowFoldersFirst, mainFrame), menuItemMnemonicHelper);
+        toggleShowHiddenFilesItem = MenuToolkit.addCheckBoxMenuItemWithIcon(viewMenu, ActionManager.getActionInstance(ActionType.ToggleHiddenFiles, mainFrame), menuItemMnemonicHelper);
+        toggleShowParentFolderItem = MenuToolkit.addCheckBoxMenuItemWithIcon(viewMenu, ActionManager.getActionInstance(ActionType.ToggleShowParentFolder, mainFrame), menuItemMnemonicHelper);
+        toggleTreeItem = MenuToolkit.addCheckBoxMenuItemWithIcon(viewMenu, ActionManager.getActionInstance(ActionType.ToggleTree, mainFrame), menuItemMnemonicHelper);
+        toggleUseSinglePanel = MenuToolkit.addCheckBoxMenuItemWithIcon(viewMenu, ActionManager.getActionInstance(ActionType.ToggleUseSinglePanel, mainFrame), menuItemMnemonicHelper);
+        toggleThumbnails = MenuToolkit.addCheckBoxMenuItemWithIcon(viewMenu, ActionManager.getActionInstance(ActionType.ToggleThumbnails, mainFrame), menuItemMnemonicHelper);
+        MenuToolkit.addCheckBoxMenuItemWithIcon(viewMenu, ActionManager.getActionInstance(ActionType.ToggleOppositePanePreview, mainFrame), menuItemMnemonicHelper);
         /* TODO branch toggleBranchView = MenuToolkit.addCheckBoxMenuItem(viewMenu, ActionManager.getActionInstance(ToggleBranchViewAction.class, mainFrame), menuItemMnemonicHelper); */
 
         viewMenu.add(new JSeparator());
+        sortByMenu = MenuToolkit.addMenu(Translator.get("view_menu.sort_by"), menuItemMnemonicHelper, this);
+        menuItemMnemonicHelper2.clear();
         ButtonGroup buttonGroup = new ButtonGroup();
-        for(Column c : Column.values()) {
-            buttonGroup.add(sortByItems[c.ordinal()] = MenuToolkit.addCheckBoxMenuItem(viewMenu, ActionManager.getActionInstance(c.getSortByColumnActionId(), mainFrame), menuItemMnemonicHelper));
+        for (Column column : Column.values()) {
+            var action = ActionManager.getActionInstance(column.getSortByColumnActionId(), mainFrame);
+            var item = MenuToolkit.addCheckBoxMenuItem(sortByMenu, action, null);
+            item.setText(column.getLabel());
+            char mnemonic = menuItemMnemonicHelper2.getMnemonic(column.getLabel());
+            if (mnemonic != 0) {
+                item.setMnemonic(mnemonic);
+            }
+            sortByItems[column.ordinal()] = item;
+            buttonGroup.add(item);
         }
-
-        MenuToolkit.addMenuItem(viewMenu, ActionManager.getActionInstance(ActionType.ReverseSortOrder, mainFrame), menuItemMnemonicHelper);
-
-        viewMenu.add(new JSeparator());
+        sortByMenu.addSeparator();
+        MenuToolkit.addMenuItem(sortByMenu, ActionManager.getActionInstance(ActionType.ReverseSortOrder, mainFrame), menuItemMnemonicHelper2);
+        viewMenu.add(sortByMenu);
 
         // Toggle columns submenu
         columnsMenu = MenuToolkit.addMenu(Translator.get("view_menu.show_hide_columns"), null, this);
@@ -257,6 +271,10 @@ public class MainMenuBar extends JMenuBar implements ActionListener, MenuListene
         MenuToolkit.addMenuItem(viewMenu, ActionManager.getActionInstance(ActionType.ToggleCommandBar, mainFrame), menuItemMnemonicHelper);
         MenuToolkit.addMenuItem(viewMenu, ActionManager.getActionInstance(ActionType.CustomizeCommandBar, mainFrame), menuItemMnemonicHelper);
 
+        viewMenu.addSeparator();
+        themesMenu = MenuToolkit.addMenu(Translator.get("prefs_dialog.themes"), menuItemMnemonicHelper, this);
+        viewMenu.add(themesMenu);
+
         add(viewMenu);
 
         // Go menu
@@ -272,6 +290,7 @@ public class MainMenuBar extends JMenuBar implements ActionListener, MenuListene
         MenuToolkit.addMenuItem(goMenu, ActionManager.getActionInstance(ActionType.GoToParentInOtherPanel, mainFrame), menuItemMnemonicHelper);
         MenuToolkit.addMenuItem(goMenu, ActionManager.getActionInstance(ActionType.GoToParentInBothPanels, mainFrame), menuItemMnemonicHelper);
         MenuToolkit.addMenuItem(goMenu, ActionManager.getActionInstance(ActionType.GoToRoot, mainFrame), menuItemMnemonicHelper);
+        MenuToolkit.addMenuItem(goMenu, ActionManager.getActionInstance(ActionType.GoToLinkTarget, mainFrame), menuItemMnemonicHelper);
 
         goMenu.add(new JSeparator());
         MenuToolkit.addMenuItem(goMenu, ActionManager.getActionInstance(ActionType.ChangeLocation, mainFrame), menuItemMnemonicHelper);
@@ -323,6 +342,19 @@ public class MainMenuBar extends JMenuBar implements ActionListener, MenuListene
 
         add(bookmarksMenu);
         
+        // Tools menu
+        menuItemMnemonicHelper.clear();
+        JMenu toolsMenu = MenuToolkit.addMenu(Translator.get("tools_menu"), menuMnemonicHelper, null);
+        MenuToolkit.addMenuItem(toolsMenu, ActionManager.getActionInstance(ActionType.ToggleTerminal, mainFrame), menuItemMnemonicHelper);
+        MenuToolkit.addMenuItem(toolsMenu, ActionManager.getActionInstance(ActionType.Calculator, mainFrame), menuItemMnemonicHelper);
+        toolsMenu.addSeparator();
+        MenuToolkit.addMenuItem(toolsMenu, ActionManager.getActionInstance(ActionType.ShowFoldersSize, mainFrame), menuItemMnemonicHelper);
+        toolsMenu.addSeparator();
+        MenuToolkit.addMenuItem(toolsMenu, ActionManager.getActionInstance(ActionType.CompareFiles, mainFrame), menuItemMnemonicHelper);
+        MenuToolkit.addMenuItem(toolsMenu, ActionManager.getActionInstance(ActionType.CompareFolders, mainFrame), menuItemMnemonicHelper);
+        MenuToolkit.addMenuItem(toolsMenu, ActionManager.getActionInstance(ActionType.CompareByContent, mainFrame), menuItemMnemonicHelper);
+        add(toolsMenu);
+
         // Window menu
         menuItemMnemonicHelper.clear();
 
@@ -339,11 +371,6 @@ public class MainMenuBar extends JMenuBar implements ActionListener, MenuListene
         buttonGroup = new ButtonGroup();
         buttonGroup.add(splitVerticallyItem = MenuToolkit.addCheckBoxMenuItem(windowMenu, ActionManager.getActionInstance(ActionType.SplitVertically, mainFrame), menuItemMnemonicHelper));
         buttonGroup.add(splitHorizontallyItem = MenuToolkit.addCheckBoxMenuItem(windowMenu, ActionManager.getActionInstance(ActionType.SplitHorizontally, mainFrame), menuItemMnemonicHelper));
-
-        windowMenu.add(new JSeparator());
-        themesMenu = MenuToolkit.addMenu(Translator.get("prefs_dialog.themes"), null, this);
-        // Theme menu items will be added when the themes menu is selected
-        windowMenu.add(themesMenu);
 
         windowMenu.add(new JSeparator());
         MenuToolkit.addMenuItem(windowMenu, ActionManager.getActionInstance(ActionType.RecallPreviousWindow, mainFrame), menuItemMnemonicHelper);
@@ -363,21 +390,26 @@ public class MainMenuBar extends JMenuBar implements ActionListener, MenuListene
 
         MenuToolkit.addMenuItem(helpMenu, ActionManager.getActionInstance(ActionType.GoToDocumentation, mainFrame), menuItemMnemonicHelper);
         MenuToolkit.addMenuItem(helpMenu, ActionManager.getActionInstance(ActionType.ShowKeyboardShortcuts, mainFrame), menuItemMnemonicHelper);
-        MenuToolkit.addMenuItem(helpMenu, ActionManager.getActionInstance(ActionType.ShowDebugConsole, mainFrame), menuItemMnemonicHelper);
 
-        // Links to website, only shows for OS/Window manager that can launch the default browser to open URLs
-        if (DesktopManager.canBrowse()) {
+        boolean canBrowse = DesktopManager.canBrowse();
+        if (canBrowse) {
             helpMenu.add(new JSeparator());
             MenuToolkit.addMenuItem(helpMenu, ActionManager.getActionInstance(ActionType.GoToWebsite, mainFrame), menuItemMnemonicHelper);
             MenuToolkit.addMenuItem(helpMenu, ActionManager.getActionInstance(ActionType.GoToForums, mainFrame), menuItemMnemonicHelper);
-            MenuToolkit.addMenuItem(helpMenu, ActionManager.getActionInstance(ActionType.ReportBug, mainFrame), menuItemMnemonicHelper);
-            MenuToolkit.addMenuItem(helpMenu, ActionManager.getActionInstance(ActionType.Donate, mainFrame), menuItemMnemonicHelper);
+        }
 
+        helpMenu.add(new JSeparator());
+        if (canBrowse) {
+            MenuToolkit.addMenuItem(helpMenu, ActionManager.getActionInstance(ActionType.ReportBug, mainFrame), menuItemMnemonicHelper);
+        }
+        MenuToolkit.addMenuItem(helpMenu, ActionManager.getActionInstance(ActionType.ShowDebugConsole, mainFrame), menuItemMnemonicHelper);
+
+        if (canBrowse) {
             helpMenu.add(new JSeparator());
             MenuToolkit.addMenuItem(helpMenu, ActionManager.getActionInstance(ActionType.CheckForUpdates, mainFrame), menuItemMnemonicHelper);
         }
 
-        // Under Mac OS X, 'About' already appears in the application (muCommander) menu, do not display it again
+        // macOS provides About in the native AmberCommander menu.
         if (!OsFamily.MAC_OS.isCurrent()) {
             helpMenu.add(new JSeparator());
             MenuToolkit.addMenuItem(helpMenu, ActionManager.getActionInstance(ActionType.ShowAbout, mainFrame), menuItemMnemonicHelper);
@@ -416,17 +448,18 @@ public class MainMenuBar extends JMenuBar implements ActionListener, MenuListene
         } else if (source == viewMenu) {
             FileTable activeTable = mainFrame.getActiveTable();
 
-            // Select the 'sort by' criterion currently in use in the active table
-            sortByItems[activeTable.getSortInfo().getCriterion().ordinal()].setSelected(true);
-
             toggleShowFoldersFirstItem.setSelected(activeTable.getSortInfo().getFoldersFirst());
             toggleShowHiddenFilesItem.setSelected(MuConfigurations.getPreferences().getVariable(MuPreference.SHOW_HIDDEN_FILES, MuPreferences.DEFAULT_SHOW_HIDDEN_FILES));
             toggleShowParentFolderItem.setSelected(MuConfigurations.getPreferences().getVariable(MuPreference.SHOW_PARENT_FOLDER, MuPreferences.DEFAULT_SHOW_PARENT_FOLDER));
             toggleTreeItem.setSelected(activeTable.getFolderPanel().isTreeVisible());
             toggleToggleAutoSizeItem.setSelected(mainFrame.isAutoSizeColumnsEnabled());
             toggleUseSinglePanel.setSelected(mainFrame.isSinglePanel());
+            toggleThumbnails.setSelected(activeTable.isThumbnailsVisible());
 
             /* TODO branch toggleBranchView.setSelected(activeTable.getFolderPanel().isBranchView()); */
+        } else if (source == sortByMenu) {
+            Column criterion = mainFrame.getActiveTable().getSortInfo().getCriterion();
+            sortByItems[criterion.ordinal()].setSelected(true);
         } else if (source == columnsMenu) {
             // Update the selected and enabled state of each column menu item.
             FileTable activeTable = mainFrame.getActiveTable();

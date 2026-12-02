@@ -21,8 +21,8 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 
 /**
- * Annotation for stating explicitly that no icon is set for an action to avoid
- * generating a warning log about an icon missing for the action.
+ * Suppresses legacy bitmap lookup for actions without a default icon.
+ * An explicitly bundled SVG can still supply an icon for the action.
  */
 @Retention(RetentionPolicy.RUNTIME)
 public @interface NoIcon {

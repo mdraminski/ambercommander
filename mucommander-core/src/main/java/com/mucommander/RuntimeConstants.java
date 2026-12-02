@@ -45,18 +45,16 @@ public class RuntimeConstants {
 
     // - URLs ----------------------------------------------------------------------------------------------------------
     // -----------------------------------------------------------------------------------------------------------------
-    /** Homepage URL. */
-    public static final String HOMEPAGE_URL = "https://github.com/mdraminski/mucommander";
-    /** GitHub URL */
-    public static final String GITHUB_URL = HOMEPAGE_URL;
-    /** URL of the muCommander forums. */
-    public static final String FORUMS_URL = GITHUB_URL + "/issues/";
-    /** URL at which to make a donation. */
-    public static final String DONATION_URL = "https://github.com/sponsors/mucommander";
+    /** GitHub repository for AmberCommander. */
+    public static final String GITHUB_URL = "https://github.com/mdraminski/mucommander";
+    /** Project page, including AmberCommander's README. */
+    public static final String HOMEPAGE_URL = GITHUB_URL;
+    /** URL of the AmberCommander issue tracker. */
+    public static final String ISSUES_URL = GITHUB_URL + "/issues";
     /** URL at which to file a new bug. */
-    public static final String REPORT_BUG_URL = GITHUB_URL + "/issues/new/";
+    public static final String REPORT_BUG_URL = ISSUES_URL + "/new";
     /** Documentation URL. */
-    public static final String DOCUMENTATION_URL = "https://github.com/mucommander/mucommander/wiki/";
+    public static final String DOCUMENTATION_URL = GITHUB_URL + "/blob/HEAD/docs/USER_GUIDE.md";
 
     // - Misc. ---------------------------------------------------------------------------------------------------------
     // -----------------------------------------------------------------------------------------------------------------

@@ -51,7 +51,11 @@ class ThemeWriter implements ThemeXmlConstants {
         XmlWriter out;
 
         out = new XmlWriter(stream);
-        out.startElement(ELEMENT_ROOT);
+        XmlAttributes rootAttributes = new XmlAttributes();
+        if (theme.getAppearance() != ThemeAppearance.NATIVE) {
+            rootAttributes.add(ATTRIBUTE_APPEARANCE, theme.getAppearance().getId());
+        }
+        out.startElement(ELEMENT_ROOT, rootAttributes);
         out.println();
 
         // - File table description ------------------------------------------------------
@@ -350,6 +354,8 @@ class ThemeWriter implements ThemeXmlConstants {
             out.writeStandAloneElement(ELEMENT_OK, getColorAttributes(theme.getColor(Theme.STATUS_BAR_OK_COLOR)));
         if(theme.isColorSet(Theme.STATUS_BAR_WARNING_COLOR))
             out.writeStandAloneElement(ELEMENT_WARNING, getColorAttributes(theme.getColor(Theme.STATUS_BAR_WARNING_COLOR)));
+        if(theme.isColorSet(Theme.STATUS_BAR_HIGH_USAGE_COLOR))
+            out.writeStandAloneElement(ELEMENT_HIGH_USAGE, getColorAttributes(theme.getColor(Theme.STATUS_BAR_HIGH_USAGE_COLOR)));
         if(theme.isColorSet(Theme.STATUS_BAR_CRITICAL_COLOR))
             out.writeStandAloneElement(ELEMENT_CRITICAL, getColorAttributes(theme.getColor(Theme.STATUS_BAR_CRITICAL_COLOR)));
         out.endElement(ELEMENT_STATUS_BAR);

@@ -17,14 +17,12 @@
 
 package com.mucommander.ui.tabs;
 
-import javax.swing.JTabbedPane;
-
 /**
 * TabbedPane that contains implementations of Tab interface
 * 
 * @author Arik Hadas
 */
-public abstract class TabbedPane<T extends Tab> extends JTabbedPane {
+public abstract class TabbedPane<T extends Tab> extends ThemedTabbedPane {
 
 	/**
 	 * Add tab to the end of the tabbedpane 

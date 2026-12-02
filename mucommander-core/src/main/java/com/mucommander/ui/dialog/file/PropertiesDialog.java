@@ -17,34 +17,16 @@
 
 package com.mucommander.ui.dialog.file;
 
-import java.awt.BorderLayout;
-import java.awt.Container;
-import java.awt.Dimension;
-import java.awt.FlowLayout;
-import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
-import java.awt.event.WindowEvent;
-import java.util.List;
-
-import javax.swing.Icon;
-import javax.swing.ImageIcon;
-import javax.swing.JButton;
-import javax.swing.JComponent;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
-import javax.swing.border.EmptyBorder;
-
 import com.mucommander.commons.file.AbstractFile;
 import com.mucommander.commons.file.protocol.local.LocalFile;
 import com.mucommander.commons.file.util.FileSet;
-import com.mucommander.commons.util.Pair;
 import com.mucommander.commons.util.ui.dialog.DialogToolkit;
 import com.mucommander.commons.util.ui.dialog.FocusDialog;
+import com.mucommander.ui.dialog.DarkAquaDialogControls;
 import com.mucommander.commons.util.ui.layout.XAlignedComponentPanel;
 import com.mucommander.commons.util.ui.layout.YBoxPanel;
 import com.mucommander.core.desktop.DesktopManager;
 import com.mucommander.desktop.ActionType;
-import com.mucommander.job.FileJobState;
 import com.mucommander.job.impl.PropertiesJob;
 import com.mucommander.text.SizeFormat;
 import com.mucommander.translator.Translator;
@@ -55,167 +37,177 @@ import com.mucommander.ui.icon.SpinningDial;
 import com.mucommander.ui.main.MainFrame;
 import com.mucommander.ui.text.FileLabel;
 
-/**
- * This dialog shows properties of a file or a group of files : number of files, file kind,
- * combined size and location.
- *
- * @author Maxence Bernard
- */
-public class PropertiesDialog extends FocusDialog implements Runnable, ActionListener {
-    private PropertiesJob job;
-    private Thread repaintThread;
-    private SpinningDial dial;
-	
-    private JLabel counterLabel;
-    private JLabel sizeLabel;
+import javax.swing.BorderFactory;
+import javax.swing.Icon;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.SwingWorker;
+import javax.swing.text.JTextComponent;
+import java.awt.BorderLayout;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutionException;
 
-    private JButton okCancelButton;
+/** Properties and optional inspection sections for the selected items. */
+public class PropertiesDialog extends FocusDialog {
+    private static final Dimension ICON_DIMENSION = new Dimension(64, 64);
 
-    // Dialog width is constrained to 320, height is not an issue (always the same)
-    private final static Dimension MINIMUM_DIALOG_DIMENSION = new Dimension(360,0);
-    private final static Dimension MAXIMUM_DIALOG_DIMENSION = new Dimension(450,10000);	
+    private final JLabel counterLabel = new JLabel();
+    private final JLabel sizeLabel = new JLabel(Translator.get("properties_dialog.calculating"));
+    private final JLabel scanWarning = new JLabel();
+    private final SpinningDial dial = new SpinningDial();
+    private final JButton okCancelButton = new JButton(Translator.get("cancel"));
+    private final FolderUsagePanel usagePanel;
+    private final FilePermissionsPanel permissionsPanel;
+    private final SwingWorker<PropertiesJob.Summary, PropertiesJob.Summary> scan;
 
-    /** How often should progress information be refreshed (in ms) */
-    private final static int REFRESH_RATE = 500;
-
-    /** Dimension of the large file icon displayed on left side of the dialog */
-    private final static Dimension ICON_DIMENSION = new Dimension(64, 64);
-
-	
     public PropertiesDialog(MainFrame mainFrame, FileSet files) {
         super(mainFrame.getJFrame(),
-              files.size() > 1 ? ActionProperties.getActionLabel(ActionType.ShowFileProperties) :
-              Translator.get("properties_dialog.file_properties", files.elementAt(0).getName()), mainFrame.getJFrame());
+                files.size() > 1 ? ActionProperties.getActionLabel(ActionType.ShowFileProperties)
+                        : Translator.get("properties_dialog.file_properties", files.elementAt(0).getName()),
+                mainFrame.getJFrame());
 
-        this.job = new PropertiesJob(files, mainFrame);
-		
-        Container contentPane = getContentPane();
-
-        JPanel fileDetailsPanel = new JPanel(new BorderLayout());
-
-        Icon icon;
-        boolean isSingleFile = files.size()==1;
-        AbstractFile singleFile = isSingleFile?files.elementAt(0):null;
-        if(isSingleFile) {
-            icon = FileIcons.getFileIcon(singleFile, ICON_DIMENSION);
+        List<AbstractFile> selection = new ArrayList<>(files.size());
+        for (int i = 0; i < files.size(); i++) {
+            selection.add(files.elementAt(i));
         }
-        else {
-            ImageIcon imageIcon = IconManager.getIcon(IconManager.COMMON_ICON_SET, "many_files.png");
-            icon = IconManager.getScaledIcon(imageIcon, (float)ICON_DIMENSION.getWidth()/imageIcon.getIconWidth());
+        AbstractFile singleFile = selection.size() == 1 ? selection.get(0) : null;
+        boolean analyzeFolder = singleFile != null && singleFile.isDirectory() && !singleFile.isSymlink();
+
+        JPanel summary = new JPanel(new BorderLayout(8, 0));
+        JLabel icon = new JLabel(getFileIcon(singleFile));
+        icon.setVerticalAlignment(JLabel.TOP);
+        summary.add(icon, BorderLayout.WEST);
+        XAlignedComponentPanel fields = new XAlignedComponentPanel(10);
+        if (singleFile == null || analyzeFolder) {
+            counterLabel.setText(Translator.get("properties_dialog.calculating"));
+            fields.addRow(Translator.get("properties_dialog.contents") + ":", counterLabel, 6);
         }
+        fields.addRow(Translator.get("location") + ":", new FileLabel(files.getBaseFolder(), true), 6);
+        JPanel size = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
+        size.add(sizeLabel);
+        size.add(new JLabel(dial));
+        fields.addRow(Translator.get("size") + ":", size, 6);
+        if (singleFile != null && singleFile.hasAncestor(LocalFile.class)) {
+            DesktopManager.getExtendedFileProperties(singleFile).forEach(info -> {
+                if (!(info.second instanceof JTextComponent) || !((JTextComponent) info.second).getText().isBlank()) {
+                    fields.addRow(info.first, info.second, 6);
+                }
+            });
+        }
+        scanWarning.setVisible(false);
+        fields.addRow("", scanWarning, 4);
+        summary.add(fields, BorderLayout.CENTER);
 
-        JLabel iconLabel = new JLabel(icon);
-        iconLabel.setVerticalAlignment(JLabel.TOP);
-        iconLabel.setBorder(new EmptyBorder(0, 0, 0, 8));
+        YBoxPanel sections = new YBoxPanel(8);
+        sections.setBorder(BorderFactory.createEmptyBorder(8, 8, 4, 8));
+        sections.add(summary);
 
-        fileDetailsPanel.add(iconLabel, BorderLayout.WEST);
-
-        XAlignedComponentPanel labelPanel = new XAlignedComponentPanel(10);
-
-        // Contents (set later)
-        counterLabel = new JLabel("");
-        labelPanel.addRow(Translator.get("properties_dialog.contents")+":", counterLabel, 6);
-
-        // Location (set here)
-        labelPanel.addRow(Translator.get("location")+":", new FileLabel(files.getBaseFolder(), true), 6);
-
-        // Combined size (set later)
-        JPanel sizePanel;
-        sizePanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        sizePanel.add(sizeLabel = new JLabel(""));
-        sizePanel.add(new JLabel(dial = new SpinningDial()));
-        labelPanel.addRow(Translator.get("size")+":", sizePanel, 6);
-
-        if (isSingleFile && singleFile.hasAncestor(LocalFile.class)) {
-            List<Pair<JLabel, JComponent>> infos = DesktopManager.getExtendedFileProperties(singleFile);
-            infos.forEach(info -> labelPanel.addRow(info.first, info.second, 6));
+        permissionsPanel = singleFile == null ? null : new FilePermissionsPanel(singleFile, this::resizeToSections);
+        if (permissionsPanel != null) {
+            sections.add(permissionsPanel);
         }
 
-        updateLabels();
+        usagePanel = analyzeFolder ? new FolderUsagePanel() : null;
+        if (usagePanel != null) {
+            sections.add(usagePanel);
+        }
 
-        fileDetailsPanel.add(labelPanel, BorderLayout.CENTER);
+        JScrollPane content = new JScrollPane(sections);
+        content.setBorder(BorderFactory.createEmptyBorder());
+        content.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        getContentPane().add(content, BorderLayout.CENTER);
+        getContentPane().add(DialogToolkit.createOKPanel(okCancelButton, getRootPane(),
+                event -> dispose()), BorderLayout.SOUTH);
+        DarkAquaDialogControls.installOn(getContentPane());
+        setInitialFocusComponent(okCancelButton);
+        setMinimumSize(new Dimension(485, 0));
+        setMaximumSize(new Dimension(675, 600));
 
-        YBoxPanel yPanel = new YBoxPanel(5);
-        yPanel.add(fileDetailsPanel);
-        contentPane.add(yPanel, BorderLayout.NORTH);
+        scan = new SwingWorker<PropertiesJob.Summary, PropertiesJob.Summary>() {
+            @Override
+            protected PropertiesJob.Summary doInBackground() {
+                return PropertiesJob.scan(selection, analyzeFolder, this::isCancelled, summary -> publish(summary));
+            }
 
-        okCancelButton = new JButton(Translator.get("cancel"));
-        contentPane.add(DialogToolkit.createOKPanel(okCancelButton, getRootPane(), this), BorderLayout.SOUTH);
+            @Override
+            protected void process(List<PropertiesJob.Summary> snapshots) {
+                if (!isCancelled()) {
+                    updateLabels(snapshots.get(snapshots.size() - 1));
+                }
+            }
 
-        // OK button will receive initial focus
-        setInitialFocusComponent(okCancelButton);		
-		
-        setMinimumSize(MINIMUM_DIALOG_DIMENSION);
-        setMaximumSize(MAXIMUM_DIALOG_DIMENSION);
-		
-        start();
-    }
-
-
-    private void updateLabels() {
-        int nbFiles = job.getNbFilesRecurse();
-        int nbFolders = job.getNbFolders();
-        counterLabel.setText(
-                             (nbFiles>0?Translator.get("nb_files", ""+nbFiles):"")
-                             +(nbFiles>0&&nbFolders>0?", ":"")
-                             +(nbFolders>0?Translator.get("nb_folders", ""+nbFolders):"")
-                             );
-        sizeLabel.setText(SizeFormat.format(job.getTotalBytes(), SizeFormat.DIGITS_MEDIUM | SizeFormat.UNIT_LONG | SizeFormat.INCLUDE_SPACE| SizeFormat.ROUND_TO_KB) +
-			  " (" + SizeFormat.format(job.getTotalBytes(), SizeFormat.DIGITS_FULL | SizeFormat.UNIT_LONG | SizeFormat.INCLUDE_SPACE) + ")");
-
-        counterLabel.repaint(REFRESH_RATE);
-        sizeLabel.repaint(REFRESH_RATE);
-    }
-
-
-    public void start() {
-        job.start();
-		
-        repaintThread = new Thread(this, "com.mucommander.ui.dialog.file.PropertiesDialog's Thread");
-        repaintThread.start();
-    }
-
-	
-    //////////////////////
-    // Runnable methods //
-    //////////////////////
-
-    public void run() {
+            @Override
+            protected void done() {
+                if (isCancelled()) {
+                    return;
+                }
+                try {
+                    PropertiesJob.Summary result = get();
+                    updateLabels(result);
+                    if (result.unreadable > 0) {
+                        scanWarning.setText(Translator.get("properties_dialog.partial",
+                                Long.toString(result.unreadable)));
+                        scanWarning.setVisible(true);
+                    }
+                    if (usagePanel != null) {
+                        usagePanel.showUsage(result);
+                    }
+                } catch (ExecutionException e) {
+                    sizeLabel.setText(Translator.get("properties_dialog.usage_unavailable"));
+                    if (usagePanel != null) {
+                        usagePanel.showMessage("properties_dialog.usage_unavailable");
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } finally {
+                    dial.setAnimated(false);
+                    okCancelButton.setText(Translator.get("ok"));
+                    resizeToSections();
+                }
+            }
+        };
         dial.setAnimated(true);
-        while(repaintThread!=null && job.getState() != FileJobState.FINISHED) {
-            updateLabels();
-			
-            try { Thread.sleep(REFRESH_RATE); }
-            catch(InterruptedException e) {}
+        scan.execute();
+    }
+
+    private static Icon getFileIcon(AbstractFile singleFile) {
+        if (singleFile != null) {
+            return FileIcons.getPropertiesIcon(singleFile, ICON_DIMENSION);
         }
-
-        // Updates button labels and stops spinning dial.
-        updateLabels();
-        okCancelButton.setText(Translator.get("ok"));
-        dial.setAnimated(false);
+        return IconManager.getSvgIcon(IconManager.COMMON_ICON_SET, "many_files.svg", ICON_DIMENSION.width);
     }
 
-
-    ////////////////////////////
-    // ActionListener methods //
-    ////////////////////////////
-
-    public void actionPerformed(ActionEvent e) {
-        if (e.getSource()==okCancelButton)
-            dispose();
+    private void updateLabels(PropertiesJob.Summary summary) {
+        String files = Translator.get("nb_files", Long.toString(summary.files));
+        String folders = Translator.get("nb_folders", Long.toString(summary.folders));
+        counterLabel.setText(summary.folders == 0 ? files : files + ", " + folders);
+        sizeLabel.setText(SizeFormat.format(summary.bytes,
+                SizeFormat.DIGITS_MEDIUM | SizeFormat.UNIT_LONG | SizeFormat.INCLUDE_SPACE)
+                + " (" + SizeFormat.format(summary.bytes,
+                SizeFormat.DIGITS_FULL | SizeFormat.UNIT_LONG | SizeFormat.INCLUDE_SPACE) + ")");
     }
 
-
-    ///////////////////////////////////////
-    // Overridden WindowListener methods // 
-    ///////////////////////////////////////
+    private void resizeToSections() {
+        if (isShowing()) {
+            pack();
+            DialogToolkit.fitToScreen(this);
+        }
+    }
 
     @Override
-    public void windowClosed(WindowEvent e) {
-        super.windowClosed(e);
-		
-        // Stop threads
-        job.interrupt();
-        repaintThread = null;
+    public void dispose() {
+        if (scan != null) {
+            scan.cancel(true);
+            dial.setAnimated(false);
+        }
+        if (permissionsPanel != null) {
+            permissionsPanel.cancel();
+        }
+        super.dispose();
     }
 }

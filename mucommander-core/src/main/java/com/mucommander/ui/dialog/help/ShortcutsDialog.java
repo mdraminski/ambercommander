@@ -39,6 +39,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.KeyStroke;
 
+import com.mucommander.ui.tabs.ThemedTabbedPane;
 import com.mucommander.commons.util.ui.dialog.DialogToolkit;
 import com.mucommander.commons.util.ui.dialog.FocusDialog;
 import com.mucommander.commons.util.ui.layout.XAlignedComponentPanel;
@@ -94,7 +95,7 @@ public class ShortcutsDialog extends FocusDialog implements ActionListener {
         super(mainFrame.getJFrame(), ActionProperties.getActionLabel(ActionType.ShowKeyboardShortcuts), mainFrame.getJFrame());
 
         Container contentPane = getContentPane();
-        JTabbedPane tabbedPane = new JTabbedPane(JTabbedPane.TOP);
+        JTabbedPane tabbedPane = new ThemedTabbedPane(JTabbedPane.TOP);
 
         // Separate the actions according to their categories. 
         Map<ActionCategory, LinkedList<ActionId>> categoryToItsActionsWithShortcutsIdsMap = createCategoryToItsActionsWithShortcutsMap();

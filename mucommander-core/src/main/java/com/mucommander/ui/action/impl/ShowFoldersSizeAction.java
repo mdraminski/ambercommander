@@ -20,7 +20,6 @@ package com.mucommander.ui.action.impl;
 
 import java.util.Map;
 
-import com.mucommander.commons.file.AbstractFile;
 import com.mucommander.desktop.ActionType;
 import com.mucommander.ui.action.AbstractActionDescriptor;
 import com.mucommander.ui.action.ActionCategory;
@@ -51,14 +50,7 @@ public class ShowFoldersSizeAction extends ParentFolderAction {
         FileTable activeTable = mainFrame.getActiveTable();
         FileTableModel model = (FileTableModel) activeTable.getModel();
 
-        // The filtered listing includes off-screen rows and excludes the parent entry ("..").
-        // Keep the cached attributes so the queue's directory check avoids I/O on the event thread.
-        // The existing background worker reads the directory contents and updates the size column.
-        for (AbstractFile file : model.getCachedFiles()) {
-            if (file != null) {
-                model.startDirectorySizeCalculation(activeTable, file);
-            }
-        }
+        model.startDirectorySizeCalculation(activeTable);
     }
 
     @Override

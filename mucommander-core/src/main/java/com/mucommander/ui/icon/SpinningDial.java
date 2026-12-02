@@ -28,6 +28,9 @@ import java.awt.Image;
 import java.awt.RenderingHints;
 import java.awt.Transparency;
 import java.awt.image.BufferedImage;
+import java.util.Arrays;
+
+import javax.swing.Icon;
 
 /**
  * Animated icon of a spinning dial used to notify users that an application is performing a task.
@@ -73,6 +76,7 @@ public class SpinningDial extends AnimatedIcon {
     private int     height;
     /** All images that compose the spinning dial. */
     private Image[] frames;
+    private Icon themedIcon;
     /** Color used to paint the dial. */
     private Color   color;
     /** Width of each stroke. */
@@ -160,7 +164,7 @@ public class SpinningDial extends AnimatedIcon {
      * @param w width of the icon.
      * @param h height of the icon.
      */
-    public SpinningDial(int w, int h) {this(w, h, DEFAULT_SPOKES);}
+    public SpinningDial(int w, int h) {this(w, h, DEFAULT_ANIMATE);}
 
     /**
      * Creates a new spinning dial with the specified dimensions.
@@ -175,7 +179,10 @@ public class SpinningDial extends AnimatedIcon {
      * @param h       height of the icon.
      * @param animate whether to animate the dial immediately or not.
      */
-    public SpinningDial(int w, int h, boolean animate) {this(w, h, DEFAULT_SPOKES, animate);}
+    public SpinningDial(int w, int h, boolean animate) {
+        this(w, h, DEFAULT_SPOKES, animate);
+        themedIcon = IconManager.getSvgIcon(IconManager.COMMON_ICON_SET, "spinner.svg", Math.min(w, h));
+    }
 
     /**
      * Creates a new spinning dial with the specified dimensions and color.
@@ -271,7 +278,11 @@ public class SpinningDial extends AnimatedIcon {
      * Sets the width of the strokes used to paint each of the dial's spokes.
      * @param width width of the strokes used to paint each of the dial's spokes.
      */
-    public synchronized void setStrokeWidth(float width) {strokeWidth = width;}
+    public synchronized void setStrokeWidth(float width) {
+        themedIcon = null;
+        strokeWidth = width;
+        Arrays.fill(frames, null);
+    }
 
     /**
      * Returns the width of the strokes used to paint each of the dial's spokes.
@@ -288,6 +299,7 @@ public class SpinningDial extends AnimatedIcon {
      * @param c color in which to paint the dial.
      */
     public synchronized void setColor(Color c) {
+        themedIcon = null;
         // Ignores calls that don't actually change anything.
         if(!color.equals(c)) {
             color = c;
@@ -360,6 +372,19 @@ public class SpinningDial extends AnimatedIcon {
      */
     @Override
     public synchronized void paintFrame(Component c, Graphics graphics, int x, int y) {
+        if (isAnimated() && themedIcon != null) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            try {
+                double centerX = x + width / 2.0;
+                double centerY = y + height / 2.0;
+                g.rotate(2 * Math.PI * getFrame() / getFrameCount(), centerX, centerY);
+                themedIcon.paintIcon(c, g, x + (width - themedIcon.getIconWidth()) / 2,
+                        y + (height - themedIcon.getIconHeight()) / 2);
+            } finally {
+                g.dispose();
+            }
+            return;
+        }
         int currentFrame;
 
         // Ignores paint calls while not animated.

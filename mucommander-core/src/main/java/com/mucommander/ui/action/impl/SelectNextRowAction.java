@@ -40,7 +40,7 @@ public class SelectNextRowAction extends SelectForwardAction {
 
     @Override
     protected int getRowIncrement() {
-        return 1;
+        return mainFrame.getActiveTable().getVerticalSelectionStep();
     }
 
     @Override

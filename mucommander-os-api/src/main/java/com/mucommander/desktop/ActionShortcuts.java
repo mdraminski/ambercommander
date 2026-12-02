@@ -211,6 +211,8 @@ public class ActionShortcuts {
             return KeyStroke.getKeyStroke(KeyEvent.VK_UP, 0);
         case SetSameFolder:
             return KeyStroke.getKeyStroke(KeyEvent.VK_E, KeyEvent.CTRL_DOWN_MASK);
+        case ShowAbout:
+            return KeyStroke.getKeyStroke(KeyEvent.VK_F1, 0);
         case ShowBookmarksQL:
             return KeyStroke.getKeyStroke(KeyEvent.VK_4, KeyEvent.ALT_DOWN_MASK);
         case ShowFilePopupMenu:
@@ -310,6 +312,8 @@ public class ActionShortcuts {
             return KeyStroke.getKeyStroke(KeyEvent.VK_CONTEXT_MENU, 0);
         case SwitchActiveTable:
             return KeyStroke.getKeyStroke(KeyEvent.VK_TAB, KeyEvent.SHIFT_DOWN_MASK);
+        case ToggleTerminal:
+            return KeyStroke.getKeyStroke(KeyEvent.VK_F2, 0);
         case UnmarkGroup:
             return KeyStroke.getKeyStroke(KeyEvent.VK_MINUS, KeyEvent.CTRL_DOWN_MASK);
         default:

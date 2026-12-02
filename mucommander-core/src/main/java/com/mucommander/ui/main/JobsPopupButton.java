@@ -20,16 +20,18 @@ import java.awt.Insets;
 
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
+import javax.swing.SwingUtilities;
 
 import com.mucommander.commons.util.ui.button.RolloverButtonAdapter;
 import com.mucommander.job.FileJob;
 import com.mucommander.job.JobListener;
 import com.mucommander.job.JobsManager;
+import com.mucommander.job.impl.CopyJob;
 import com.mucommander.ui.button.PopupButton;
 import com.mucommander.ui.icon.IconManager;
 
 /**
- * JobsPopupButton is a button that allows to interact with {@link FileJob}s that are running in the background.
+ * Shows the copy meter for this window and a popup for the other background jobs.
  * When the button is clicked, a popup menu is displayed, showing the operations that are currently running
  * int the background. Clicking on a job displays its progress dialog and removes it from the list of jobs
  * that are running in the background (the job switches to blocking mode).
@@ -38,13 +40,17 @@ import com.mucommander.ui.icon.IconManager;
  * @author Arik Hadas
  */
 class JobsPopupButton extends PopupButton implements JobListener {
+    private final MainFrame mainFrame;
+    private final CopyProgressIndicator copyProgress;
 
     /** Holds a reference to the RolloverButtonAdapter instance so that it doesn't get garbage-collected */
     private RolloverButtonAdapter rolloverButtonAdapter;
 
-    JobsPopupButton() {
+    JobsPopupButton(MainFrame mainFrame, CopyProgressIndicator copyProgress) {
+        this.mainFrame = mainFrame;
+        this.copyProgress = copyProgress;
         setContentAreaFilled(false);
-        setIcon(IconManager.getIcon(IconManager.STATUS_BAR_ICON_SET, "waiting.png"));
+        setIcon(IconManager.getInterfaceIcon(IconManager.STATUS_BAR_ICON_SET, "waiting.png"));
 
         // Rollover-enable the button and hold a reference to the RolloverButtonAdapter instance so that it doesn't
         // get garbage-collected
@@ -53,7 +59,19 @@ class JobsPopupButton extends PopupButton implements JobListener {
         addMouseListener(rolloverButtonAdapter);
 
         setVisible(false);
+    }
+
+    @Override
+    public void addNotify() {
+        super.addNotify();
         JobsManager.getInstance().addJobListener(this);
+        refreshJobs();
+    }
+
+    @Override
+    public void removeNotify() {
+        JobsManager.getInstance().removeJobListener(this);
+        super.removeNotify();
     }
 
     @Override
@@ -63,16 +81,44 @@ class JobsPopupButton extends PopupButton implements JobListener {
 
     @Override
     public void jobAdded(FileJob source) {
-        int nbBackgroundJobs = JobsManager.getInstance().getBackgroundJobs().size(); 
-        setVisible(nbBackgroundJobs != 0);
+        refreshJobs();
     }
 
     @Override
     public void jobRemoved(FileJob source) {
-        int nbBackgroundJobs = JobsManager.getInstance().getBackgroundJobs().size();
-        setVisible(nbBackgroundJobs != 0);
+        refreshJobs();
+    }
+
+    @Override
+    public void jobProgress(FileJob source, boolean fullUpdate) {
+        if (source == copyProgress.getJob())
+            copyProgress.updateProgress();
+    }
+
+    private void refreshJobs() {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(this::refreshJobs);
+            return;
+        }
+
+        var jobs = JobsManager.getInstance().getBackgroundJobs();
+        var copy = jobs.stream()
+                .filter(CopyJob.class::isInstance)
+                .map(CopyJob.class::cast)
+                .filter(job -> job.getTransferMode() == CopyJob.TransferMode.COPY
+                        && job.getProgressDialog() != null
+                        && job.getProgressDialog().getOwner() == mainFrame.getJFrame())
+                .findFirst()
+                .orElse(null);
+        copyProgress.setJob(copy);
+        setVisible(jobs.stream().anyMatch(job -> job != copy));
         if (!isVisible() && isPopupMenuVisible())
             popupMenu.setVisible(false);
+    }
+
+    static void restoreProgressDialog(FileJob job) {
+        job.setRunInBackground(false);
+        job.getProgressDialog().showDialog();
     }
 
     @Override
@@ -81,16 +127,16 @@ class JobsPopupButton extends PopupButton implements JobListener {
 
         JobsManager jobsManager = JobsManager.getInstance();
         for (FileJob job : jobsManager.getBackgroundJobs()) {
+            if (job == copyProgress.getJob())
+                continue;
+
             JMenuItem jobItem = new JMenuItem();
 
             jobItem.setText(String.format("%s (%s%%)",
                     job.getProgressDialog().getTitle(),
                     job.getJobProgress().getTotalPercentInt()));
 
-            jobItem.addActionListener(e -> {
-                job.setRunInBackground(false);
-                job.getProgressDialog().showDialog();
-            });
+            jobItem.addActionListener(e -> restoreProgressDialog(job));
 
             jobsManager.addJobListener(new JobListener() {
                 @Override

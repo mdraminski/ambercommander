@@ -16,7 +16,6 @@
  */
 package com.mucommander;
 
-import java.util.Locale;
 
 import com.mucommander.commons.file.module.FileServicesLoader;
 import com.mucommander.module.BrowsableMenuItemsLoader;
@@ -29,8 +28,6 @@ import com.mucommander.ui.viewer.ViewerSnapshot;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.mucommander.conf.MuConfigurations;
-import com.mucommander.conf.MuPreference;
 import com.mucommander.module.FileEditorsLoader;
 import com.mucommander.module.FileViewersLoader;
 import com.mucommander.search.SearchSnapshot;
@@ -107,11 +104,6 @@ public class Activator {
 
         // Traps VM shutdown
         Runtime.getRuntime().addShutdownHook(shutdownHook = new ShutdownHook());
-
-        // Make sure the filename locale is set in the preferences
-        var filenameLocale = MuConfigurations.getPreferences().getVariable(MuPreference.FILENAME_LOCALE);
-        if (filenameLocale == null)
-            MuConfigurations.getPreferences().setVariable(MuPreference.FILENAME_LOCALE, Locale.getDefault().toLanguageTag());
 
         Application.run(this);
     }

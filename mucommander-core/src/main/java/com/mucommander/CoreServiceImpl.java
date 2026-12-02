@@ -24,7 +24,6 @@ import com.mucommander.commons.file.FileFactory;
 import com.mucommander.desktop.ActionType;
 import com.mucommander.os.api.CoreService;
 import com.mucommander.ui.action.ActionManager;
-import com.mucommander.ui.dialog.about.AboutDialog;
 import com.mucommander.ui.dialog.shutdown.QuitDialog;
 import com.mucommander.ui.main.FolderPanel;
 import com.mucommander.ui.main.MainFrame;
@@ -43,10 +42,9 @@ public class CoreServiceImpl implements CoreService {
         MainFrame mainFrame = WindowManager.getCurrentMainFrame();
 
         // Do nothing (return) when in 'no events mode'
-        if(mainFrame.getNoEventsMode())
-            return;
-
-        new AboutDialog(mainFrame).showDialog();
+        if (mainFrame != null && !mainFrame.getNoEventsMode()) {
+            ActionManager.performAction(ActionType.ShowAbout, mainFrame);
+        }
     }
 
     @Override

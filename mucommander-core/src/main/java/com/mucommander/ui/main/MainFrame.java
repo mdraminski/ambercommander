@@ -24,6 +24,7 @@ import java.awt.FocusTraversalPolicy;
 import java.awt.Frame;
 import java.awt.Image;
 import java.awt.Insets;
+import java.awt.KeyboardFocusManager;
 import java.awt.Window;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -34,10 +35,12 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
+import javax.swing.Action;
 import javax.swing.InputMap;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
@@ -45,8 +48,12 @@ import javax.swing.JLayeredPane;
 import javax.swing.JPanel;
 import javax.swing.JSplitPane;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 import javax.swing.WindowConstants;
+import javax.swing.plaf.nimbus.NimbusLookAndFeel;
 import javax.swing.table.TableColumnModel;
+
+import com.formdev.flatlaf.FlatClientProperties;
 
 import com.mucommander.commons.file.AbstractFile;
 import com.mucommander.commons.file.archive.AbstractArchiveEntryFile;
@@ -129,6 +136,9 @@ public class MainFrame implements LocationListener {
 
     /** Is single panel view? */
     private boolean singlePanel;
+    private OppositePanePreview oppositePanePreview;
+
+    public static final String TERMINAL_VISIBLE_PROPERTY = "terminalVisible";
 
     /** Terminal integration instance */
     private TerminalIntegration terminalIntegration;
@@ -161,7 +171,7 @@ public class MainFrame implements LocationListener {
         }
     }
 
-    private void init(Future<FolderPanel> leftFolderPanel, Future<FolderPanel> rightFolderPanel, ExecutorService executor) throws ExecutionException, InterruptedException {
+    private void init(Future<FolderPanel> leftFolderPanel, Future<FolderPanel> rightFolderPanel, Executor executor) throws ExecutionException, InterruptedException {
         // Set the window icon
         setWindowIcon();
         // Register jobs listeners for UI notification purposes
@@ -209,12 +219,7 @@ public class MainFrame implements LocationListener {
         });
 
         executor.execute(() -> {
-            // Create menu bar (has to be created after toolbar) - ok, but why?
-            // PSko - I guess it is related to loading Actions and that icons
-            // for toolbar action should have icons, but in menu they should not.
-            // However, still I don't get how setting the icon to null here in MenuToolkit#addMenuItem
-            // impacts menu icons....... if nullify is commented-out there, then icons all of sudden
-            // show in the menu causing this: https://github.com/mucommander/mucommander/issues/1178
+            // The menu and toolbar use the same registered actions.
             MainMenuBar menuBar = new MainMenuBar(this);
             SwingUtilities.invokeLater(() -> {
                 getJFrame().setJMenuBar(menuBar);
@@ -245,7 +250,9 @@ public class MainFrame implements LocationListener {
         foldersSplitPane.setBorder(null);
 
         // Add buttons that allow to collapse and expand the split pane in both directions
+        foldersSplitPane.putClientProperty(FlatClientProperties.STYLE_CLASS, "amberMainDivider");
         foldersSplitPane.setOneTouchExpandable(true);
+        AquaFilePaneDivider.installOn(foldersSplitPane);
 
         // Disable all the JSplitPane accessibility shortcuts that are registered by default, as some of them
         // conflict with default mucommander action shortcuts (e.g. F6 and F8) 
@@ -258,7 +265,9 @@ public class MainFrame implements LocationListener {
             }
         };
         verticalSplitPane.setBorder(null);
+        verticalSplitPane.putClientProperty(FlatClientProperties.STYLE_CLASS, "amberMainDivider");
         verticalSplitPane.setOneTouchExpandable(true);
+        AquaFilePaneDivider.installOn(verticalSplitPane);
         {   // Do the same as in ProportionalSplitPane#disableAccessibilityShortcuts (foldersSplitPane)
             InputMap inputMap = verticalSplitPane.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
             inputMap.clear();
@@ -325,9 +334,15 @@ public class MainFrame implements LocationListener {
         frameInstance = PreloadedJFrame.getJFrame(this);
         ExecutorService executor = Executors.newFixedThreadPool(4);
         try {
-            var leftFolderPanel = executor.submit(() -> new FolderPanel(this, leftTabs, indexOfLeftSelectedTab, leftTableConf));
-            var rightFolderPanel = executor.submit(() -> new FolderPanel(this, rightTabs, indexOfRightSelectedTab, rightTableConf));
-            init(leftFolderPanel, rightFolderPanel, executor);
+            if (requiresSequentialSwingInitialization()) {
+                var left = new FolderPanel(this, leftTabs, indexOfLeftSelectedTab, leftTableConf);
+                var right = new FolderPanel(this, rightTabs, indexOfRightSelectedTab, rightTableConf);
+                init(CompletableFuture.completedFuture(left), CompletableFuture.completedFuture(right), Runnable::run);
+            } else {
+                var left = executor.submit(() -> new FolderPanel(this, leftTabs, indexOfLeftSelectedTab, leftTableConf));
+                var right = executor.submit(() -> new FolderPanel(this, rightTabs, indexOfRightSelectedTab, rightTableConf));
+                init(left, right, executor);
+            }
         } catch (ExecutionException | InterruptedException e) {
             throw new RuntimeException(e);
         } finally {
@@ -370,7 +385,7 @@ public class MainFrame implements LocationListener {
                             new FolderPanel(this, new ConfFileTableTab[] {
                                     new ConfFileTableTab(rightFolderPanel.getCurrentFolder().getURL())},
                                     0, rightFileTable.getConfiguration())),
-                    executor);
+                    requiresSequentialSwingInitialization() ? Runnable::run : executor);
 
             // TODO: Sorting should be part of the FileTable configuration
             this.leftTable.sortBy(leftFileTable.getSortInfo());
@@ -380,6 +395,11 @@ public class MainFrame implements LocationListener {
         } finally {
             executor.shutdown();
         }
+    }
+
+    static boolean requiresSequentialSwingInitialization() {
+        // Nimbus shares mutable style caches across Swing components.
+        return UIManager.getLookAndFeel() instanceof NimbusLookAndFeel;
     }
 
     public JFrame getJFrame() {
@@ -583,10 +603,22 @@ public class MainFrame implements LocationListener {
     }
 
     /**
-     * Toggles the Terminal, i.e., shows (maximized) or hides it (minimized)
+     * Shows or hides the terminal panel.
      */
     public void toggleTerminal() {
         terminalIntegration.toggleTerminal();
+    }
+
+    public boolean isTerminalVisible() {
+        return terminalIntegration != null && terminalIntegration.isVisible();
+    }
+
+    public double getTerminalDividerRatio() {
+        return terminalIntegration.getDividerRatio();
+    }
+
+    public void restoreTerminalLayout(boolean visible, double dividerRatio) {
+        terminalIntegration.restoreLayout(visible, dividerRatio);
     }
 
     /**
@@ -783,6 +815,10 @@ public class MainFrame implements LocationListener {
 
     public boolean toggleSinglePanel() {
         singlePanel = !singlePanel;
+        if (singlePanel) {
+            setOppositePanePreviewVisible(false);
+        }
+        ActionManager.getActionInstance(ActionType.ToggleOppositePanePreview, this).setEnabled(!singlePanel);
         return singlePanel;
     }
 
@@ -809,10 +845,41 @@ public class MainFrame implements LocationListener {
      *
      * @author Maxence Bernard
      */
+    public boolean isOppositePanePreviewVisible() {
+        return oppositePanePreview != null && oppositePanePreview.isOpen();
+    }
+
+    public void setOppositePanePreviewVisible(boolean visible) {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(() -> setOppositePanePreviewVisible(visible));
+            return;
+        }
+        if (visible && singlePanel) {
+            return;
+        }
+        if (oppositePanePreview == null) {
+            if (!visible) {
+                return;
+            }
+            oppositePanePreview = new OppositePanePreview(this);
+        }
+        Component focus = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+        boolean restoreFocus = !visible && focus != null && SwingUtilities.isDescendingFrom(focus, oppositePanePreview);
+        oppositePanePreview.setOpen(visible);
+        ActionManager.getActionInstance(ActionType.ToggleOppositePanePreview, this).putValue(Action.SELECTED_KEY, visible);
+        if (restoreFocus) {
+            getActiveTable().requestFocusInWindow();
+        }
+    }
+
     protected class CustomFocusTraversalPolicy extends FocusTraversalPolicy {
 
         @Override
         public Component getComponentAfter(Container container, Component component) {
+            if (isOppositePanePreviewVisible()) {
+                Component next = oppositePanePreview.getPreviewFocusComponent(component, true);
+                return next == null ? getActiveTable() : next;
+            }
             if (component == leftFolderPanel.getFoldersTreePanel().getTree()) {
                 return leftTable;
             }
@@ -834,18 +901,21 @@ public class MainFrame implements LocationListener {
 
         @Override
         public Component getComponentBefore(Container container, Component component) {
-            // Completely symmetrical with getComponentAfter
+            if (isOppositePanePreviewVisible()) {
+                Component previous = oppositePanePreview.getPreviewFocusComponent(component, false);
+                return previous == null ? getActiveTable() : previous;
+            }
             return getComponentAfter(container, component);
         }
 
         @Override
         public Component getFirstComponent(Container container) {
-            return leftTable;
+            return isOppositePanePreviewVisible() ? getActiveTable() : leftTable;
         }
 
         @Override
         public Component getLastComponent(Container container) {
-            return rightTable;
+            return isOppositePanePreviewVisible() ? oppositePanePreview.getPreviewFocusComponent(null, false) : rightTable;
         }
 
         @Override

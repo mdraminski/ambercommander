@@ -64,6 +64,9 @@ public class MuPreferences implements MuPreferencesAPI {
     public static final String  DISPLAY_COMPACT_FILE_SIZE         = "display_compact_file_size";
     /** Default file size display behavior. */
     public static final boolean DEFAULT_DISPLAY_COMPACT_FILE_SIZE = true;
+
+    public static final String COLOR_DIRECTORY_SIZES = "color_directory_sizes";
+    public static final boolean DEFAULT_COLOR_DIRECTORY_SIZES = true;
     /** Whether or not to ask the user for confirmation before quitting muCommander. */
     public static final String  CONFIRM_ON_QUIT                   = "quit_confirmation";
     /** Default quitting behavior. */
@@ -129,6 +132,9 @@ public class MuPreferences implements MuPreferencesAPI {
     /** Default settings for Use Option as Meta key */
     public static final boolean DEFAULT_USE_OPTION_AS_META_KEY    =  false;
 
+    public static final String DIFF_TOOL = "file_comparison.tool";
+    public static final String DIFF_TOOL_ARGUMENTS = "file_comparison.arguments";
+
     // - Mail variables ------------------------------------------------------
     // -----------------------------------------------------------------------
     /** Section describing mail CONFIGURATION. */
@@ -157,7 +163,7 @@ public class MuPreferences implements MuPreferencesAPI {
     /** Scale factor of commandbar icons. */
     public static final String  COMMAND_BAR_ICON_SCALE            = COMMAND_BAR_SECTION + '.' + "icon_scale";
     /** Default scale factor of commandbar icons. */
-    public static final float   DEFAULT_COMMAND_BAR_ICON_SCALE    = 1.0f;
+    public static final float   DEFAULT_COMMAND_BAR_ICON_SCALE    = 1.25f;
 
 
 
@@ -169,6 +175,14 @@ public class MuPreferences implements MuPreferencesAPI {
     public static final String STATUS_BAR_VISIBLE                 = STATUS_BAR_SECTION + '.' + "visible";
     /** Default status bar visibility. */
     public static final boolean DEFAULT_STATUS_BAR_VISIBLE        = true;
+    /** Whether the status bar shows used and committed JVM heap. */
+    public static final String SHOW_JVM_HEAP                      = STATUS_BAR_SECTION + ".show_jvm_heap";
+    public static final boolean DEFAULT_SHOW_JVM_HEAP             = true;
+    public static final String SHOW_DISK_USAGE                     = STATUS_BAR_SECTION + ".show_disk_usage";
+    public static final boolean DEFAULT_SHOW_DISK_USAGE            = true;
+    public static final String STATUS_BAR_CLOCK                    = STATUS_BAR_SECTION + ".clock";
+    public static final String STATUS_BAR_CLOCK_24_HOUR             = STATUS_BAR_SECTION + ".clock_24_hour";
+    public static final boolean DEFAULT_STATUS_BAR_CLOCK_24_HOUR    = true;
 
 
 
@@ -183,7 +197,7 @@ public class MuPreferences implements MuPreferencesAPI {
     /** Scale factor of toolbar icons. */
     public static final String  TOOLBAR_ICON_SCALE                = TOOLBAR_SECTION + '.' + "icon_scale";
     /** Default scale factor of toolbar icons. */
-    public static final float   DEFAULT_TOOLBAR_ICON_SCALE        = 1.0f;
+    public static final float   DEFAULT_TOOLBAR_ICON_SCALE        = 1.5f;
 
 
     // - Volume list ---------------------------------------------------------
@@ -214,10 +228,13 @@ public class MuPreferences implements MuPreferencesAPI {
     public static final String  SHOW_SYSTEM_FOLDERS                = FILE_TABLE_SECTION + '.' + "show_system_folders";
     /** Default system folders visibility. */
     public static final boolean DEFAULT_SHOW_SYSTEM_FOLDERS        = true;
+    /** Use the dimensional color palette for application-owned SVG icons. */
+    public static final String COLORFUL_ICONS = "appearance.colorful_icons";
+    public static final boolean DEFAULT_COLORFUL_ICONS = false;
     /** Scale factor of file table icons. */
     public static final String  TABLE_ICON_SCALE                   = FILE_TABLE_SECTION + '.' + "icon_scale";
     /** Default scale factor of file table icons. */
-    public static final float   DEFAULT_TABLE_ICON_SCALE           = 1.0f;
+    public static final float   DEFAULT_TABLE_ICON_SCALE           = 1.25f;
     /** Whether or not columns should resize themselves automatically. */
     public static final String  AUTO_SIZE_COLUMNS                  = FILE_TABLE_SECTION + '.' + "auto_size_columns";
     /** Default columns auto-resizing behavior. */

@@ -24,4 +24,8 @@ public class LocaleUtils {
     public static Locale forLanguageTag(String languageTag) {
         return Locale.forLanguageTag(languageTag.replace('_', '-'));
     }
+
+    public static Locale forLanguageTagOrDefault(String languageTag) {
+        return languageTag == null ? Locale.getDefault() : forLanguageTag(languageTag);
+    }
 }

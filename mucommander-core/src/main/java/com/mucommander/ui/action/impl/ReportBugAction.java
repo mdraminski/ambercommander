@@ -18,8 +18,7 @@
 package com.mucommander.ui.action.impl;
 
 import java.net.URLEncoder;
-import java.util.Arrays;
-import java.util.List;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 import com.mucommander.Activator;
@@ -27,75 +26,25 @@ import com.mucommander.RuntimeConstants;
 import com.mucommander.desktop.ActionType;
 import com.mucommander.ui.action.AbstractActionDescriptor;
 import com.mucommander.ui.action.ActionCategory;
-import com.mucommander.ui.dialog.debug.LoggingEvent;
 import com.mucommander.ui.main.MainFrame;
-import com.mucommander.utils.MuLogging;
 
 /**
- * This action opens the mucommander.com bug repository URL in the system's default browser.
+ * Opens the AmberCommander bug report form with basic system information.
  *
  * @author Maxence Bernard
  */
 public class ReportBugAction extends OpenURLInBrowserAction {
 
-    private static final String NEW_BUG_FORMAT = "%s?" +
-            "labels=bug&" +
-            "template=bug_report.yml&" +
-            "title=[Bug]%%20&" + // To keep String.format at bay
-            "version=%s&" +
-            "java-version=%s&" +
-            "os-version=%s&" +
-            "logs=%s";
-
-    /**
-     * A number of last log entries to be considered to be included in bug report
-     * (see MAX_REPORTED_LOG_SIZE below).
-     */
-    private static final int LAST_LOG_ENTRIES = 5;
-
-    /**
-     * The max number of characters to be included in bug report (it may truncate
-     * the log entries).
-     */
-    private static final int MAX_REPORTED_LOG_SIZE = 1000;
-
     public ReportBugAction(MainFrame mainFrame, Map<String,Object> properties) {
         super(mainFrame, properties);
-    }
-
-    @Override
-    public void performAction() {
-        var url = com.mucommander.RuntimeConstants.REPORT_BUG_URL;
-        try {
-            var muCVersion = String.format(Activator.portable ? "%s (%s)" : "%s", RuntimeConstants.VERSION, "portable");
-            var javaVersion = String.join(System.lineSeparator(),
-                    System.getProperty("java.version"),
-                    System.getProperty("java.vm.name"),
-                    System.getProperty("java.vm.version"),
-                    System.getProperty("java.vm.vendor"));
-            var osVersion = String.join(System.lineSeparator(),
-                    System.getProperty("os.name"),
-                    System.getProperty("os.version"),
-                    System.getProperty("os.arch"));
-
-            var records = Arrays.asList(MuLogging.getDebugConsoleAppender().getLogRecords());
-            var lastNRecords = records.subList(Math.max(records.size() - LAST_LOG_ENTRIES, 0), records.size());
-            var logRecords = new StringBuilder();
-            for (LoggingEvent record : lastNRecords) {
-                logRecords.append(record.toString());
-            }
-            var newBugUrl = String.format(NEW_BUG_FORMAT, url,
-                    URLEncoder.encode(muCVersion, "UTF-8"),
-                    URLEncoder.encode(javaVersion, "UTF-8"),
-                    URLEncoder.encode(osVersion, "UTF-8"),
-                    URLEncoder.encode("[✂]\n" + logRecords.toString()
-                            .substring(0, Math.min(MAX_REPORTED_LOG_SIZE, logRecords.length())) + "\n[✂]","UTF-8"));
-            putValue(URL_PROPERTY_KEY, newBugUrl);
-        } catch (Exception e) {
-            LOGGER.error("Error while preparing a bug report, falling back to generic one", e);
-            putValue(URL_PROPERTY_KEY, url);
-        }
-        super.performAction();
+        var version = RuntimeConstants.VERSION + (Activator.portable ? " (portable)" : "");
+        var javaVersion = System.getProperty("java.version") + " (" + System.getProperty("java.vendor") + ")";
+        var osVersion = System.getProperty("os.name") + " " + System.getProperty("os.version")
+                + " (" + System.getProperty("os.arch") + ")";
+        putValue(URL_PROPERTY_KEY, RuntimeConstants.REPORT_BUG_URL + "?template=bug_report.yml"
+                + "&version=" + URLEncoder.encode(version, StandardCharsets.UTF_8)
+                + "&java-version=" + URLEncoder.encode(javaVersion, StandardCharsets.UTF_8)
+                + "&os-version=" + URLEncoder.encode(osVersion, StandardCharsets.UTF_8));
     }
 
     public static class Descriptor extends AbstractActionDescriptor {

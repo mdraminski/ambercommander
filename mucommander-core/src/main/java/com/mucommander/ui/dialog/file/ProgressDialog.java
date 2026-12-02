@@ -36,6 +36,7 @@ import java.util.Arrays;
 import java.util.Vector;
 
 import javax.swing.Box;
+import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
@@ -168,7 +169,7 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
 
         yPanel.addSpace(10);
         elapsedTimeLabel = new JLabel(Translator.get("progress_dialog.elapsed_time")+": ");
-        elapsedTimeLabel.setIcon(IconManager.getIcon(IconManager.STATUS_BAR_ICON_SET, StatusBar.WAITING_ICON));
+        elapsedTimeLabel.setIcon(IconManager.getInterfaceIcon(IconManager.STATUS_BAR_ICON_SET, StatusBar.WAITING_ICON));
         yPanel.add(elapsedTimeLabel);
 
         if(transferFileJob!=null) {
@@ -176,7 +177,7 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
 
             this.currentSpeedLabel = new JLabel();
             updateCurrentSpeedLabel("");
-            currentSpeedLabel.setIcon(IconManager.getIcon(IconManager.PROGRESS_ICON_SET, CURRENT_SPEED_ICON));
+            currentSpeedLabel.setIcon(IconManager.getInterfaceIcon(IconManager.PROGRESS_ICON_SET, CURRENT_SPEED_ICON));
             tempPanel.add(currentSpeedLabel, BorderLayout.WEST);
 
             YBoxPanel advancedPanel = new YBoxPanel();
@@ -220,19 +221,15 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
         yPanel.add(Box.createVerticalGlue());
         contentPane.add(yPanel, BorderLayout.CENTER);
 
-        pauseResumeButton = new JButton(Translator.get("pause"), IconManager.getIcon(IconManager.PROGRESS_ICON_SET, PAUSE_ICON));
-        pauseResumeButton.addActionListener(this);
+        pauseResumeButton = createOperationButton("pause", PAUSE_ICON);
 
         if(transferFileJob!=null) {
-            skipButton = new JButton(Translator.get("skip"), IconManager.getIcon(IconManager.PROGRESS_ICON_SET, SKIP_ICON));
-            skipButton.addActionListener(this);
+            skipButton = createOperationButton("skip", SKIP_ICON);
         }
 
-        stopButton = new JButton(Translator.get("stop"), IconManager.getIcon(IconManager.PROGRESS_ICON_SET, STOP_ICON));
-        stopButton.addActionListener(this);
+        stopButton = createOperationButton("stop", STOP_ICON);
 
-        hideButton = new JButton(Translator.get("progress_dialog.hide"), IconManager.getIcon(IconManager.PROGRESS_ICON_SET, HIDE_ICON));
-        hideButton.addActionListener(this);
+        hideButton = createOperationButton("progress_dialog.hide", HIDE_ICON);
 
         this.buttonsChoicePanel = new ButtonChoicePanel(
                 skipButton == null ?
@@ -248,6 +245,18 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
         getRootPane().setDefaultButton(stopButton);
     }
 
+
+    private JButton createOperationButton(String textKey, String iconName) {
+        JButton button = new JButton(Translator.get(textKey));
+        updateButtonIcon(button, IconManager.getInterfaceIcon(IconManager.PROGRESS_ICON_SET, iconName));
+        button.addActionListener(this);
+        return button;
+    }
+
+    private static void updateButtonIcon(JButton button, ImageIcon icon) {
+        button.setIcon(icon);
+        button.setDisabledIcon(IconManager.isVectorIcon(icon) ? icon : null);
+    }
 
     public void start(FileJob job) {
         this.job = job;
@@ -326,6 +335,7 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
 
                 // Change 'Stop' button's label to 'Close'
                 stopButton.setText(Translator.get("close"));
+                updateButtonIcon(stopButton, IconManager.getSvgIcon(IconManager.COMMON_ICON_SET, "close.svg", 16));
 
                 // Disable components
                 pauseResumeButton.setEnabled(false);
@@ -340,7 +350,7 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
 
         case PAUSED:
             pauseResumeButton.setText(Translator.get("resume"));
-            pauseResumeButton.setIcon(IconManager.getIcon(IconManager.PROGRESS_ICON_SET, RESUME_ICON));
+            updateButtonIcon(pauseResumeButton, IconManager.getInterfaceIcon(IconManager.PROGRESS_ICON_SET, RESUME_ICON));
 
             // Update buttons mnemonics
             buttonsChoicePanel.updateMnemonics();
@@ -351,7 +361,7 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
 
         case RUNNING:
             pauseResumeButton.setText(Translator.get("pause"));
-            pauseResumeButton.setIcon(IconManager.getIcon(IconManager.PROGRESS_ICON_SET, PAUSE_ICON));
+            updateButtonIcon(pauseResumeButton, IconManager.getInterfaceIcon(IconManager.PROGRESS_ICON_SET, PAUSE_ICON));
 
             // Update buttons mnemonics
             buttonsChoicePanel.updateMnemonics();

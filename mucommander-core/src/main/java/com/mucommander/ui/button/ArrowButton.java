@@ -36,10 +36,10 @@ public class ArrowButton extends JButton {
     public final static int RIGHT_DIRECTION = 3;
 
     private final static String ICONS[] = {
-            "arrow_up.png",
-            "arrow_down.png",
-            "arrow_left.png",
-            "arrow_right.png"
+            "arrow_up.svg",
+            "arrow_down.svg",
+            "arrow_left.svg",
+            "arrow_right.svg"
     };
 
 
@@ -73,6 +73,6 @@ public class ArrowButton extends JButton {
      * {@link #LEFT_DIRECTION} or {@link #RIGHT_DIRECTION}
      */
     public void setArrowDirection(int direction) {
-        setIcon(IconManager.getIcon(IconManager.COMMON_ICON_SET, ICONS[direction]));
+        setIcon(IconManager.getSvgIcon(IconManager.COMMON_ICON_SET, ICONS[direction], 9));
     }
 }

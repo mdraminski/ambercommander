@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<theme appearance="commander-classic">
+  <file_table>
+    <border color="55ffff" />
+    <inactive_border color="00aaaa" />
+    <outline color="00aaaa" />
+    <inactive_outline color="aaaaaa" />
+    <normal>
+      <background color="0000aa" />
+      <inactive_background color="0000aa" />
+    </normal>
+    <alternate>
+      <background color="0000aa" />
+      <inactive_background color="0000aa" />
+    </alternate>
+    <selected>
+      <background color="00aaaa" />
+      <secondary_background color="00aaaa" />
+      <inactive_background color="aaaaaa" />
+      <inactive_secondary_background color="aaaaaa" />
+    </selected>
+    <unmatched>
+      <foreground color="aaaaaa" />
+      <background color="0000aa" />
+    </unmatched>
+    <file>
+      <normal>
+        <foreground color="55ffff" />
+        <inactive_foreground color="55ffff" />
+      </normal>
+      <selected>
+        <foreground color="0000aa" />
+        <inactive_foreground color="0000aa" />
+      </selected>
+    </file>
+    <folder>
+      <normal>
+        <foreground color="55ffff" />
+        <inactive_foreground color="55ffff" />
+      </normal>
+      <selected>
+        <foreground color="0000aa" />
+        <inactive_foreground color="0000aa" />
+      </selected>
+    </folder>
+    <hidden>
+      <normal>
+        <foreground color="aaaaaa" />
+        <inactive_foreground color="aaaaaa" />
+      </normal>
+      <selected>
+        <foreground color="0000aa" />
+        <inactive_foreground color="0000aa" />
+      </selected>
+    </hidden>
+    <read_only>
+      <normal>
+        <foreground color="aaaaaa" />
+        <inactive_foreground color="aaaaaa" />
+      </normal>
+      <selected>
+        <foreground color="0000aa" />
+        <inactive_foreground color="0000aa" />
+      </selected>
+    </read_only>
+    <archive>
+      <normal>
+        <foreground color="55ffff" />
+        <inactive_foreground color="55ffff" />
+      </normal>
+      <selected>
+        <foreground color="0000aa" />
+        <inactive_foreground color="0000aa" />
+      </selected>
+    </archive>
+    <symlink>
+      <normal>
+        <foreground color="ffffff" />
+        <inactive_foreground color="ffffff" />
+      </normal>
+      <selected>
+        <foreground color="0000aa" />
+        <inactive_foreground color="0000aa" />
+      </selected>
+    </symlink>
+    <marked>
+      <normal>
+        <foreground color="ffff55" />
+        <inactive_foreground color="ffff55" />
+      </normal>
+      <selected>
+        <foreground color="000000" />
+        <inactive_foreground color="000000" />
+      </selected>
+    </marked>
+  </file_table>
+  <shell>
+    <normal>
+      <foreground color="aaaaaa" />
+      <background color="000000" />
+    </normal>
+    <selected>
+      <foreground color="0000aa" />
+      <background color="00aaaa" />
+    </selected>
+  </shell>
+  <editor>
+    <normal>
+      <foreground color="55ffff" />
+      <background color="0000aa" />
+    </normal>
+    <selected>
+      <foreground color="0000aa" />
+      <background color="00aaaa" />
+    </selected>
+  </editor>
+  <location_bar>
+    <normal>
+      <foreground color="55ffff" />
+      <background color="0000aa" />
+    </normal>
+    <selected>
+      <foreground color="0000aa" />
+      <background color="00aaaa" />
+    </selected>
+    <progress color="00aaaa" alpha="30" />
+  </location_bar>
+  <status_bar>
+    <foreground color="000000" />
+    <background color="aaaaaa" />
+    <border color="00aaaa" />
+    <ok color="55ffff" />
+    <warning color="ffff55" />
+    <high_usage color="aa5500" />
+    <critical color="ffffff" />
+  </status_bar>
+  <quick_list>
+    <header>
+      <foreground color="55ffff" />
+      <background color="0000aa" />
+      <secondary_background color="0000aa" />
+    </header>
+    <item>
+      <normal>
+        <foreground color="55ffff" />
+        <background color="0000aa" />
+      </normal>
+      <selected>
+        <foreground color="0000aa" />
+        <background color="00aaaa" />
+      </selected>
+    </item>
+  </quick_list>
+</theme>

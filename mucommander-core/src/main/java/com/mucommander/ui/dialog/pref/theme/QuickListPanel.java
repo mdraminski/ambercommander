@@ -33,6 +33,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 
+import com.mucommander.ui.tabs.ThemedTabbedPane;
 import com.mucommander.commons.util.ui.layout.ProportionalGridPanel;
 import com.mucommander.commons.util.ui.layout.YBoxPanel;
 import com.mucommander.translator.Translator;
@@ -63,7 +64,7 @@ public class QuickListPanel extends ThemeEditorPanel implements PropertyChangeLi
     private final static String[] sampleData;
     
     /** The icon of the sample items */
-    private final Icon sampleIcon = IconManager.getIcon(IconManager.FILE_ICON_SET, CustomFileIconProvider.FOLDER_ICON_NAME);
+    private final Icon sampleIcon = IconManager.getInterfaceIcon(IconManager.FILE_ICON_SET, CustomFileIconProvider.FOLDER_ICON_NAME);
 
     static {
         String sampleText = Translator.get("sample_text");
@@ -248,7 +249,7 @@ public class QuickListPanel extends ThemeEditorPanel implements PropertyChangeLi
         itemConfigurationPanel.add(createItemColorsPanel(fontChooser1));
         
         // Create the tabbed pane.
-        tabbedPane = new JTabbedPane();
+        tabbedPane = new ThemedTabbedPane();
         tabbedPane.add(Translator.get("theme_editor.header"), headerConfigurationPanel);
         tabbedPane.add(Translator.get("theme_editor.item"), itemConfigurationPanel);
         

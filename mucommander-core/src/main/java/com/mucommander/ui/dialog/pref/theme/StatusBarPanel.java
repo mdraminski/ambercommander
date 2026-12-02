@@ -24,13 +24,15 @@ import java.awt.Graphics;
 import java.awt.Insets;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 
-import com.mucommander.commons.util.ui.border.MutableLineBorder;
+import com.mucommander.ui.tabs.ThemedTabbedPane;
 import com.mucommander.commons.util.ui.layout.ProportionalGridPanel;
 import com.mucommander.commons.util.ui.layout.YBoxPanel;
 import com.mucommander.text.SizeFormat;
@@ -45,40 +47,21 @@ import com.mucommander.ui.theme.ThemeData;
  * @author Nicolas Rinaudo, Maxence Bernard
  */
 class StatusBarPanel extends ThemeEditorPanel implements PropertyChangeListener {
-    private static final int OK       = 0;
-    private static final int WARNING  = 1;
-    private static final int CRITICAL = 2;
-
-    private final static int WARNING_LEVEL_COLOR_IDS[] = {
+    private static final int[] USAGE_COLOR_IDS = {
         ThemeData.STATUS_BAR_OK_COLOR,
         ThemeData.STATUS_BAR_WARNING_COLOR,
+        ThemeData.STATUS_BAR_HIGH_USAGE_COLOR,
         ThemeData.STATUS_BAR_CRITICAL_COLOR
     };
+    private static final int[] USAGE_PERCENTAGES = {25, 60, 80, 95};
+    private static final long TOTAL_SIZE = 80L * 1024 * 1024 * 1024;
 
-    private final static String WARNING_LEVEL_LABELS[] = {
-        Translator.get("theme_editor.free_space.ok"),
-        Translator.get("theme_editor.free_space.warning"),
-        Translator.get("theme_editor.free_space.critical")
-    };
+    private JLabel normalPreview;
+    private final List<Preview> usagePreviews = new ArrayList<>();
 
-    private final static long TOTAL_SIZE                = 85899345920l;
-    private final static long NORMAL_SIZE               = TOTAL_SIZE / 2;
-    private final static long WARNING_SIZE              = TOTAL_SIZE / 10;
-    private final static long CRITICAL_SIZE             = TOTAL_SIZE / 100;
-
-    private final static int WARNING_DRAW_PERCENTAGE[] = {50, 10, 1};
-
-    private final static String WARNING_LEVEL_TEXT[] = {
-        Translator.get("status_bar.volume_free", SizeFormat.format(NORMAL_SIZE, StatusBar.VOLUME_INFO_SIZE_FORMAT) + " / " + SizeFormat.format(TOTAL_SIZE, StatusBar.VOLUME_INFO_SIZE_FORMAT)),
-        Translator.get("status_bar.volume_free", SizeFormat.format(WARNING_SIZE, StatusBar.VOLUME_INFO_SIZE_FORMAT) + " / " + SizeFormat.format(TOTAL_SIZE, StatusBar.VOLUME_INFO_SIZE_FORMAT)),
-        Translator.get("status_bar.volume_free", SizeFormat.format(CRITICAL_SIZE, StatusBar.VOLUME_INFO_SIZE_FORMAT) + " / " + SizeFormat.format(TOTAL_SIZE, StatusBar.VOLUME_INFO_SIZE_FORMAT))
-    };
-
-    private JLabel  normalPreview;
-    private Preview okPreview;
-    private Preview warningPreview;
-    private Preview criticalPreview;
-    
+    private static String usageLabel(int level) {
+        return Translator.get("theme_editor.usage_level", USAGE_PERCENTAGES[level] / 100.0);
+    }
 
     // - Initialisation ------------------------------------------------------------------
     // -----------------------------------------------------------------------------------
@@ -112,7 +95,7 @@ class StatusBarPanel extends ThemeEditorPanel implements PropertyChangeListener 
         return mainPanel;
     }
 
-    private JPanel createFreeSpacePanel(FontChooser chooser, ColorButton foreground, ColorButton background, ColorButton border) {
+    private JPanel createUsagePanel(FontChooser chooser, ColorButton foreground, ColorButton background, ColorButton border) {
         JPanel colorPanel = new ProportionalGridPanel(2);
         colorPanel.add(new JLabel());
         colorPanel.add(createCaptionLabel("theme_editor.color"));
@@ -121,7 +104,7 @@ class StatusBarPanel extends ThemeEditorPanel implements PropertyChangeListener 
         colorPanel.add(createCaptionLabel("theme_editor.border"));
         colorPanel.add(border);
 
-        for(int i=0; i<3; i++) {
+        for (int i = 0; i < USAGE_COLOR_IDS.length; i++) {
             PreviewLabel previewLabel = new PreviewLabel();
             previewLabel.setOverlayUnderText(true);
             previewLabel.setTextPainted(true);
@@ -130,8 +113,8 @@ class StatusBarPanel extends ThemeEditorPanel implements PropertyChangeListener 
             border.addUpdatedPreviewComponent(previewLabel);
             addFontChooserListener(chooser, previewLabel);
 
-            colorPanel.add(createCaptionLabel(WARNING_LEVEL_LABELS[i]));
-            colorPanel.add(new ColorButton(parent, themeData, WARNING_LEVEL_COLOR_IDS[i], PreviewLabel.OVERLAY_COLOR_PROPERTY_NAME, previewLabel));
+            colorPanel.add(new JLabel(usageLabel(i)));
+            colorPanel.add(new ColorButton(parent, themeData, USAGE_COLOR_IDS[i], PreviewLabel.OVERLAY_COLOR_PROPERTY_NAME, previewLabel));
             previewLabel.addPropertyChangeListener(this);
         }
 
@@ -142,7 +125,7 @@ class StatusBarPanel extends ThemeEditorPanel implements PropertyChangeListener 
     }
 
     private void addPreviewLabel(YBoxPanel panel, JLabel preview, String label, FontChooser chooser) {
-        panel.add(createCaptionLabel(label));
+        panel.add(new JLabel(label));
 
         JPanel wrapper = new JPanel(new BorderLayout());
         wrapper.add(preview, BorderLayout.NORTH);
@@ -154,12 +137,14 @@ class StatusBarPanel extends ThemeEditorPanel implements PropertyChangeListener 
     private JPanel createPreviewPanel(FontChooser fontChooser) {
         YBoxPanel previewPanel = new YBoxPanel();
 
-        addPreviewLabel(previewPanel, normalPreview = new JLabel(Translator.get("status_bar.selected_files", "3", "14")), "theme_editor.normal", fontChooser);
+        addPreviewLabel(previewPanel, normalPreview = new JLabel(Translator.get("status_bar.selected_files", "3", "14")), Translator.get("theme_editor.normal"), fontChooser);
         normalPreview.setForeground(themeData.getColor(ThemeData.STATUS_BAR_FOREGROUND_COLOR));
 
-        addPreviewLabel(previewPanel, okPreview       = new Preview(OK),       "theme_editor.free_space.ok", fontChooser);
-        addPreviewLabel(previewPanel, warningPreview  = new Preview(WARNING),  "theme_editor.free_space.warning", fontChooser);
-        addPreviewLabel(previewPanel, criticalPreview = new Preview(CRITICAL), "theme_editor.free_space.critical", fontChooser);
+        for (int level = 0; level < USAGE_PERCENTAGES.length; level++) {
+            var preview = new Preview(level);
+            usagePreviews.add(preview);
+            addPreviewLabel(previewPanel, preview, usageLabel(level), fontChooser);
+        }
 
         previewPanel.setBorder(BorderFactory.createTitledBorder(Translator.get("preview")));
 
@@ -202,9 +187,9 @@ class StatusBarPanel extends ThemeEditorPanel implements PropertyChangeListener 
         addFontChooserListener(fontChooser, borderPreviewLabel);
         borderPreviewLabel.addPropertyChangeListener(this);
 
-        JTabbedPane tabbedPane = new JTabbedPane();
+        JTabbedPane tabbedPane = new ThemedTabbedPane();
         tabbedPane.add(Translator.get("theme_editor.general"), createGeneralPanel(fontChooser, foreground));
-        tabbedPane.add(Translator.get("theme_editor.free_space"), createFreeSpacePanel(fontChooser, foreground, background, border));
+        tabbedPane.add(Translator.get("theme_editor.disk_usage"), createUsagePanel(fontChooser, foreground, background, border));
 
 
         // Main layout.
@@ -234,73 +219,46 @@ class StatusBarPanel extends ThemeEditorPanel implements PropertyChangeListener 
      * Refreshes the UI depending on the property event.
      */
     public void propertyChange(PropertyChangeEvent event) {
-        // Repaints previews when the overlay or background color have been changed.
-        if(event.getPropertyName().equals(PreviewLabel.BACKGROUND_COLOR_PROPERTY_NAME) || event.getPropertyName().equals(PreviewLabel.OVERLAY_COLOR_PROPERTY_NAME)) {
-            okPreview.repaint();
-            warningPreview.repaint();
-            criticalPreview.repaint();
-        }
-
-        // Resets the preview labels' foreground color.
-        else if(event.getPropertyName().equals(PreviewLabel.FOREGROUND_COLOR_PROPERTY_NAME)) {
-            Color color;
-
-            color = themeData.getColor(ThemeData.STATUS_BAR_FOREGROUND_COLOR);
-
-            okPreview.setForeground(color);
-            warningPreview.setForeground(color);
-            criticalPreview.setForeground(color);
+        switch (event.getPropertyName()) {
+        case PreviewLabel.BACKGROUND_COLOR_PROPERTY_NAME:
+        case PreviewLabel.BORDER_COLOR_PROPERTY_NAME:
+        case PreviewLabel.OVERLAY_COLOR_PROPERTY_NAME:
+            usagePreviews.forEach(Preview::repaint);
+            break;
+        case PreviewLabel.FOREGROUND_COLOR_PROPERTY_NAME:
+            Color color = themeData.getColor(ThemeData.STATUS_BAR_FOREGROUND_COLOR);
+            usagePreviews.forEach(preview -> preview.setForeground(color));
             normalPreview.setForeground(color);
-        }
-
-        // Resets the preview labels' borders.
-        else if(event.getPropertyName().equals(PreviewLabel.BORDER_COLOR_PROPERTY_NAME)) {
-            okPreview.refreshBorder();
-            warningPreview.refreshBorder();
-            criticalPreview.refreshBorder();
+            break;
+        default:
+            break;
         }
     }
 
-
-
-    // - Preview labels ------------------------------------------------------------------
-    // -----------------------------------------------------------------------------------
     private class Preview extends JLabel {
-        private MutableLineBorder border;
-        private int type;
+        private final int level;
 
-        public Preview(int type) {
-            super(WARNING_LEVEL_TEXT[type]);
-            setOpaque(false);
-            setBorder(border = new MutableLineBorder(Color.BLACK, 1));
-            setHorizontalAlignment(CENTER);
+        Preview(int level) {
+            super(Translator.get("status_bar.disk_usage",
+                    SizeFormat.format(TOTAL_SIZE * USAGE_PERCENTAGES[level] / 100, StatusBar.VOLUME_INFO_SIZE_FORMAT),
+                    SizeFormat.format(TOTAL_SIZE, StatusBar.VOLUME_INFO_SIZE_FORMAT)), CENTER);
+            this.level = level;
+            setBorder(BorderFactory.createEmptyBorder(0, 3, 5, 3));
             setForeground(themeData.getColor(ThemeData.STATUS_BAR_FOREGROUND_COLOR));
-            this.type = type;
-        }
-
-        public void refreshBorder() {
-            border.setLineColor(themeData.getColor(ThemeData.STATUS_BAR_BORDER_COLOR));
-            repaint();
         }
 
         @Override
-        public void paint(Graphics g) {
-            int width;
-
-            width = ((getWidth() - 2) * WARNING_DRAW_PERCENTAGE[type]) / 100;
-
-            if(type == OK)
-                g.setColor(themeData.getColor(ThemeData.STATUS_BAR_OK_COLOR));
-            else if(type == WARNING)
-                g.setColor(themeData.getColor(ThemeData.STATUS_BAR_WARNING_COLOR));
-            else
-                g.setColor(themeData.getColor(ThemeData.STATUS_BAR_CRITICAL_COLOR));
-            g.fillRect(1, 1, width + 1, getHeight() - 2);
-
+        protected void paintComponent(Graphics g) {
             g.setColor(themeData.getColor(ThemeData.STATUS_BAR_BACKGROUND_COLOR));
-            g.fillRect(width + 1, 1, getWidth() - width - 1, getHeight() - 2);
+            g.fillRect(0, 0, getWidth(), getHeight());
+            super.paintComponent(g);
 
-            super.paint(g);
+            int width = Math.max(0, getWidth() - 6);
+            int y = getHeight() - 4;
+            g.setColor(themeData.getColor(ThemeData.STATUS_BAR_BORDER_COLOR));
+            g.fillRect(3, y, width, 3);
+            g.setColor(themeData.getColor(USAGE_COLOR_IDS[level]));
+            g.fillRect(3, y, width * USAGE_PERCENTAGES[level] / 100, 3);
         }
     }
 }

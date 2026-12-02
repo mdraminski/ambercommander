@@ -22,6 +22,8 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 import com.mucommander.translator.Translator;
+import com.mucommander.ui.action.MuAction;
+import com.mucommander.ui.action.impl.ShowPreferencesAction;
 import com.mucommander.ui.dialog.pref.PreferencesDialog;
 import com.mucommander.ui.dialog.pref.component.PrefComponent;
 import com.mucommander.ui.main.WindowManager;
@@ -68,8 +70,6 @@ public class GeneralPreferencesDialog extends PreferencesDialog {
 
     // - Tab icons --------------------------------------------------------------
     // --------------------------------------------------------------------------
-    /** Name of the icon used by the 'general' tab. */
-    private final static String GENERAL_ICON    = "general.png";
     /** Name of the icon used by the 'folders' tab. */
     private final static String FOLDERS_ICON    = "folders.png";
     /** Name of the icon used by the 'appearance' tab. */
@@ -100,7 +100,7 @@ public class GeneralPreferencesDialog extends PreferencesDialog {
         modifiedComponents = new LinkedHashSet<PrefComponent>();
 
         // Adds the preference tabs.
-        addPreferencesPanel(new GeneralPanel(this),    GENERAL_ICON);
+        addPreferencesPanelWithIcon(new GeneralPanel(this), MuAction.getStandardIcon(ShowPreferencesAction.class), true);
         addPreferencesPanel(new FoldersPanel(this),    FOLDERS_ICON);
         addPreferencesPanel(new AppearancePanel(this), APPEARANCE_ICON);
         addPreferencesPanel(new ShortcutsPanel(this),  SHORTCUTS_ICON);

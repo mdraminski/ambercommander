@@ -26,6 +26,7 @@ interface ThemeXmlConstants {
     // -----------------------------------------------------------------------------------
     /** XML theme file root element. */
     public static final String ELEMENT_ROOT                 = "theme";
+    String ATTRIBUTE_APPEARANCE = "appearance";
     /** File table description element. */
     public static final String ELEMENT_TABLE                = "file_table";
     /** Terminal/Shell description element. */
@@ -105,6 +106,7 @@ interface ThemeXmlConstants {
     public static final String ELEMENT_INACTIVE_OUTLINE              = "inactive_outline";
     public static final String ELEMENT_OK                            = "ok";
     public static final String ELEMENT_WARNING                       = "warning";
+    public static final String ELEMENT_HIGH_USAGE                    = "high_usage";
     public static final String ELEMENT_CRITICAL                      = "critical";
     public static final String ATTRIBUTE_COLOR                       = "color";
     public static final String ATTRIBUTE_ALPHA                       = "alpha";

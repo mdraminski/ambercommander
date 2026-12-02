@@ -30,6 +30,9 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+import java.awt.Color;
+import java.awt.Graphics;
 import java.awt.Point;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
@@ -93,6 +96,24 @@ public class FileTableTabbedPane extends TabbedPane<FileTableTab> implements Foc
 
 		addFocusListener(this);
 	}
+
+    @Override
+    public void updateUI() {
+        super.updateUI();
+        if (fileTableComponent != null && UIManager.getColor("AmberCommander.aquaFilePaneBackground") != null) {
+            DesktopManager.customizeTabbedPaneUI(this);
+        }
+    }
+
+    @Override
+    protected void paintComponent(Graphics graphics) {
+        Color background = UIManager.getColor("AmberCommander.aquaFilePaneBackground");
+        if (background != null) {
+            graphics.setColor(background);
+            graphics.fillRect(0, 0, getWidth(), getHeight());
+        }
+        super.paintComponent(graphics);
+    }
 
 	@Override
 	public boolean requestFocusInWindow() {

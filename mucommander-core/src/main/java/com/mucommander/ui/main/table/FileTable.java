@@ -31,6 +31,7 @@ import com.mucommander.desktop.ActionType;
 import com.mucommander.job.impl.MoveJob;
 import com.mucommander.text.CustomDateFormat;
 import com.mucommander.text.SizeFormat;
+import com.mucommander.translator.Translator;
 import com.mucommander.ui.action.ActionId;
 import com.mucommander.ui.action.ActionKeymap;
 import com.mucommander.ui.action.ActionManager;
@@ -60,8 +61,11 @@ import javax.swing.DefaultCellEditor;
 import javax.swing.InputMap;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JSlider;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.JToolTip;
 import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
@@ -74,6 +78,9 @@ import javax.swing.table.TableColumnModel;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.BorderLayout;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.FocusAdapter;
@@ -81,6 +88,7 @@ import java.awt.event.FocusEvent;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
+import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
 import java.awt.event.MouseMotionListener;
@@ -178,6 +186,10 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
 
     /** Wrapper of presentation adjustments for the file-table */
     private FileTableWrapperForDisplay scrollpaneWrapper;
+    private ThumbnailGrid thumbnails;
+    private JPanel thumbnailControls;
+    private boolean thumbnailsVisible;
+    private int thumbnailSize;
 
     /** Table that shows the user to refresh if the location doesn't exist */
     private DefaultOverlayable overlayTable;
@@ -185,13 +197,21 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
     /** Whether or not to proceed with renaming the next file after renaming the selected file */
     private boolean consecutiveRename;
 
+    @Override
+    public void updateUI() {
+        super.updateUI();
+        // A look and feel can restore its previous grid settings when it is replaced.
+        setShowGrid(false);
+        setIntercellSpacing(new Dimension(0, 0));
+    }
+
     public FileTable(MainFrame mainFrame, FolderPanel folderPanel, FileTableConfiguration conf) {
         super(new FileTableModel(), new FileTableColumnModel(conf));
 
         tableModel = (FileTableModel)getModel();
         tableModel.setSortInfo(sortInfo);
         var languageTag = MuConfigurations.getPreferences().getVariable(MuPreference.FILENAME_LOCALE);
-        var locale = LocaleUtils.forLanguageTag(languageTag);
+        var locale = LocaleUtils.forLanguageTagOrDefault(languageTag);
         tableModel.setFilenameLocale(locale);
 
         ThemeManager.addCurrentThemeListener(this);
@@ -212,8 +232,6 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
         getColumnModel().getColumn(convertColumnIndexToView(Column.NAME.ordinal())).setCellEditor(filenameEditor = new FilenameEditor(new JTextField()));
         getSelectionModel().setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         setTableHeader(new FileTableHeader(this));
-        setShowGrid(false);
-        setIntercellSpacing(new Dimension(0,0));
         setRowHeight();
         setAutoSizeColumnsEnabled(MuConfigurations.getPreferences().getVariable(MuPreference.AUTO_SIZE_COLUMNS, MuPreferences.DEFAULT_AUTO_SIZE_COLUMNS));
 
@@ -237,6 +255,9 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
 				overlayTable.repaint();
 			}
 		});
+        thumbnailSize = conf.getThumbnailSize();
+        if (conf.isThumbnailsVisible())
+            updateThumbnailView(true);
     }
 
     private DefaultOverlayable createOverlayableTable() {
@@ -284,6 +305,138 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
         return overlayTable;
     }
 
+    public boolean isThumbnailsVisible() {
+        return thumbnailsVisible;
+    }
+
+    public int getThumbnailSize() {
+        return thumbnailSize;
+    }
+
+    @Override
+    protected void configureEnclosingScrollPane() {
+        super.configureEnclosingScrollPane();
+        if (thumbnailsVisible)
+            scrollpaneWrapper.setColumnHeaderView(thumbnailControls);
+    }
+
+    public void setThumbnailsVisible(boolean visible) {
+        if (thumbnailsVisible == visible || (isEditing() && !getCellEditor().stopCellEditing()))
+            return;
+
+        updateThumbnailView(visible);
+        relayoutThumbnails();
+        requestFocusInWindow();
+    }
+
+    private void updateThumbnailView(boolean visible) {
+        if (visible && thumbnails == null) {
+            thumbnails = new ThumbnailGrid(this, thumbnailSize);
+            thumbnailControls = new JPanel(new BorderLayout(8, 0));
+            thumbnailControls.setBorder(BorderFactory.createEmptyBorder(3, 8, 3, 8));
+            JLabel label = new JLabel(Translator.get("thumbnails.size"));
+            JSlider slider = new ThumbnailSizeSlider(thumbnailSize);
+            label.setLabelFor(slider);
+            slider.setToolTipText(label.getText());
+            slider.addChangeListener(event -> {
+                thumbnailSize = slider.getValue();
+                thumbnails.setTileSize(thumbnailSize, slider.getValueIsAdjusting());
+                relayoutThumbnails();
+            });
+            slider.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseReleased(MouseEvent event) {
+                    FileTable.this.requestFocusInWindow();
+                }
+            });
+            thumbnailControls.add(label, BorderLayout.LINE_START);
+            thumbnailControls.add(slider, BorderLayout.CENTER);
+        }
+
+        thumbnailsVisible = visible;
+        if (!visible)
+            thumbnails.clear();
+        scrollpaneWrapper.setColumnHeaderView(visible ? thumbnailControls : getTableHeader());
+    }
+
+    private void relayoutThumbnails() {
+        revalidate();
+        repaint();
+        SwingUtilities.invokeLater(() -> {
+            if (getSelectedRow() >= 0)
+                scrollRectToVisible(getCellRect(getSelectedRow(), 0, true));
+        });
+    }
+
+    @Override
+    protected void paintComponent(Graphics graphics) {
+        if (!thumbnailsVisible) {
+            super.paintComponent(graphics);
+            return;
+        }
+        Graphics2D copy = (Graphics2D) graphics.create();
+        try {
+            thumbnails.paint(copy);
+        } finally {
+            copy.dispose();
+        }
+    }
+
+    @Override
+    public int rowAtPoint(Point point) {
+        return thumbnailsVisible ? thumbnails.rowAt(point, getWidth(), getRowCount()) : super.rowAtPoint(point);
+    }
+
+    @Override
+    public int columnAtPoint(Point point) {
+        if (!thumbnailsVisible)
+            return super.columnAtPoint(point);
+        return rowAtPoint(point) < 0 ? -1 : convertColumnIndexToView(Column.NAME.ordinal());
+    }
+
+    @Override
+    public Rectangle getCellRect(int row, int column, boolean includeSpacing) {
+        if (!thumbnailsVisible)
+            return super.getCellRect(row, column, includeSpacing);
+        return row >= 0 && row < getRowCount() ? thumbnails.getTileBounds(row, getWidth()) : new Rectangle();
+    }
+
+    @Override
+    public String getToolTipText(MouseEvent event) {
+        if (!thumbnailsVisible)
+            return super.getToolTipText(event);
+        int row = rowAtPoint(event.getPoint());
+        var file = tableModel.getCachedFileAtRow(row);
+        return file == null ? null : isParentFolder(row) ? ".." : file.getName();
+    }
+
+    @Override
+    public JToolTip createToolTip() {
+        JToolTip tooltip = super.createToolTip();
+        if (thumbnailsVisible)
+            tooltip.putClientProperty("html.disable", true);
+        return tooltip;
+    }
+
+    @Override
+    public boolean getScrollableTracksViewportWidth() {
+        return thumbnailsVisible || super.getScrollableTracksViewportWidth();
+    }
+
+    @Override
+    public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) {
+        if (thumbnailsVisible && orientation == SwingConstants.VERTICAL)
+            return Math.max(1, thumbnails.getTileHeight() / 4);
+        return super.getScrollableUnitIncrement(visible, orientation, direction);
+    }
+
+    @Override
+    public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
+        if (thumbnailsVisible && orientation == SwingConstants.VERTICAL)
+            return Math.max(thumbnails.getTileHeight(), visible.height - thumbnails.getTileHeight());
+        return super.getScrollableBlockIncrement(visible, orientation, direction);
+    }
+
     /**
      * Sets client properties on this table's JTableHeader to indicate the current sort criterion/column and sort order
      * (ascending or descending). These properties allow macOS X/Java under Mac OS X 10.5 (Leopard) and up to render
@@ -294,15 +447,17 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
         if (tableHeader==null)
             return;
 
-        boolean isActiveTable = isActiveTable();
+        // Aqua replaces the sorted column's renderer when it receives these properties.
+        boolean useNativeSortIndicator = UIManager.getColor("AmberCommander.aquaTableHeaderSeparator") == null
+                && isActiveTable();
 
         // Highlights the selected column
-        tableHeader.putClientProperty("JTableHeader.selectedColumn", isActiveTable
+        tableHeader.putClientProperty("JTableHeader.selectedColumn", useNativeSortIndicator
                 ? convertColumnIndexToView(sortInfo.getCriterion().ordinal())
                         : null);
 
         // Displays an ascending/descending arrow
-        tableHeader.putClientProperty("JTableHeader.sortDirection", isActiveTable
+        tableHeader.putClientProperty("JTableHeader.sortDirection", useNativeSortIndicator
                 ? sortInfo.getAscendingOrder()?"ascending":"decending"      // 'decending' is misspelled but this is OK
                     : null);
 
@@ -349,10 +504,11 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
      * Might be <code>null</code> if no renderer is needed.
      */
     static FileTableHeaderRenderer createHeaderRenderer() {
-        // The native Look and Feel on macOS (since Mac OS x 10.5) is the only one that consumes client properties
-        // and doesn't require a customer header renderer
+        // Aqua's native header border paints a light background over the theme colors.
+        var aquaSeparator = UIManager.getColor("AmberCommander.aquaTableHeaderSeparator");
         String className = UIManager.getLookAndFeel().getClass().getName();
-        return className.startsWith("com.apple.laf") ? null : new FileTableHeaderRenderer();
+        return className.startsWith("com.apple.laf") && aquaSeparator == null
+                ? null : new FileTableHeaderRenderer(aquaSeparator);
     }
 
 
@@ -768,6 +924,10 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
      * @param row the row to repaint
      */
     private void repaintRow(int row) {
+        if (thumbnailsVisible) {
+            repaint(getCellRect(row, 0, true));
+            return;
+        }
         repaint(0, row*getRowHeight(), getWidth(), rowHeight);
     }
 
@@ -779,6 +939,10 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
      * @param endRow index of the last row to repaint, can be lower, greater or equals to startRow
      */
     private void repaintRange(int startRow, int endRow) {
+        if (thumbnailsVisible) {
+            repaint();
+            return;
+        }
         int rowHeight = getRowHeight();
         repaint(0, Math.min(startRow, endRow)*rowHeight, getWidth(), (Math.abs(startRow-endRow)+1)*rowHeight);
     }
@@ -791,7 +955,13 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
      * @return the number of rows that a page down/page up action should jump
      */
     public int getPageRowIncrement() {
+        if (thumbnailsVisible)
+            return Math.max(1, getVisibleRect().height / thumbnails.getTileHeight()) * getVerticalSelectionStep() - 1;
         return getScrollableBlockIncrement(getVisibleRect(), SwingConstants.VERTICAL, 1)/getRowHeight() - 1;
+    }
+
+    public int getVerticalSelectionStep() {
+        return thumbnailsVisible ? thumbnails.getColumnCount(getWidth()) : 1;
     }
 
     /**
@@ -1003,6 +1173,7 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
         // setRowHeight(row, (int)filenameEditor.filenameField.getPreferredSize().getHeight());
         // Starts editing clicked cell's name column
         editCellAt(currentRow, convertColumnIndexToView(Column.NAME.ordinal()));
+        positionThumbnailEditor();
         // Saves current/editing row in the filename editor and requests focus on the text field
         filenameEditor.notifyEditingRow(currentRow);
         // Disable editing
@@ -1140,6 +1311,10 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
      */
     @Override
     public void doLayout() {
+        if (thumbnailsVisible) {
+            positionThumbnailEditor();
+            return;
+        }
         if(!autoSizeColumnsEnabled) {
             if(getTableHeader().getResizingColumn() != null)
                 super.doLayout();
@@ -1166,6 +1341,12 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
         }
     }
 
+    private void positionThumbnailEditor() {
+        if (thumbnailsVisible && isEditing()) {
+            getEditorComponent().setBounds(thumbnails.getCaptionBounds(getCellRect(getEditingRow(), 0, true)));
+        }
+    }
+
 
     /**
      * Method overridden to return a custom TableCellRenderer.
@@ -1177,18 +1358,52 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
 
 
     /**
-     * Method overridden to consume keyboard events when quick search is active or when a row is being editing
-     * in order to prevent registered actions from being fired.
+     * Gives the thumbnail grid first use of unmodified arrows and defers to the editor or quick search when active.
      */
     @Override
     protected boolean processKeyBinding(KeyStroke ks, KeyEvent ke, int condition, boolean pressed) {
         if(quickSearch.isActive() || isEditing())
             return true;
 
+        if (thumbnailsVisible && pressed && condition == JComponent.WHEN_FOCUSED && ke.getModifiersEx() == 0
+                && moveThumbnailSelection(ke.getKeyCode())) {
+            return true;
+        }
 //        if(ActionKeymap.isKeyStrokeRegistered(ks))
 //            return false;
 
         return super.processKeyBinding(ks, ke, condition, pressed);
+    }
+
+    private boolean moveThumbnailSelection(int key) {
+        int row = getSelectedRow();
+        int columns = thumbnails.getColumnCount(getWidth());
+        int column = row % columns;
+        int next;
+        switch (key) {
+            case KeyEvent.VK_LEFT:
+                next = column > 0 ? row - 1 : row;
+                break;
+            case KeyEvent.VK_RIGHT:
+                next = column < columns - 1 ? row + 1 : row;
+                break;
+            case KeyEvent.VK_UP:
+                next = row - columns;
+                break;
+            case KeyEvent.VK_DOWN:
+                next = row + columns;
+                break;
+            default:
+                return false;
+        }
+
+        if (!mainFrame.getNoEventsMode()) {
+            if (row < 0 && getRowCount() > 0)
+                selectRow(0);
+            else if (next != row && next >= 0 && next < getRowCount())
+                selectRow(next);
+        }
+        return true;
     }
 
 
@@ -1224,6 +1439,10 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
     @Override
     public Dimension getPreferredSize() {
         Container parentComp = getParent();
+        if (thumbnailsVisible) {
+            int width = parentComp == null ? getWidth() : parentComp.getWidth();
+            return new Dimension(width, thumbnails.getHeight(width, getRowCount()));
+        }
 
         // Filename editor's row resize disabled because of Java bug #4398268 which prevents new rows from being visible after setRowHeight(row, height) has been called :/
         /*
@@ -1282,6 +1501,13 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
 
         // If one of the table cells was left clicked...
         if (source == this && DesktopManager.isLeftMouseButton(e)) {
+            if (thumbnailsVisible) {
+                if (doubleClickCounter == 2 && rowAtPoint(e.getPoint()) >= 0) {
+                    lastDoubleClickTimestamp = System.currentTimeMillis();
+                    ActionManager.performAction(e.isShiftDown() ? ActionType.OpenNatively : ActionType.Open, mainFrame);
+                }
+                return;
+            }
             // Clicking on the selected row's ... :
             // - 'name' label triggers the filename editor
             // - 'date' label triggers the change date dialog
@@ -1356,6 +1582,9 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
             return;
 
         if(e.getSource()!=this)
+            return;
+
+        if (thumbnailsVisible && rowAtPoint(e.getPoint()) < 0)
             return;
 
         // Right-click brings a contextual popup menu
@@ -1489,6 +1718,10 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
      */
     public void configurationChanged(ConfigurationEvent event) {
         switch(event.getVariable()) {
+        case MuPreferences.COLOR_DIRECTORY_SIZES:
+            cellRenderer.setColorDirectorySizes(event.getBooleanValue());
+            repaint();
+            break;
         case MuPreferences.DISPLAY_COMPACT_FILE_SIZE:
             FileTableModel.setSizeFormat(event.getBooleanValue());
             tableModel.fillCellCache();
@@ -1520,7 +1753,7 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
             break;
         case MuPreferences.FILENAME_LOCALE:
             var languageTag = MuConfigurations.getPreferences().getVariable(MuPreference.FILENAME_LOCALE);
-            tableModel.setFilenameLocale(LocaleUtils.forLanguageTag(languageTag));
+            tableModel.setFilenameLocale(LocaleUtils.forLanguageTagOrDefault(languageTag));
             sortTable();
             break;
         }
@@ -1702,14 +1935,14 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
 
             // Display the new search string in the status bar
             // that indicates that the search has yielded a match
-            mainFrame.getStatusBar().setStatusInfo(searchString, IconManager.getIcon(IconManager.STATUS_BAR_ICON_SET, QUICK_SEARCH_OK_ICON), false);
+            mainFrame.getStatusBar().setStatusInfo(searchString, IconManager.getInterfaceIcon(IconManager.STATUS_BAR_ICON_SET, QUICK_SEARCH_OK_ICON), false);
 		}
 
 		@Override
 		protected void matchNotFound(String searchString) {
 			// No file matching the search string, display the new search string with an icon
             // that indicates that the search has failed
-            mainFrame.getStatusBar().setStatusInfo(searchString, IconManager.getIcon(IconManager.STATUS_BAR_ICON_SET, QUICK_SEARCH_KO_ICON), false);
+            mainFrame.getStatusBar().setStatusInfo(searchString, IconManager.getInterfaceIcon(IconManager.STATUS_BAR_ICON_SET, QUICK_SEARCH_KO_ICON), false);
 		}
 
         ///////////////////////////////
@@ -1839,7 +2072,10 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
     }
 
     public FileTableConfiguration getConfiguration() {
-        return getFileTableColumnModel().getConfiguration();
+        var configuration = getFileTableColumnModel().getConfiguration();
+        configuration.setThumbnailsVisible(thumbnailsVisible);
+        configuration.setThumbnailSize(thumbnailSize);
+        return configuration;
     }
 
     public int getColumnWidth(Column column) {
@@ -1941,6 +2177,9 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
      * Updates the header renderer of each column according to {@link FileTable#createHeaderRenderer}
      */
     public void updateHeaderRenderer() {
+        if (UIManager.getColor("AmberCommander.aquaTableHeaderSeparator") != null) {
+            setTableHeaderRenderingProperties();
+        }
         FileTableHeaderRenderer renderer = FileTable.createHeaderRenderer();
         Iterator<TableColumn> columns = getFileTableColumnModel().getAllColumns();
         while (columns.hasNext())

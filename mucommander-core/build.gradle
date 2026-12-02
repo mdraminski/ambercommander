@@ -35,6 +35,46 @@ sourceSets {
     }
 }
 
+tasks.named('processResources') {
+    from(rootProject.files('README.md', 'CHANGELOG.md', 'LICENSE')) {
+        into 'about'
+    }
+    from(rootProject.file('docs')) {
+        include 'USER_GUIDE.md', 'images/ambercommander-thumbnails-macos.png'
+        into 'about/docs'
+    }
+}
+
+// Use the runtime dependency declarations, including libraries packaged inside other modules.
+def aboutLibraries = [
+        flatlaf: [project.path, 'implementation'],
+        jsvg: [project.path, 'implementation'],
+        'jediterm-core': [':jetbrains-jediterm', 'comprise'],
+        zip4j: [':mucommander-format-zip', 'implementation'],
+        sevenzipjbinding: [':sevenzipjbindings', 'api'],
+        jsch: [':mucommander-protocol-sftp', 'implementation'],
+        smbj: [':mucommander-protocol-smb', 'implementation'],
+        rsyntaxtextarea: [':mucommander-viewer-text', 'comprise'],
+        'icepdf-viewer': [':mucommander-viewer-pdf', 'comprise']
+]
+
+gradle.projectsEvaluated {
+    def libraryVersions = aboutLibraries.collectEntries { artifact, source ->
+        def dependency = rootProject.project(source[0]).configurations.getByName(source[1])
+                .dependencies.find { it.name == artifact }
+        if (!dependency?.version) {
+            throw new GradleException("Missing version for the About library ${artifact} in ${source[0]}")
+        }
+        [(artifact.replace('-', '_')): dependency.version]
+    }
+    tasks.named('processResources') {
+        inputs.properties(libraryVersions)
+        from('src/main/templates') {
+            expand(libraryVersions)
+        }
+    }
+}
+
 dependencies {
     api project(':mucommander-core-preload')
     api project(':mucommander-viewer-api')
@@ -53,6 +93,7 @@ dependencies {
     api project(':mucommander-commons-file')
 
     implementation 'com.formdev:flatlaf:2.6'
+    implementation 'com.github.weisj:jsvg:2.2.0'
     implementation 'org.apache.commons:commons-collections4:4.4'
     implementation 'org.slf4j:slf4j-api:1.7.36'
     compileOnly project(':mucommander-commons-file')

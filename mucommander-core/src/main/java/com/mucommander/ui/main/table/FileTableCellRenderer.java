@@ -21,6 +21,10 @@ package com.mucommander.ui.main.table;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Font;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import javax.swing.JTable;
 import javax.swing.table.TableCellRenderer;
@@ -29,6 +33,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.mucommander.commons.file.AbstractFile;
+import com.mucommander.conf.MuConfigurations;
+import com.mucommander.conf.MuPreference;
+import com.mucommander.conf.MuPreferences;
 import com.mucommander.ui.icon.CustomFileIconProvider;
 import com.mucommander.ui.icon.FileIcons;
 import com.mucommander.ui.icon.IconManager;
@@ -36,6 +43,8 @@ import com.mucommander.ui.quicksearch.QuickSearch;
 import com.mucommander.ui.theme.ColorChangedEvent;
 import com.mucommander.ui.theme.FontChangedEvent;
 import com.mucommander.ui.theme.Theme;
+import com.mucommander.ui.theme.ThemeAppearance;
+import com.mucommander.ui.theme.ThemeManager;
 import com.mucommander.ui.theme.ThemeCache;
 import com.mucommander.ui.theme.ThemeListener;
 
@@ -61,6 +70,14 @@ import com.mucommander.ui.theme.ThemeListener;
  * @author Maxence Bernard, Nicolas Rinaudo
  */
 public class FileTableCellRenderer implements TableCellRenderer, ThemeListener {
+    private final Map<List<Color>, Map<DirectorySizeColor, Color>> directoryPalettes = new HashMap<>();
+    private boolean colorDirectorySizes = MuConfigurations.getPreferences().getVariable(
+            MuPreference.COLOR_DIRECTORY_SIZES, MuPreferences.DEFAULT_COLOR_DIRECTORY_SIZES);
+
+    void setColorDirectorySizes(boolean enabled) {
+        colorDirectorySizes = enabled;
+    }
+
 	private static final Logger LOGGER = LoggerFactory.getLogger(FileTableCellRenderer.class);
 	
     private FileTable table;
@@ -189,25 +206,28 @@ public class FileTableCellRenderer implements TableCellRenderer, ThemeListener {
         int selectedIndex =  (isSelected && ((FileTable)table).isActiveTable()) ? ThemeCache.SELECTED : ThemeCache.NORMAL;
         int focusedIndex  = table.hasFocus() ? ThemeCache.ACTIVE : ThemeCache.INACTIVE;
         int colorIndex    = getColorIndex(rowIndex, file, tableModel);
+        ThemeAppearance appearance = ThemeManager.getCurrentTheme().getAppearance();
+        boolean themed = appearance != ThemeAppearance.NATIVE;
 
         Column column = Column.valueOf(table.convertColumnIndexToModel(columnIndex));
         CellLabel label = cellLabels[column.ordinal()];
+
+        label.setForeground(matches || isSelected
+                ? ThemeCache.foregroundColors[focusedIndex][selectedIndex][colorIndex]
+                : ThemeCache.unmatchedForeground);
 
         // Extension/icon column: return ImageIcon instance
         if(column == Column.EXTENSION) {
             // Set file icon (parent folder icon if '..' file)
             label.setIcon(rowIndex ==0 && tableModel.hasParentFolder()
-                    ?IconManager.getIcon(IconManager.FILE_ICON_SET, CustomFileIconProvider.PARENT_FOLDER_ICON_NAME, FileIcons.getScaleFactor())
+                    ?IconManager.getScaledIcon(IconManager.getInterfaceIcon(IconManager.FILE_ICON_SET, CustomFileIconProvider.PARENT_FOLDER_ICON_NAME), FileIcons.getScaleFactor())
                     :FileIcons.getFileIcon(file));
         }
         // Any other column (name, date or size)
         else {
-            String text = (String)value;
-            if(matches || isSelected)
-                label.setForeground(ThemeCache.foregroundColors[focusedIndex][selectedIndex][colorIndex]);
-            else
-                label.setForeground(ThemeCache.unmatchedForeground);
-
+            String originalText = (String)value;
+            String text = themed && column == Column.NAME && colorIndex == ThemeCache.MARKED
+                    ? "• " + originalText : originalText;
             // Set the label's text, before calculating it width
             label.setText(text);
 
@@ -231,7 +251,7 @@ public class FileTableCellRenderer implements TableCellRenderer, ThemeListener {
                 }
 
                 // Set the tooltip
-                label.setToolTipText(text);
+                label.setToolTipText(originalText);
             }
             // Have to set it to null otherwise the defaultRender sets the tooltip text to the last one
             // specified
@@ -239,17 +259,42 @@ public class FileTableCellRenderer implements TableCellRenderer, ThemeListener {
                 label.setToolTipText(null);
         }
 
-        // Set background color depending on whether the row is selected or not, and whether the table has focus or not
-        if(selectedIndex == ThemeCache.SELECTED)
-            label.setBackground(ThemeCache.backgroundColors[focusedIndex][ThemeCache.SELECTED], ThemeCache.backgroundColors[focusedIndex][ThemeCache.SECONDARY]);
-        else if(matches) {
-            if(table.hasFocus() && search.isActive())
-                label.setBackground(ThemeCache.backgroundColors[focusedIndex][ThemeCache.NORMAL]);
-            else
-                label.setBackground(ThemeCache.backgroundColors[focusedIndex][(rowIndex % 2 == 0) ? ThemeCache.NORMAL : ThemeCache.ALTERNATE]);
+        Color background;
+        Color gradientEnd;
+        if (selectedIndex == ThemeCache.SELECTED) {
+            background = ThemeCache.backgroundColors[focusedIndex][ThemeCache.SELECTED];
+            gradientEnd = ThemeCache.backgroundColors[focusedIndex][ThemeCache.SECONDARY];
+        } else {
+            if (matches) {
+                int rowBackground = (table.hasFocus() && search.isActive()) || rowIndex % 2 == 0
+                        ? ThemeCache.NORMAL : ThemeCache.ALTERNATE;
+                background = ThemeCache.backgroundColors[focusedIndex][rowBackground];
+            } else {
+                background = ThemeCache.unmatchedBackground;
+            }
+            gradientEnd = background;
         }
-        else
-            label.setBackground(ThemeCache.unmatchedBackground);
+        label.setBackground(background, gradientEnd);
+
+        if (colorDirectorySizes && column == Column.SIZE && (matches || isSelected)
+                && appearance != ThemeAppearance.COMMANDER_CLASSIC
+                && (!themed || (selectedIndex != ThemeCache.SELECTED && colorIndex != ThemeCache.MARKED))
+                && file.isDirectory() && background != null && gradientEnd != null
+                && !(rowIndex == 0 && tableModel.hasParentFolder())) {
+            DirectorySizeColor band = tableModel.getDirectorySizeColor(file);
+            if (band != null) {
+                Color color = directoryPalettes.computeIfAbsent(List.of(background, gradientEnd), colors -> {
+                    Map<DirectorySizeColor, Color> palette = new EnumMap<>(DirectorySizeColor.class);
+                    for (DirectorySizeColor sizeBand : DirectorySizeColor.values()) {
+                        palette.put(sizeBand, sizeBand.against(colors.get(0), colors.get(1)));
+                    }
+                    return palette;
+                }).get(band);
+                if (color != null) {
+                    label.setForeground(color);
+                }
+            }
+        }
 
         if(selectedIndex == ThemeCache.SELECTED)
             label.setOutline(table.hasFocus() ? ThemeCache.activeOutlineColor : ThemeCache.inactiveOutlineColor);
@@ -267,6 +312,7 @@ public class FileTableCellRenderer implements TableCellRenderer, ThemeListener {
      * Receives theme color changes notifications.
      */
     public void colorChanged(ColorChangedEvent event) {
+        directoryPalettes.clear();
         table.repaint();
     }
 

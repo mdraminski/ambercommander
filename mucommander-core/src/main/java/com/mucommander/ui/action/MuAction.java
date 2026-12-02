@@ -369,8 +369,7 @@ public abstract class MuAction extends AbstractAction {
      */
     public static ImageIcon getStandardIcon(Class<? extends MuAction> action) {
         // Look for an icon image file with the /action/<classname>.png path and use it if it exists
-        String iconPath = getStandardIconPath(action);
-        return IconManager.getIcon(iconPath);
+        return IconManager.getInterfaceIcon(IconManager.ACTION_ICON_SET, getActionName(action) + ".png");
     }
 
     /**

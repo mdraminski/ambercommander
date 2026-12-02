@@ -17,18 +17,26 @@
 
 package com.mucommander.ui.main.tabs;
 
+import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 
 import javax.swing.BorderFactory;
+import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 import javax.swing.plaf.basic.BasicButtonUI;
 
 import com.mucommander.ui.icon.IconManager;
@@ -45,12 +53,12 @@ public class FileTableTabHeader extends JPanel implements ActionListener {
 	private FolderPanel folderPanel;
 	
 	private JLabel lockedIcon;
+    private final JLabel titleLabel;
 
-	private static final String CLOSE_ICON_NAME = "close.png";
-    private static final String CLOSE_ROLLOVER_ICON_NAME = "close_rollover.png";
+	private static final String CLOSE_ICON_NAME = "close.svg";
     private static final int CLOSE_ICON_SIZE = 12;
     
-    public static final String LOCKED_ICON_NAME = "lock.png";
+    public static final String LOCKED_ICON_NAME = "lock.svg";
     public static final int LOCKED_ICON_SIZE = 12;
 
     FileTableTabHeader(FolderPanel folderPanel, boolean closable, FileTableTab tab) {
@@ -72,14 +80,20 @@ public class FileTableTabHeader extends JPanel implements ActionListener {
         add(lockedIcon, gbc);
         
         // Label
-        JLabel label = new JLabel();
-        Font font = new JLabel().getFont();
-        label.setFont(font.deriveFont(font.getStyle(), font.getSize()-2));
+        titleLabel = new JLabel() {
+            @Override
+            public Color getForeground() {
+                Color selected = selectedTabForeground();
+                return selected == null ? super.getForeground() : selected;
+            }
+        };
+        Font font = titleLabel.getFont();
+        titleLabel.setFont(font.deriveFont(font.getStyle(), font.getSize()-2));
         // Add extra space between the label and the button
-        label.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 5));
+        titleLabel.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 5));
         gbc.weightx = 1;
         gbc.gridx = 1;
-        add(label, gbc);
+        add(titleLabel, gbc);
 
         if (closable && !tab.isLocked()) {
         	// Close tab button
@@ -96,18 +110,27 @@ public class FileTableTabHeader extends JPanel implements ActionListener {
     }
 
     private void setText(String text) {
-    	JLabel label = (JLabel)getComponent(1); 
-
         // Truncate the title if it is too long.
         // Note: 31 is the maximum title length displayed in tabs by Firefox and Safari at the time of this writing
         if(text.length()>31)
             text = text.substring(0, 32) + "…";
 
-    	label.setText(text);
+        titleLabel.setText(text);
 
     	validate();
     }
     
+    private Color selectedTabForeground() {
+        Color foreground = UIManager.getColor("AmberCommander.aquaSelectedTabForeground");
+        if (foreground == null) {
+            return null;
+        }
+        var tabs = (FileTableTabbedPane) SwingUtilities.getAncestorOfClass(FileTableTabbedPane.class, this);
+        int selected = tabs == null ? -1 : tabs.getSelectedIndex();
+        return selected >= 0 && selected < tabs.getTabCount() && tabs.getTabComponentAt(selected) == this
+                ? foreground : null;
+    }
+
     /********************************
 	 * ActionListener Implementation
 	 ********************************/
@@ -120,7 +143,9 @@ public class FileTableTabHeader extends JPanel implements ActionListener {
 	 * Buttons which are presented in the tab's header
 	 **************************************************/
     private class CloseButton extends JButton {
-    	 
+        private final JLabel iconPaintSource = new JLabel();
+        private Icon aquaIcon;
+
         public CloseButton() {
             setPreferredSize(new Dimension(CLOSE_ICON_SIZE, CLOSE_ICON_SIZE));
             //Make the button looks the same for all Laf's
@@ -130,12 +155,52 @@ public class FileTableTabHeader extends JPanel implements ActionListener {
             //No need to be focusable
             setFocusable(false);
             setBorderPainted(false);
-            setIcon(IconManager.getIcon(IconManager.COMMON_ICON_SET, CLOSE_ICON_NAME));
+            Icon closeIcon = IconManager.getMonochromeIcon(
+                    IconManager.getSvgIcon(IconManager.COMMON_ICON_SET, CLOSE_ICON_NAME, CLOSE_ICON_SIZE));
+            setIcon(closeIcon);
+            if (closeIcon != null) {
+                aquaIcon = new Icon() {
+                    @Override
+                    public int getIconWidth() {
+                        return closeIcon.getIconWidth();
+                    }
+
+                    @Override
+                    public int getIconHeight() {
+                        return closeIcon.getIconHeight();
+                    }
+
+                    @Override
+                    public void paintIcon(Component component, Graphics graphics, int x, int y) {
+                        if (selectedTabForeground() == null) {
+                            paintCloseBackground(graphics, x, y);
+                        }
+                        iconPaintSource.setForeground(UIManager.getColor("AmberCommander.aquaSelectedTabForeground"));
+                        closeIcon.paintIcon(iconPaintSource, graphics, x, y);
+                    }
+                };
+            }
             //Making nice rollover effect
             setRolloverEnabled(true);
-            setRolloverIcon(IconManager.getIcon(IconManager.COMMON_ICON_SET, CLOSE_ROLLOVER_ICON_NAME));
         }
 
+
+        @Override
+        public Icon getIcon() {
+            return aquaIcon != null && UIManager.getColor("AmberCommander.aquaTabCloseBackground") != null
+                    ? aquaIcon : super.getIcon();
+        }
+
+        private void paintCloseBackground(Graphics graphics, int x, int y) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            try {
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setColor(UIManager.getColor("AmberCommander.aquaTabCloseBackground"));
+                g.fillRoundRect(x + 1, y + 1, CLOSE_ICON_SIZE - 2, CLOSE_ICON_SIZE - 2, 4, 4);
+            } finally {
+                g.dispose();
+            }
+        }
 
         // Remove default insets
         @Override
@@ -143,7 +208,13 @@ public class FileTableTabHeader extends JPanel implements ActionListener {
             return new Insets(0,0,0,0);
         }
 
-        // We don't want to update UI for this button
+        @Override
+        public Color getForeground() {
+            Color foreground = UIManager.getColor("TabbedPane.foreground");
+            return foreground == null ? super.getForeground() : foreground;
+        }
+
+        // Keep the compact transparent button UI when changing themes.
         @Override
         public void updateUI() {
         }
@@ -152,7 +223,7 @@ public class FileTableTabHeader extends JPanel implements ActionListener {
     private class LockedIcon extends JLabel {
    	 
         public LockedIcon() {
-        	super(IconManager.getIcon(IconManager.COMMON_ICON_SET, LOCKED_ICON_NAME));
+            super(IconManager.getSvgIcon(IconManager.COMMON_ICON_SET, LOCKED_ICON_NAME, LOCKED_ICON_SIZE));
             setPreferredSize(new Dimension(LOCKED_ICON_SIZE, LOCKED_ICON_SIZE));
             //No need to be focusable
             setFocusable(false);

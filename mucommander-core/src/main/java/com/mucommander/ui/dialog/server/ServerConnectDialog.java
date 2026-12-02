@@ -43,6 +43,7 @@ import javax.swing.event.ChangeListener;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.mucommander.ui.tabs.ThemedTabbedPane;
 import com.mucommander.auth.CredentialsMapping;
 import com.mucommander.commons.file.Credentials;
 import com.mucommander.commons.file.FileFactory;
@@ -117,7 +118,7 @@ public class ServerConnectDialog extends FocusDialog implements ServerPanelListe
 
         Container contentPane = getContentPane();
 		
-        this.tabbedPane = new JTabbedPane(JTabbedPane.TOP);
+        this.tabbedPane = new ThemedTabbedPane(JTabbedPane.TOP);
 
         schemaToPanelProvider.values().stream().sorted(Comparator.comparing(ProtocolPanelProvider::priority)).forEach(this::addTab);
 

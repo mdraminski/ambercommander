@@ -17,15 +17,15 @@
 
 package com.mucommander;
 
-import com.mucommander.commons.file.AbstractFile;
-import com.mucommander.commons.file.FileFactory;
-import com.mucommander.commons.file.FileURL;
 import com.mucommander.commons.io.StreamUtils;
 import net.minidev.json.JSONValue;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.Map;
 
 /**
@@ -104,6 +104,9 @@ public class VersionChecker {
         String apply(String url) throws IOException;
     }
 
+    public static class NoPublishedReleaseException extends Exception {
+    }
+
     // - Initialisation ---------------------------------------------------------
     // --------------------------------------------------------------------------
 
@@ -133,15 +136,23 @@ public class VersionChecker {
      */
     public static VersionChecker getInstance() throws Exception {
         return getInstance(isNightlyBuild(), url -> {
-                FileURL fileURL = FileURL.getFileURL(url);
-                AbstractFile file = FileFactory.getFile(fileURL);
+            var connection = (HttpURLConnection) new URL(url).openConnection();
+            connection.setConnectTimeout(10_000);
+            connection.setReadTimeout(10_000);
+            try {
+                int status = connection.getResponseCode();
+                if (status == HttpURLConnection.HTTP_NOT_FOUND)
+                    throw new FileNotFoundException(url);
+                if (status != HttpURLConnection.HTTP_OK)
+                    throw new IOException("Unexpected HTTP status " + status + " from " + url);
 
-                if (file == null || !file.exists()) {
-                    throw new IOException("Could not access URL: " + url);
+                try (var input = connection.getInputStream()) {
+                    return StreamUtils.readAsString(input);
                 }
-
-                return StreamUtils.readAsString(file.getInputStream());
-            });
+            } finally {
+                connection.disconnect();
+            }
+        });
     }
 
     /**
@@ -157,45 +168,29 @@ public class VersionChecker {
         LOGGER.debug("Connecting to GitHub API to check for latest {} release", nightly ? "nightly" : "stable");
 
         try {
-            VersionChecker instance = new VersionChecker();
-
             if (nightly) {
-                // For nightly builds, get the commit SHA that the nightly tag points to
-                String tagResponseBody = urlReader.apply(GITHUB_TAG_REF_URL);
+                try {
+                    Map<String, Object> tagJson = (Map<String, Object>) JSONValue.parse(urlReader.apply(GITHUB_TAG_REF_URL));
+                    Map<String, Object> objectData = (Map<String, Object>) tagJson.get("object");
+                    String tagCommitSha = (String) objectData.get("sha");
+                    if (tagCommitSha == null) {
+                        throw new IOException("Could not extract commit SHA from nightly tag");
+                    }
 
-                // Extract the commit SHA from the tag reference
-                Map<String, Object> tagJson = (Map<String, Object>) JSONValue.parse(tagResponseBody);
-                Map<String, Object> objectData = (Map<String, Object>) tagJson.get("object");
-                String tagCommitSha = (String) objectData.get("sha");
-
-                if (tagCommitSha == null) {
-                    throw new Exception("Could not extract commit SHA from nightly tag");
+                    VersionChecker instance = new VersionChecker();
+                    instance.parseRelease(urlReader.apply(GITHUB_NIGHTLY_RELEASE_URL));
+                    instance.commitSha = tagCommitSha.substring(0, 7);
+                    return instance;
+                } catch (FileNotFoundException e) {
+                    LOGGER.debug("No nightly release found. Checking published releases.");
                 }
-
-                LOGGER.debug("Nightly tag points to commit: {}", tagCommitSha);
-
-                // Get the nightly release by tag using GitHub's /releases/tags/nightly endpoint
-                String releaseResponseBody = urlReader.apply(GITHUB_NIGHTLY_RELEASE_URL);
-
-                // Parse JSON response for the nightly release
-                instance.parseRelease(releaseResponseBody);
-
-                // Override the commitSha with the one from the tag reference
-                instance.commitSha = tagCommitSha.substring(0, 7);
-
-                LOGGER.debug("Found nightly release at commit: {}", instance.commitSha);
-            } else {
-                // For stable builds, get the latest stable release using GitHub's /releases/latest endpoint
-                String releaseResponseBody = urlReader.apply(GITHUB_LATEST_RELEASE_URL);
-
-                // Parse JSON response for the latest stable release
-                instance.parseRelease(releaseResponseBody);
-
-                LOGGER.debug("Found stable release: {}", instance.tagName);
             }
 
+            VersionChecker instance = new VersionChecker();
+            instance.parseRelease(urlReader.apply(GITHUB_LATEST_RELEASE_URL));
             return instance;
-
+        } catch (FileNotFoundException e) {
+            throw new NoPublishedReleaseException();
         } catch (IOException e) {
             LOGGER.debug("Failed to retrieve version information from GitHub", e);
             throw new Exception("Failed to check for updates", e);

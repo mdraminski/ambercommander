@@ -92,11 +92,13 @@ public class LocationManager {
                 firstRun = false;
             } catch (Exception e) {
                 LOGGER.debug("Couldn't ls children of " + folder.getAbsolutePath() + ", error: " + e.getMessage());
-                if (folder.isArchive()) {
+                if (folder.isArchive() && folder instanceof AbstractArchiveFile
+                        && ((AbstractArchiveFile) folder).shouldPromptForPassword(e)) {
+                    AbstractArchiveFile archive = (AbstractArchiveFile) folder;
                     ArchivePasswordDialog dialog = new ArchivePasswordDialog(folderPanel.getMainFrame());
                     String password = (String) dialog.getUserInput();
                     if (password != null) {
-                        ((AbstractArchiveFile) folder).setPassword(password);
+                        archive.setPassword(password);
                         continue;
                     }
                 }

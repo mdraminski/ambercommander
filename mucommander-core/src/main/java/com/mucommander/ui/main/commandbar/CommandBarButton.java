@@ -17,8 +17,25 @@
 
 package com.mucommander.ui.main.commandbar;
 
+import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.Insets;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+
+import javax.swing.AbstractButton;
+import javax.swing.Action;
+import javax.swing.JComponent;
+import javax.swing.LookAndFeel;
+import javax.swing.ImageIcon;
+import javax.swing.UIManager;
+import javax.swing.plaf.BorderUIResource;
+import javax.swing.plaf.basic.BasicButtonUI;
+import javax.swing.plaf.basic.BasicGraphicsUtils;
+
+import com.formdev.flatlaf.FlatClientProperties;
 
 import com.mucommander.commons.conf.ConfigurationEvent;
 import com.mucommander.commons.conf.ConfigurationListener;
@@ -26,12 +43,17 @@ import com.mucommander.commons.runtime.OsFamily;
 import com.mucommander.conf.MuConfigurations;
 import com.mucommander.conf.MuPreference;
 import com.mucommander.conf.MuPreferences;
+import com.mucommander.translator.Translator;
 import com.mucommander.ui.action.ActionId;
 import com.mucommander.ui.action.ActionManager;
 import com.mucommander.ui.action.MuAction;
+import com.mucommander.ui.action.impl.CloseWindowAction;
+import com.mucommander.ui.action.impl.MkdirAction;
+import com.mucommander.ui.action.impl.ToggleTerminalAction;
 import com.mucommander.ui.button.NonFocusableButton;
 import com.mucommander.ui.icon.IconManager;
 import com.mucommander.ui.main.MainFrame;
+import com.mucommander.ui.text.KeyStrokeUtils;
 
 /**
  * Button that located in command-bar.
@@ -63,6 +85,7 @@ public class CommandBarButton extends NonFocusableButton implements Configuratio
             setMargin(new Insets(3,4,3,4));
         }
         
+        putClientProperty(FlatClientProperties.STYLE_CLASS, "amberCommandBar");
         this.actionId = actionId;
         
         setButtonAction(actionId, mainFrame);
@@ -82,19 +105,98 @@ public class CommandBarButton extends NonFocusableButton implements Configuratio
     	
     	setAction(action);
     	
-    	// Scale icon if scale factor is different from 1.0
-    	if(scaleFactor!=1.0f)
-    	    setIcon(IconManager.getScaledIcon(action.getIcon(), scaleFactor));
+        updateIcon(action.getIcon());
 	}
 
-	@Override
-	public void setText(String text) {
-	    MuAction action = (MuAction) getAction();
-	    // Append the action's shortcut to the button's label
-	    if (action != null && action.getAcceleratorText() != null)
-	        text += " [" + action.getAcceleratorText() + ']';
-	    super.setText(text);
-	}
+    @Override
+    public void updateUI() {
+        super.updateUI();
+        if (UIManager.getInt("AmberCommander.commandBarGap") > 0) {
+            setContentAreaFilled(true);
+            if (UIManager.getColor("AmberCommander.commandBar.foreground") != null) {
+                setUI(new ThemedCommandButtonUI());
+            }
+        }
+    }
+
+    private void updateIcon(ImageIcon source) {
+        ImageIcon icon = IconManager.getScaledIcon(source, scaleFactor);
+        setIcon(icon);
+        setDisabledIcon(IconManager.isVectorIcon(icon) ? icon : null);
+    }
+
+    @Override
+    public void setText(String text) {
+        MuAction action = (MuAction) getAction();
+        String shortcut = action == null ? null : action.getAcceleratorText();
+        if (action instanceof ToggleTerminalAction) {
+            text = Translator.get("terminal");
+            if (action.getAlternateAccelerator() != null) {
+                shortcut = KeyStrokeUtils.getKeyStrokeDisplayableRepresentation(action.getAlternateAccelerator());
+            }
+        } else if (action instanceof MkdirAction) {
+            text = Translator.get("command_bar.new_folder");
+        } else if (action instanceof CloseWindowAction) {
+            text = Translator.get("close");
+        }
+        super.setText(shortcut == null ? text : text + " [" + shortcut + ']');
+    }
+
+    @Override
+    protected void actionPropertyChanged(Action action, String propertyName) {
+        super.actionPropertyChanged(action, propertyName);
+        if (action instanceof ToggleTerminalAction && (Action.ACCELERATOR_KEY.equals(propertyName)
+                || MuAction.ALTERNATE_ACCELERATOR_PROPERTY_KEY.equals(propertyName))) {
+            setText((String) action.getValue(Action.NAME));
+        }
+    }
+
+    /** Keeps command buttons themed when the selected look and feel uses its own painters. */
+    private static class ThemedCommandButtonUI extends BasicButtonUI {
+        @Override
+        protected void installDefaults(AbstractButton button) {
+            super.installDefaults(button);
+            LookAndFeel.installProperty(button, "opaque", false);
+            button.setBorder(new BorderUIResource.EmptyBorderUIResource(4, 8, 4, 8));
+            button.setForeground(color("foreground"));
+            button.setRolloverEnabled(true);
+        }
+
+        @Override
+        public void paint(Graphics graphics, JComponent component) {
+            AbstractButton button = (AbstractButton) component;
+            var model = button.getModel();
+            boolean hovered = model.isRollover() || model.isPressed();
+            Color background = !button.isEnabled() ? color("disabledBackground")
+                    : model.isPressed() ? color("pressedBackground")
+                    : hovered ? color("hoverBackground") : color("background");
+            Color border = !button.isEnabled() ? color("disabledBorderColor")
+                    : hovered ? color("hoverBorderColor") : color("borderColor");
+
+            Graphics2D g = (Graphics2D) graphics.create();
+            try {
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setColor(background);
+                g.fillRoundRect(0, 0, button.getWidth() - 1, button.getHeight() - 1, 8, 8);
+                g.setColor(border);
+                g.drawRoundRect(0, 0, button.getWidth() - 1, button.getHeight() - 1, 8, 8);
+            } finally {
+                g.dispose();
+            }
+            super.paint(graphics, component);
+        }
+
+        @Override
+        protected void paintText(Graphics graphics, AbstractButton button, Rectangle bounds, String text) {
+            graphics.setColor(button.isEnabled() ? button.getForeground() : color("disabledText"));
+            BasicGraphicsUtils.drawStringUnderlineCharAt(graphics, text, button.getDisplayedMnemonicIndex(),
+                    bounds.x, bounds.y + graphics.getFontMetrics().getAscent());
+        }
+
+        private static Color color(String key) {
+            return UIManager.getColor("AmberCommander.commandBar." + key);
+        }
+    }
 
     /**
      * Return the id of the button's action
@@ -120,7 +222,7 @@ public class CommandBarButton extends NonFocusableButton implements Configuratio
             scaleFactor = event.getFloatValue();
 
             // Change the button's icon but NOT the action's icon which has to remain in its original non-scaled size
-            setIcon(IconManager.getScaledIcon(((MuAction) getAction()).getIcon(), scaleFactor));
+            updateIcon(((MuAction) getAction()).getIcon());
         }
     }
 }

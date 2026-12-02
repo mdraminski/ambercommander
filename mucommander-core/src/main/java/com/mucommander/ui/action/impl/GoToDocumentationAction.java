@@ -24,11 +24,10 @@ import java.util.Map;
 import com.mucommander.desktop.ActionType;
 import com.mucommander.ui.action.AbstractActionDescriptor;
 import com.mucommander.ui.action.ActionCategory;
-import com.mucommander.ui.icon.IconManager;
 import com.mucommander.ui.main.MainFrame;
 
 /**
- * Opens the muCommander online documentation in the system's default browser. The {@link #TOPIC_PROPERTY_KEY}
+ * Opens the AmberCommander User Guide in the system's default browser. The {@link #TOPIC_PROPERTY_KEY}
  * property allows to specify a specific documentation topic which the browser will be sent to. If it is not defined,
  * the base documentation URL will be opened.
  *
@@ -42,7 +41,7 @@ public class GoToDocumentationAction extends OpenURLInBrowserAction implements P
     public GoToDocumentationAction(MainFrame mainFrame, Map<String,Object> properties) {
         super(mainFrame, properties);
 
-        setIcon(IconManager.getIcon(IconManager.COMMON_ICON_SET, "help.png"));
+        setIcon(getStandardIcon());
 
         // Set the URL
         updateURL();
@@ -60,13 +59,8 @@ public class GoToDocumentationAction extends OpenURLInBrowserAction implements P
         String url = com.mucommander.RuntimeConstants.DOCUMENTATION_URL;
         String topic = (String)getValue(TOPIC_PROPERTY_KEY);
 
-        // If there is a topic, append it to the URL
-        if(topic!=null) {
-            if(url.endsWith("/"))
-                url += "/";
-
-            url += topic;
-        }
+        if (topic != null && !topic.isEmpty())
+            url += "#" + topic;
 
         putValue(URL_PROPERTY_KEY, url);
     }

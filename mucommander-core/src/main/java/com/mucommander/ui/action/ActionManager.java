@@ -34,11 +34,13 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.mucommander.commons.util.ui.helper.MenuToolkit;
 import com.mucommander.command.Command;
 import com.mucommander.command.CommandManager;
 import com.mucommander.command.CommandType;
 import com.mucommander.desktop.ActionType;
 import com.mucommander.ui.action.impl.*;
+import com.mucommander.ui.icon.IconManager;
 import com.mucommander.ui.main.MainFrame;
 
 /**
@@ -76,6 +78,7 @@ public class ActionManager {
         registerAction(new BatchRenameAction.Descriptor(),                  BatchRenameAction::new);
         registerAction(new BringAllToFrontAction.Descriptor(),              BringAllToFrontAction::new);
         registerAction(new CalculateChecksumAction.Descriptor(),            CalculateChecksumAction::new);
+        registerAction(new CalculatorAction.Descriptor(),                   CalculatorAction::new);
         registerAction(new ChangeDateAction.Descriptor(),                   ChangeDateAction::new);
         registerAction(new ChangeLocationAction.Descriptor(),               ChangeLocationAction::new);
         registerAction(new ChangePermissionsAction.Descriptor(),            ChangePermissionsAction::new);
@@ -85,6 +88,8 @@ public class ActionManager {
         registerAction(new CloseOtherTabsAction.Descriptor(),               CloseOtherTabsAction::new);
         registerAction(new CloseWindowAction.Descriptor(),                  CloseWindowAction::new);
         registerAction(new CloseTabAction.Descriptor(),                     CloseTabAction::new);
+        registerAction(new CompareByContentAction.Descriptor(),             CompareByContentAction::new);
+        registerAction(new CompareFilesAction.Descriptor(),                 CompareFilesAction::new);
         registerAction(new CompareFoldersAction.Descriptor(),               CompareFoldersAction::new);
         registerAction(new ConnectToServerAction.Descriptor(),              ConnectToServerAction::new);
         registerAction(new CopyAction.Descriptor(),                         CopyAction::new);
@@ -96,11 +101,12 @@ public class ActionManager {
         registerAction(new FocusPreviousAction.Descriptor(),                FocusPreviousAction::new);
         registerAction(new FocusNextAction.Descriptor(),                    FocusNextAction::new);
         registerAction(new DeleteAction.Descriptor(),                       DeleteAction::new);
-        registerAction(new DonateAction.Descriptor(),                       DonateAction::new);
         registerAction(new DuplicateTabAction.Descriptor(),                 DuplicateTabAction::new);
         registerAction(new EditAction.Descriptor(),                         EditAction::new);
         registerAction(new EditBookmarksAction.Descriptor(),                EditBookmarksAction::new);
         registerAction(new EditCredentialsAction.Descriptor(),              EditCredentialsAction::new);
+        registerAction(new SymbolicLinkAction.Descriptor(ActionType.EditSymbolicLink),
+                (frame, properties) -> new SymbolicLinkAction(frame, properties, ActionType.EditSymbolicLink));
         registerAction(new EmailAction.Descriptor(),                        EmailAction::new);
         registerAction(new EmptyTrashAction.Descriptor(),                   EmptyTrashAction::new);
         registerAction(new ExploreBookmarksAction.Descriptor(),             ExploreBookmarksAction::new);
@@ -109,6 +115,8 @@ public class ActionManager {
         registerAction(new GoToDocumentationAction.Descriptor(),            GoToDocumentationAction::new);
         registerAction(new GoToForumsAction.Descriptor(),                   GoToForumsAction::new);
         registerAction(new GoToHomeAction.Descriptor(),                     GoToHomeAction::new);
+        registerAction(new SymbolicLinkAction.Descriptor(ActionType.GoToLinkTarget),
+                (frame, properties) -> new SymbolicLinkAction(frame, properties, ActionType.GoToLinkTarget));
         registerAction(new GoToParentAction.Descriptor(),                   GoToParentAction::new);
         registerAction(new GoToParentInBothPanelsAction.Descriptor(),       GoToParentInBothPanelsAction::new);
         registerAction(new GoToParentInOtherPanelAction.Descriptor(),       GoToParentInOtherPanelAction::new);
@@ -187,6 +195,8 @@ public class ActionManager {
         registerAction(new SetTabTitleAction.Descriptor(),                  SetTabTitleAction::new);
         registerAction(new ShowAboutAction.Descriptor(),                    ShowAboutAction::new);
         registerAction(new ShowBookmarksQLAction.Descriptor(),              ShowBookmarksQLAction::new);
+        registerAction(new SymbolicLinkAction.Descriptor(ActionType.CreateSymbolicLink),
+                (frame, properties) -> new SymbolicLinkAction(frame, properties, ActionType.CreateSymbolicLink));
         registerAction(new CustomizeCommandBarAction.Descriptor(),          CustomizeCommandBarAction::new);
         registerAction(new ShowDebugConsoleAction.Descriptor(),             ShowDebugConsoleAction::new);
         registerAction(new ShowFilePropertiesAction.Descriptor(),           ShowFilePropertiesAction::new);
@@ -212,6 +222,8 @@ public class ActionManager {
         registerAction(new SplitHorizontallyAction.Descriptor(),            SplitHorizontallyAction::new);
         registerAction(new SplitVerticallyAction.Descriptor(),              SplitVerticallyAction::new);
         registerAction(new ToggleUseSinglePanelAction.Descriptor(),         ToggleUseSinglePanelAction::new);
+        registerAction(new ToggleOppositePanePreviewAction.Descriptor(),    ToggleOppositePanePreviewAction::new);
+        registerAction(new ToggleThumbnailsAction.Descriptor(),             ToggleThumbnailsAction::new);
         registerAction(new StopAction.Descriptor(),                         StopAction::new);
         registerAction(new SwapFoldersAction.Descriptor(),                  SwapFoldersAction::new);
         registerAction(new SwitchActiveTableAction.Descriptor(),            SwitchActiveTableAction::new);
@@ -455,6 +467,9 @@ public class ActionManager {
             if (icon != null) {
                 action.setIcon(icon);
             }
+        }
+        if (IconManager.isVectorIcon(action.getIcon())) {
+            action.putValue(MenuToolkit.MENU_ICON_KEY, action.getIcon());
         }
         return new ActionAndIdPair(action, actionId);
     }

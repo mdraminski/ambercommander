@@ -248,6 +248,15 @@ public class MuSnapshot {
     public static String getHeight(int window) {
     	return getWindowPropertiesSection(window) + "." + HEIGHT;
     }
+
+    public static String getTerminalVisible(int window) {
+        return getWindowSection(window) + ".terminal.visible";
+    }
+
+    public static String getTerminalDividerRatio(int window) {
+        return getWindowSection(window) + ".terminal.divider_ratio";
+    }
+
     
     /**
      * Returns the orientation used to split folder panels in the {@link com.mucommander.ui.main.MainFrame} at a given index
@@ -326,6 +335,14 @@ public class MuSnapshot {
      */
     private static String getFileTableSection(int window, boolean left) {
         return getFolderPanelSection(window, left) + "." + FILE_TABLE_SECTION;
+    }
+
+    public static String getThumbnailsVisible(int window, boolean left) {
+        return getFileTableSection(window, left) + ".thumbnails.visible";
+    }
+
+    public static String getThumbnailSize(int window, boolean left) {
+        return getFileTableSection(window, left) + ".thumbnails.size";
     }
     
     /**
@@ -678,6 +695,9 @@ public class MuSnapshot {
     }
     
     private void setTableAttributes(int index, boolean isLeft, FileTable table) {
+        configuration.setVariable(getThumbnailsVisible(index, isLeft), table.isThumbnailsVisible());
+        configuration.setVariable(getThumbnailSize(index, isLeft), table.getThumbnailSize());
+
     	// Saves table sort order.
     	configuration.setVariable(MuSnapshot.getFileTableSortByVariable(index, isLeft), table.getSortInfo().getCriterion().toString().toLowerCase());
     	configuration.setVariable(MuSnapshot.getFileTableSortOrderVariable(index, isLeft), table.getSortInfo().getAscendingOrder() ? MuSnapshot.SORT_ORDER_ASCENDING : MuSnapshot.SORT_ORDER_DESCENDING);
@@ -714,6 +734,8 @@ public class MuSnapshot {
         configuration.setVariable(getY(index), (int)bounds.getY());
         configuration.setVariable(getWidth(index), (int)bounds.getWidth());
         configuration.setVariable(getHeight(index), (int)bounds.getHeight());
+        configuration.setVariable(getTerminalVisible(index), currentMainFrame.isTerminalVisible());
+        configuration.setVariable(getTerminalDividerRatio(index), currentMainFrame.getTerminalDividerRatio());
         
         // Save split pane orientation
         // Note: the vertical/horizontal terminology used in muCommander is just the opposite of the one used

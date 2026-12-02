@@ -17,6 +17,7 @@
 
 package com.mucommander.ui.main;
 
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Insets;
 import java.awt.event.ActionEvent;
@@ -36,6 +37,7 @@ import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JSeparator;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 import javax.swing.filechooser.FileSystemView;
 
 import org.slf4j.Logger;
@@ -135,6 +137,7 @@ public class DrivePopupButton extends PopupButton implements BookmarkListener, C
      */
     public DrivePopupButton(FolderPanel folderPanel) {
         this.folderPanel = folderPanel;
+        putClientProperty(IconManager.NAVIGATION_ICON_PROPERTY, Boolean.TRUE);
 
         // Listen to location events to update the button when the current folder changes
         folderPanel.getLocationManager().addLocationListener(this);
@@ -172,7 +175,7 @@ public class DrivePopupButton extends PopupButton implements BookmarkListener, C
             if (currentPath.equals(bookmark.getLocation())) {
                 // Note: if several bookmarks match current folder, the first one will be used
                 setText(bookmark.getName());
-                setIcon(IconManager.getIcon(IconManager.FILE_ICON_SET, CustomFileIconProvider.BOOKMARK_ICON_NAME));
+                setIcon(IconManager.getInterfaceIcon(IconManager.FILE_ICON_SET, CustomFileIconProvider.BOOKMARK_ICON_NAME));
                 return;
             }
         }
@@ -229,22 +232,22 @@ public class DrivePopupButton extends PopupButton implements BookmarkListener, C
         case BookmarkProtocolProvider.BOOKMARK:
             String currentFolderName = currentFolder.getName();
             setText(currentFolderName.isEmpty() ? Translator.get("bookmarks_menu") : currentFolderName);
-            setIcon(IconManager.getIcon(IconManager.FILE_ICON_SET, CustomFileIconProvider.BOOKMARKS_ICON_NAME));
+            setIcon(IconManager.getInterfaceIcon(IconManager.FILE_ICON_SET, CustomFileIconProvider.BOOKMARKS_ICON_NAME));
             break;
 
         case SearchFile.SCHEMA:
             setText(Translator.get("find"));
-            setIcon(IconManager.getIcon(IconManager.FILE_ICON_SET, CustomFileIconProvider.FIND_RESULT_ICON_NAME));
+            setIcon(IconManager.getInterfaceIcon(IconManager.FILE_ICON_SET, CustomFileIconProvider.FIND_RESULT_ICON_NAME));
             break;
 
         case "gdrive":
             setText(Translator.get("gdrive"));
-            setIcon(IconManager.getIcon(IconManager.FILE_ICON_SET, CustomFileIconProvider.GOOGLE_DRIVE_ICON_NAME));
+            setIcon(IconManager.getInterfaceIcon(IconManager.FILE_ICON_SET, CustomFileIconProvider.GOOGLE_DRIVE_ICON_NAME));
             break;
 
         case "dropbox":
             setText(Translator.get("dropbox"));
-            setIcon(IconManager.getIcon(IconManager.FILE_ICON_SET, CustomFileIconProvider.DROPBOX_ICON_NAME));
+            setIcon(IconManager.getInterfaceIcon(IconManager.FILE_ICON_SET, CustomFileIconProvider.DROPBOX_ICON_NAME));
             break;
 
         default:
@@ -398,7 +401,7 @@ public class DrivePopupButton extends PopupButton implements BookmarkListener, C
                     return folderPanel;
                 }
             };
-            action.setIcon(IconManager.getIcon(IconManager.FILE_ICON_SET, CustomFileIconProvider.NETWORK_ICON_NAME));
+            action.setIcon(IconManager.getInterfaceIcon(IconManager.FILE_ICON_SET, CustomFileIconProvider.NETWORK_ICON_NAME));
             setMnemonic(popupMenu.add(action), mnemonicHelper);
         }
 
@@ -541,6 +544,22 @@ public class DrivePopupButton extends PopupButton implements BookmarkListener, C
     ////////////////////////
     // Overridden methods //
     ////////////////////////
+
+    @Override
+    public Color getForeground() {
+        Color foreground = UIManager.getColor("AmberCommander.aquaNavigationIconForeground");
+        return foreground == null ? super.getForeground() : foreground;
+    }
+
+    @Override
+    public Icon getDisabledIcon() {
+        Icon icon = getIcon();
+        if (UIManager.getColor("AmberCommander.aquaNavigationDisabledIconForeground") != null
+                && IconManager.isVectorIcon(icon)) {
+            return icon;
+        }
+        return super.getDisabledIcon();
+    }
 
     @Override
     public Dimension getPreferredSize() {

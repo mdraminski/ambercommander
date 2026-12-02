@@ -37,6 +37,7 @@ open module org.mucommander.core {
 
     // Optional L&F modules (from unnamed module)
     requires static com.formdev.flatlaf;
+    requires com.github.weisj.jsvg;
 
     // Internal mucommander modules
     requires org.mucommander.commons.file;

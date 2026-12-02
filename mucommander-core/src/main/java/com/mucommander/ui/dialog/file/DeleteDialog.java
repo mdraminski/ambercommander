@@ -17,6 +17,8 @@
 
 package com.mucommander.ui.dialog.file;
 
+import com.mucommander.ui.dialog.DarkAquaDialogControls;
+
 import java.awt.Dimension;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -112,6 +114,7 @@ public class DeleteDialog extends JobDialog implements ItemListener, ActionListe
             mainPanel.add(moveToTrashCheckBox);
 
         getContentPane().add(mainPanel);
+        DarkAquaDialogControls.installOn(getContentPane());
 
         // Give initial keyboard focus to the 'Delete' button
         setInitialFocusComponent(deleteButton);

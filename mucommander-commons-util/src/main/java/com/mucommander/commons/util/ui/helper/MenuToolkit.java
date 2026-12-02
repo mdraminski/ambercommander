@@ -23,6 +23,7 @@ import java.awt.event.KeyEvent;
 import java.util.function.Function;
 
 import javax.swing.AbstractAction;
+import javax.swing.Icon;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
@@ -37,6 +38,8 @@ import javax.swing.event.MenuListener;
  * @author Maxence Bernard
  */
 public class MenuToolkit {
+    /** The icon an action explicitly opts to show on menu items. */
+    public static final String MENU_ICON_KEY = "menuIcon";
 
     /**
      * Creates and returns a new JMenu.
@@ -152,8 +155,7 @@ public class MenuToolkit {
     /**
      * Does things that should be done to all menu items created from <code>MuAction</code>s.
      * <ol>
-     * <li>If the provided action has an icon, it would by default get displayed in the menu item.
-     *     Since icons have nothing to do in menus, let's make sure the menu item has no icon.</li>
+     * <li>Only actions that supply a menu icon display one.</li>
      * <li>If the action has a keyboard shortcut that conflicts with
      *     the menu's internal ones (enter, space and escape), they will
      *     not be used.</li>
@@ -161,7 +163,11 @@ public class MenuToolkit {
      * @param item menu item to take care of.
      */
     public static void configureActionMenuItem(JMenuItem item) {
-        item.setIcon(null);
+        Icon icon = item.getAction() == null ? null : (Icon) item.getAction().getValue(MENU_ICON_KEY);
+        item.setIcon(icon);
+        if (icon != null) {
+            item.setDisabledIcon(icon);
+        }
 
         KeyStroke stroke = item.getAccelerator();
         if (stroke != null && stroke.getModifiers() == 0 &&
@@ -170,7 +176,16 @@ public class MenuToolkit {
     }
 
     public static JMenuItem addMenuItem(JMenu menu, AbstractAction action, MnemonicHelper mnemonicHelper) {
-        return addMenuItem(menu, action, mnemonicHelper, MenuToolkit::iconlessMenuItem);
+        return addMenuItem(menu, action, mnemonicHelper, selectedAction -> {
+            Icon icon = (Icon) selectedAction.getValue(MENU_ICON_KEY);
+            if (icon == null) {
+                return iconlessMenuItem(selectedAction);
+            }
+            JMenuItem item = new JMenuItem(selectedAction);
+            item.setIcon(icon);
+            item.setDisabledIcon(icon);
+            return item;
+        });
     }
 
     /**
@@ -187,6 +202,14 @@ public class MenuToolkit {
 
     public static JCheckBoxMenuItem addCheckBoxMenuItem(JMenu menu, AbstractAction action, MnemonicHelper mnemonicHelper) {
         return addMenuItem(menu, action, mnemonicHelper, MenuToolkit::iconlessCheckBoxMenuItem);
+    }
+
+    public static JCheckBoxMenuItem addCheckBoxMenuItemWithIcon(JMenu menu, AbstractAction action, MnemonicHelper mnemonicHelper) {
+        return addMenuItem(menu, action, mnemonicHelper, selectedAction -> {
+            JCheckBoxMenuItem item = new JCheckBoxMenuItem(selectedAction);
+            configureActionMenuItem(item);
+            return item;
+        });
     }
 
     /**

@@ -30,6 +30,8 @@ public class FileTableConfiguration {
     private int[]     width;
     /** Columns initial order. */
     private int[]     order;
+    private boolean thumbnailsVisible;
+    private int thumbnailSize = ThumbnailGrid.DEFAULT_TILE_SIZE;
 
 
 
@@ -43,6 +45,23 @@ public class FileTableConfiguration {
         enabled = new boolean[columnCount];
         width      = new int[columnCount];
         order      = new int[columnCount];
+    }
+
+    public boolean isThumbnailsVisible() {
+        return thumbnailsVisible;
+    }
+
+    public void setThumbnailsVisible(boolean visible) {
+        thumbnailsVisible = visible;
+    }
+
+    public int getThumbnailSize() {
+        return thumbnailSize;
+    }
+
+    public void setThumbnailSize(int size) {
+        thumbnailSize = size >= ThumbnailGrid.MIN_TILE_SIZE && size <= ThumbnailGrid.MAX_TILE_SIZE
+                ? size : ThumbnailGrid.DEFAULT_TILE_SIZE;
     }
 
 

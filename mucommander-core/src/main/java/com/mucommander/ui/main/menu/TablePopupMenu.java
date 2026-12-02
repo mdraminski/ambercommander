@@ -19,6 +19,7 @@
 package com.mucommander.ui.main.menu;
 
 import com.mucommander.commons.file.AbstractFile;
+import com.mucommander.commons.file.protocol.local.LocalFile;
 import com.mucommander.commons.file.protocol.search.SearchFile;
 import com.mucommander.commons.file.util.FileSet;
 import com.mucommander.core.desktop.DesktopManager;
@@ -78,6 +79,10 @@ public class TablePopupMenu extends MuActionsPopupMenu {
             }
 
             addAction(ActionType.OpenInNewTab);
+            if (clickedFile != null && LocalFile.SCHEMA.equals(clickedFile.getURL().getScheme()) && clickedFile.isSymlink()) {
+                addAction(ActionType.EditSymbolicLink);
+                addAction(ActionType.GoToLinkTarget);
+            }
             if (SearchFile.SCHEMA.equals(currentFolder.getURL().getScheme()))
                 addAction(ActionType.ShowInEnclosingFolder);
             add(new JSeparator());
@@ -109,6 +114,9 @@ public class TablePopupMenu extends MuActionsPopupMenu {
         add(new JSeparator());
 
         addAction(ActionType.Refresh);
+        if (LocalFile.SCHEMA.equals(currentFolder.getURL().getScheme())) {
+            addAction(ActionType.CreateSymbolicLink);
+        }
         // 'Reveal in desktop' displayed only if clicked file is a local file and the OS is capable of doing this,
         // if clicked file is null, then it was clicked either on background (current folder) or on '..'
         if (DesktopManager.canOpenInFileManager(clickedFile != null ? clickedFile : currentFolder)) {

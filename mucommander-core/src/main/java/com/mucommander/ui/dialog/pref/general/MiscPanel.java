@@ -83,6 +83,8 @@ class MiscPanel extends PreferencesPanel implements ItemListener {
     private PrefCheckBox useOptionAsMetaKey;
 
     private PrefCheckBox fileComparatorModeCheckBox;
+    private final PrefTextField diffToolField;
+    private final PrefTextField diffArgumentsField;
 
     public MiscPanel(PreferencesDialog parent) {
         super(parent, Translator.get("prefs_dialog.misc_tab"));
@@ -136,6 +138,20 @@ class MiscPanel extends PreferencesPanel implements ItemListener {
         }
 
         northPanel.add(shellPanel, 5);
+
+        XAlignedComponentPanel diffPanel = new XAlignedComponentPanel();
+        diffPanel.setLabelLeftAligned(true);
+        diffPanel.setBorder(BorderFactory.createTitledBorder(Translator.get("prefs_dialog.file_comparison")));
+        diffToolField = diffField(parent, MuPreference.DIFF_TOOL);
+        diffArgumentsField = diffField(parent, MuPreference.DIFF_TOOL_ARGUMENTS);
+        diffArgumentsField.setToolTipText(Translator.get("prefs_dialog.diff_arguments_hint"));
+        JLabel diffToolLabel = new JLabel(Translator.get("prefs_dialog.diff_tool"));
+        diffToolLabel.setLabelFor(diffToolField);
+        JLabel diffArgumentsLabel = new JLabel(Translator.get("prefs_dialog.diff_arguments"));
+        diffArgumentsLabel.setLabelFor(diffArgumentsField);
+        diffPanel.addRow(diffToolLabel, diffToolField, 5);
+        diffPanel.addRow(diffArgumentsLabel, diffArgumentsField, 5);
+        northPanel.add(diffPanel, 5);
 
         northPanel.addSpace(10);
 
@@ -208,6 +224,18 @@ class MiscPanel extends PreferencesPanel implements ItemListener {
     }
 
 
+    private static PrefTextField diffField(PreferencesDialog parent, MuPreference preference) {
+        PrefTextField field = new PrefTextField(28) {
+            @Override
+            public boolean hasChanged() {
+                return !getText().strip().equals(MuConfigurations.getPreferences().getVariable(preference, ""));
+            }
+        };
+        field.setText(MuConfigurations.getPreferences().getVariable(preference, ""));
+        field.addDialogListener(parent);
+        return field;
+    }
+
     /////////////////////////////////
     // ItemListener implementation //
     /////////////////////////////////
@@ -231,6 +259,8 @@ class MiscPanel extends PreferencesPanel implements ItemListener {
         // Saves the shell data.
         MuConfigurations.getPreferences().setVariable(MuPreference.USE_CUSTOM_SHELL, useCustomShellRadioButton.isSelected());
         MuConfigurations.getPreferences().setVariable(MuPreference.CUSTOM_SHELL, customShellField.getText());
+        MuConfigurations.getPreferences().setVariable(MuPreference.DIFF_TOOL, diffToolField.getText().strip());
+        MuConfigurations.getPreferences().setVariable(MuPreference.DIFF_TOOL_ARGUMENTS, diffArgumentsField.getText().strip());
 
         MuConfigurations.getPreferences().setVariable(MuPreference.CONFIRM_ON_QUIT, quitConfirmationCheckBox.isSelected());
         MuConfigurations.getPreferences().setVariable(MuPreference.SHOW_SPLASH_SCREEN, showSplashScreenCheckBox.isSelected());

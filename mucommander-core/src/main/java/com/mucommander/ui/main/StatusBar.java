@@ -24,20 +24,27 @@ import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.awt.event.HierarchyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
+import java.util.Locale;
 
-import javax.swing.Box;
+import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,10 +52,10 @@ import org.slf4j.LoggerFactory;
 import com.mucommander.commons.conf.ConfigurationEvent;
 import com.mucommander.commons.conf.ConfigurationListener;
 import com.mucommander.commons.file.AbstractFile;
-import com.mucommander.commons.util.ui.border.MutableLineBorder;
 import com.mucommander.conf.MuConfigurations;
 import com.mucommander.conf.MuPreference;
 import com.mucommander.conf.MuPreferences;
+import com.mucommander.conf.StatusBarClockMode;
 import com.mucommander.core.desktop.DesktopManager;
 import com.mucommander.desktop.ActionType;
 import com.mucommander.text.SizeFormat;
@@ -100,6 +107,31 @@ public class StatusBar extends JPanel {
     /** Label that displays info about current volume (free/total space) */
     private VolumeSpaceLabel volumeSpaceLabel;
 
+    private final TrashPopupButton trashButton;
+    private final JPanel eastPanel;
+    private final JLabel clockLabel = new JLabel();
+    private final Timer clockTimer = new Timer(0, event -> updateClock());
+    private StatusBarClockMode clockMode = StatusBarClockMode.getConfiguredMode();
+    private volatile boolean showDiskUsage;
+    private volatile boolean refreshDiskUsageRequested;
+    private final ConfigurationListener statusPreferencesListener = event -> {
+        switch (event.getVariable()) {
+        case MuPreferences.STATUS_BAR_CLOCK:
+        case MuPreferences.STATUS_BAR_CLOCK_24_HOUR:
+            SwingUtilities.invokeLater(this::applyClockPreferences);
+            break;
+        case MuPreferences.SHOW_DISK_USAGE:
+            SwingUtilities.invokeLater(this::applyDiskUsagePreference);
+            break;
+        default:
+            break;
+        }
+    };
+
+    private static final int WIDGET_GAP = 8;
+    private static final int SELECTION_RESERVED_WIDTH = 240;
+    private static final int MINUTE_MILLIS = 60_000;
+
     /** Thread which auto updates volume info */
     private Thread autoUpdateThread;
 
@@ -124,8 +156,8 @@ public class StatusBar extends JPanel {
     /** Indicates whether {@link #autoUpdateThread} has been notified */
     private boolean autoUpdateThreadNotified;
 
-    /** Holds the path of the volume for which free/total space was last retrieved by {@link #autoUpdateThread} */
-    private String volumePath;
+    /** Folder last checked by the disk usage worker. Comparing references requires no filesystem access. */
+    private volatile AbstractFile checkedDiskUsageFolder;
 
     /** hold references to listeners that are stored with weak references to prevent them from being collected by the garbage collector */
     private LocationListener locationListener;
@@ -180,25 +212,42 @@ public class StatusBar extends JPanel {
         dial               = new SpinningDial();
         add(selectedFilesLabel, BorderLayout.CENTER);
 
-        JPanel eastPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        eastPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, WIDGET_GAP, 0));
+        eastPanel.setOpaque(false);
 
-        JobsPopupButton jobsButton = new JobsPopupButton();
+        CopyProgressIndicator copyProgress = new CopyProgressIndicator();
+        JobsPopupButton jobsButton = new JobsPopupButton(mainFrame, copyProgress);
         jobsButton.setPopupMenuLocation(SwingConstants.TOP);
-
         eastPanel.add(jobsButton);
-        eastPanel.add(Box.createRigidArea(new Dimension(2, 0)));
+        eastPanel.add(copyProgress);
 
-        // Add a button for interacting with the trash, only if the current platform has a trash implementation
-        if (DesktopManager.getTrash() != null) {
-            TrashPopupButton trashButton = new TrashPopupButton(mainFrame);
+        JvmHeapIndicator heapIndicator = new JvmHeapIndicator();
+        eastPanel.add(heapIndicator);
+
+        trashButton = DesktopManager.getTrash() == null ? null : new TrashPopupButton(mainFrame);
+        if (trashButton != null) {
             trashButton.setPopupMenuLocation(SwingConstants.TOP);
-
-            eastPanel.add(trashButton);
-            eastPanel.add(Box.createRigidArea(new Dimension(2, 0)));
+            JPanel trashPanel = new JPanel(new BorderLayout());
+            trashPanel.setOpaque(false);
+            // Match the space reserved below the labels so the icon aligns with their text.
+            trashPanel.setBorder(BorderFactory.createEmptyBorder(0, 0, MeterLabel.TEXT_BOTTOM_INSET, 0));
+            trashPanel.add(trashButton, BorderLayout.CENTER);
+            eastPanel.add(trashPanel);
         }
 
         volumeSpaceLabel = new VolumeSpaceLabel();
+        applyDiskUsagePreference();
         eastPanel.add(volumeSpaceLabel);
+
+        clockLabel.setBorder(BorderFactory.createEmptyBorder(0, 3, MeterLabel.TEXT_BOTTOM_INSET, 3));
+        clockLabel.setVisible(false);
+        eastPanel.add(clockLabel);
+        clockTimer.setRepeats(false);
+        addHierarchyListener(event -> {
+            if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0)
+                updateClock();
+        });
+        MuConfigurations.addPreferencesListener(statusPreferencesListener);
 
         add(eastPanel, BorderLayout.EAST);
 
@@ -310,32 +359,145 @@ public class StatusBar extends JPanel {
             };
         });
 
-        // Initialises theme.
-        selectedFilesLabel.setFont(ThemeManager.getCurrentFont(Theme.STATUS_BAR_FONT));
-        selectedFilesLabel.setForeground(ThemeManager.getCurrentColor(Theme.STATUS_BAR_FOREGROUND_COLOR));
-        volumeSpaceLabel.setFont(ThemeManager.getCurrentFont(Theme.STATUS_BAR_FONT));
-        volumeSpaceLabel.setForeground(ThemeManager.getCurrentColor(Theme.STATUS_BAR_FOREGROUND_COLOR));
+        JLabel[] statusLabels = {selectedFilesLabel, copyProgress, heapIndicator, volumeSpaceLabel, clockLabel};
+        for (JLabel label : statusLabels) {
+            label.setFont(ThemeManager.getCurrentFont(Theme.STATUS_BAR_FONT));
+        }
+        applyStatusColors(statusLabels);
         themeListener = new ThemeListener() {
             @Override
             public void fontChanged(FontChangedEvent event) {
-                if(event.getFontId() == Theme.STATUS_BAR_FONT) {
-                    selectedFilesLabel.setFont(event.getFont());
-                    volumeSpaceLabel.setFont(event.getFont());
+                if (event.getFontId() == Theme.STATUS_BAR_FONT) {
+                    for (JLabel label : statusLabels) {
+                        label.setFont(event.getFont());
+                    }
                     repaint();
                 }
             }
+
             @Override
             public void colorChanged(ColorChangedEvent event) {
-                if(event.getColorId() == Theme.STATUS_BAR_FOREGROUND_COLOR) {
-                    selectedFilesLabel.setForeground(event.getColor());
-                    volumeSpaceLabel.setForeground(event.getColor());
-                    repaint();
+                switch (event.getColorId()) {
+                    case Theme.STATUS_BAR_FOREGROUND_COLOR:
+                    case Theme.STATUS_BAR_BACKGROUND_COLOR:
+                        applyStatusColors(statusLabels);
+                        break;
+                    case Theme.STATUS_BAR_BORDER_COLOR:
+                    case Theme.STATUS_BAR_OK_COLOR:
+                    case Theme.STATUS_BAR_WARNING_COLOR:
+                    case Theme.STATUS_BAR_HIGH_USAGE_COLOR:
+                    case Theme.STATUS_BAR_CRITICAL_COLOR:
+                        repaint();
+                        break;
+                    default:
+                        break;
                 }
             }
         };
         ThemeManager.addCurrentThemeListener(themeListener);
     }
 
+    @Override
+    public void doLayout() {
+        int eastWidthWithClock = eastPanel.getPreferredSize().width;
+        if (!clockLabel.isVisible())
+            eastWidthWithClock += WIDGET_GAP + clockLabel.getPreferredSize().width;
+
+        var insets = getInsets();
+        int availableWidth = getWidth() - insets.left - insets.right;
+        clockLabel.setVisible(clockMode != StatusBarClockMode.OFF
+                && availableWidth >= eastWidthWithClock + SELECTION_RESERVED_WIDTH);
+        super.doLayout();
+    }
+
+    private void applyClockPreferences() {
+        clockMode = StatusBarClockMode.getConfiguredMode();
+        updateClock();
+        revalidate();
+    }
+
+    private void applyDiskUsagePreference() {
+        showDiskUsage = MuConfigurations.getPreferences().getVariable(
+                MuPreference.SHOW_DISK_USAGE, MuPreferences.DEFAULT_SHOW_DISK_USAGE);
+        refreshDiskUsageRequested = showDiskUsage;
+        volumeSpaceLabel.setVisible(showDiskUsage);
+        if (showDiskUsage)
+            triggerVolumeInfoUpdate();
+        else
+            volumeSpaceLabel.setVolumeSpace(-1, -1);
+    }
+
+    private void updateClock() {
+        if (!isShowing() || clockMode == StatusBarClockMode.OFF) {
+            clockTimer.stop();
+            return;
+        }
+
+        var locale = Locale.getDefault(Locale.Category.FORMAT);
+        var now = ZonedDateTime.now();
+        boolean use24Hour = MuConfigurations.getPreferences().getVariable(
+                MuPreference.STATUS_BAR_CLOCK_24_HOUR, MuPreferences.DEFAULT_STATUS_BAR_CLOCK_24_HOUR);
+        String text = DateTimeFormatter.ofPattern(use24Hour ? "HH:mm" : "h:mm a", locale).format(now);
+        if (clockMode == StatusBarClockMode.DATE_AND_TIME) {
+            text = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale).format(now) + " " + text;
+        }
+        clockLabel.setText(text);
+        clockLabel.setToolTipText(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale).format(now));
+        clockTimer.setInitialDelay(MINUTE_MILLIS - now.getSecond() * 1_000 - now.getNano() / 1_000_000);
+        clockTimer.restart();
+    }
+
+
+    private void applyStatusColors(JLabel[] labels) {
+        // Use explicit Swing colors so a new look and feel keeps the theme's palette.
+        Color background = new Color(ThemeManager.getCurrentColor(Theme.STATUS_BAR_BACKGROUND_COLOR).getRGB());
+        Color foreground = new Color(ThemeManager.getCurrentColor(Theme.STATUS_BAR_FOREGROUND_COLOR).getRGB());
+        setBackground(background);
+        foreground = contrastingColor(foreground, background, 4.5);
+        for (JLabel label : labels) {
+            label.setBackground(background);
+            label.setForeground(foreground);
+        }
+        if (trashButton != null) {
+            trashButton.setForeground(contrast(0, luminance(background)) >= 4.5 ? Color.BLACK : foreground);
+        }
+        repaint();
+    }
+
+    private static Color contrastingColor(Color color, Color background, double minimum) {
+        double base = luminance(background);
+        if (contrast(luminance(color), base) >= minimum) {
+            return color;
+        }
+        Color target = contrast(0, base) >= contrast(1, base) ? Color.BLACK : Color.WHITE;
+        for (int step = 1; step < 10; step++) {
+            Color adjusted = mix(color, target, step / 10.0);
+            if (contrast(luminance(adjusted), base) >= minimum) {
+                return adjusted;
+            }
+        }
+        return target;
+    }
+
+    private static Color mix(Color from, Color to, double amount) {
+        return new Color(
+                (int) Math.round(from.getRed() + (to.getRed() - from.getRed()) * amount),
+                (int) Math.round(from.getGreen() + (to.getGreen() - from.getGreen()) * amount),
+                (int) Math.round(from.getBlue() + (to.getBlue() - from.getBlue()) * amount));
+    }
+
+    private static double contrast(double first, double second) {
+        return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+    }
+
+    private static double luminance(Color color) {
+        return 0.2126 * linear(color.getRed()) + 0.7152 * linear(color.getGreen()) + 0.0722 * linear(color.getBlue());
+    }
+
+    private static double linear(int channel) {
+        double value = channel / 255.0;
+        return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+    }
 
     /**
      * Updates info displayed on the status bar: currently selected files and volume info.
@@ -346,8 +508,10 @@ public class StatusBar extends JPanel {
             return;
 
         updateSelectedFilesInfo();
-        if (isVolumeChanged())
+        if (showDiskUsage && (refreshDiskUsageRequested || checkedDiskUsageFolder != getCurrentFolder())) {
+            refreshDiskUsageRequested = true;
             triggerVolumeInfoUpdate();
+        }
     }
 
     /**
@@ -457,17 +621,13 @@ public class StatusBar extends JPanel {
                 while (!mainFrameDisposed) { // Stop when MainFrame is disposed
                     // Update volume info if:
                     // - status bar is visible
-                    // - MainFrame is active and in the foreground
+                    // - MainFrame is active or disk usage was just enabled in Preferences
                     // Volume info update will potentially hit the LRU cache and not actually update volume info
-                    if (isVisible() && mainFrame.isForegroundActive()) {
+                    if (showDiskUsage && isVisible() && (refreshDiskUsageRequested || mainFrame.isForegroundActive())) {
+                        refreshDiskUsageRequested = false;
                         final AbstractFile currentFolder = getCurrentFolder();
-                        volumePath = getVolumePath(currentFolder);
-
-                        // Retrieves free and total volume space.
-                        long volumeFree = getFreeSpace(currentFolder);
-                        long volumeTotal = getTotalSpace(currentFolder);
-
-                        volumeSpaceLabel.setVolumeSpace(volumeTotal, volumeFree);
+                        checkedDiskUsageFolder = currentFolder;
+                        updateVolumeSpace(currentFolder);
                     }
 
                     // Sleep for a while
@@ -509,12 +669,24 @@ public class StatusBar extends JPanel {
         return mainFrame.getActivePanel().getCurrentFolder();
     }
 
-    private String getVolumePath(AbstractFile folder) {
-        return folder.exists() ? folder.getVolume().getAbsolutePath(true) : "";
-    }
+    private void updateVolumeSpace(AbstractFile folder) {
+        long freeSpace = -1;
+        long totalSpace = -1;
+        try {
+            freeSpace = getFreeSpace(folder);
+            totalSpace = getTotalSpace(folder);
+        } catch (RuntimeException e) {
+            // Some remote providers wrap connection failures in an unchecked exception.
+            LOGGER.debug("Could not read disk usage", e);
+        }
 
-    private boolean isVolumeChanged() {
-        return volumePath == null || !volumePath.equals(getVolumePath(getCurrentFolder()));
+        final long volumeFree = freeSpace;
+        final long volumeTotal = totalSpace;
+        SwingUtilities.invokeLater(() -> {
+            if (showDiskUsage && !mainFrameDisposed && folder == getCurrentFolder()) {
+                volumeSpaceLabel.setVolumeSpace(volumeTotal, volumeFree);
+            }
+        });
     }
 
     private void triggerVolumeInfoUpdate() {
@@ -548,199 +720,81 @@ public class StatusBar extends JPanel {
     // Inner classes //
     ///////////////////
 
-    /**
-     * This label displays the amount of free and/or total space on a volume.
-     */
-    private static class VolumeSpaceLabel extends JLabel implements ThemeListener {
+    /** A status label with a thin usage meter below the text. */
+    static class MeterLabel extends JLabel {
+        private static final int METER_HEIGHT = 3;
+        private static final int TEXT_BOTTOM_INSET = METER_HEIGHT + 2;
 
-        private long freeSpace;
-        private long totalSpace;
-
-        private Color backgroundColor;
-        private Color okColor;
-        private Color warningColor;
-        private Color criticalColor;
-
-        private final static float SPACE_WARNING_THRESHOLD = 0.1f;
-        private final static float SPACE_CRITICAL_THRESHOLD = 0.05f;
-
-
-        private VolumeSpaceLabel() {
-            super("");
-            setHorizontalAlignment(CENTER);
-            backgroundColor = ThemeManager.getCurrentColor(Theme.STATUS_BAR_BACKGROUND_COLOR);
-            //            borderColor     = ThemeManager.getCurrentColor(Theme.STATUS_BAR_BORDER_COLOR);
-            okColor         = ThemeManager.getCurrentColor(Theme.STATUS_BAR_OK_COLOR);
-            warningColor    = ThemeManager.getCurrentColor(Theme.STATUS_BAR_WARNING_COLOR);
-            criticalColor   = ThemeManager.getCurrentColor(Theme.STATUS_BAR_CRITICAL_COLOR);
-            setBorder(new MutableLineBorder(ThemeManager.getCurrentColor(Theme.STATUS_BAR_BORDER_COLOR)));
-            ThemeManager.addCurrentThemeListener(this);
+        MeterLabel() {
+            super("", CENTER);
+            setBorder(BorderFactory.createEmptyBorder(0, 3, TEXT_BOTTOM_INSET, 3));
         }
 
-        /**
-         * Sets the new volume total and free space, and updates the label's text to show the new values and,
-         * only if both total and free space are available (different from -1), paint a graphical representation
-         * of the amount of free space available and set a tooltip showing the percentage of free space on the volume.
-         *
-         * @param totalSpace total volume space, -1 if not available
-         * @param freeSpace free volume space, -1 if not available
-         */
-        private void setVolumeSpace(long totalSpace, long freeSpace) {
-            this.freeSpace = freeSpace;
-            this.totalSpace = totalSpace;
+        final void paintMeter(Graphics g, double fraction, int colorId) {
+            paintMeter(g, fraction, ThemeManager.getCurrentColor(colorId));
+        }
 
-            // Set new label's text
-            String volumeInfo;
-            if(freeSpace!=-1) {
-                volumeInfo = SizeFormat.format(freeSpace, VOLUME_INFO_SIZE_FORMAT);
-                if(totalSpace!=-1)
-                    volumeInfo += " / "+ SizeFormat.format(totalSpace, VOLUME_INFO_SIZE_FORMAT);
-
-                volumeInfo = Translator.get("status_bar.volume_free", volumeInfo);
-            }
-            else if(totalSpace!=-1) {
-                volumeInfo = SizeFormat.format(totalSpace, VOLUME_INFO_SIZE_FORMAT);
-                volumeInfo = Translator.get("status_bar.volume_capacity", volumeInfo);
-            }
-            else {
-                volumeInfo = "";
-            }
-                setText(volumeInfo);
-
-            // Set tooltip
-            if(freeSpace==-1 || totalSpace==-1)
-                setToolTipText(null);       // Removes any previous tooltip
+        final void paintUsageMeter(Graphics g, double usedFraction) {
+            int colorId;
+            if (usedFraction >= 0.90)
+                colorId = Theme.STATUS_BAR_CRITICAL_COLOR;
+            else if (usedFraction >= 0.75)
+                colorId = Theme.STATUS_BAR_HIGH_USAGE_COLOR;
+            else if (usedFraction >= 0.60)
+                colorId = Theme.STATUS_BAR_WARNING_COLOR;
             else
-                setToolTipText(""+(int)(100*freeSpace/(float)totalSpace)+"%");
+                colorId = Theme.STATUS_BAR_OK_COLOR;
+            paintMeter(g, usedFraction, colorId);
+        }
 
+        final void paintMeter(Graphics g, double fraction, Color color) {
+            var insets = getInsets();
+            int width = Math.max(0, getWidth() - insets.left - insets.right);
+            int y = getHeight() - METER_HEIGHT - 1;
+            Color track = mix(getBackground(), ThemeManager.getCurrentColor(Theme.STATUS_BAR_BORDER_COLOR), 0.45);
+            Color fill = contrastingColor(color, track, 3.0);
+            g.setColor(track);
+            g.fillRect(insets.left, y, width, METER_HEIGHT);
+            g.setColor(fill);
+            g.fillRect(insets.left, y, Math.min(width, Math.max(METER_HEIGHT, (int) Math.round(fraction * width))), METER_HEIGHT);
+        }
+    }
+
+    /**
+     * Displays used space relative to capacity for the current volume.
+     */
+    private static class VolumeSpaceLabel extends MeterLabel {
+        private double usedFraction = -1;
+
+        private void setVolumeSpace(long totalSpace, long freeSpace) {
+            String volumeInfo = "";
+            String details = null;
+            usedFraction = -1;
+            if (totalSpace > 0 && freeSpace >= 0) {
+                freeSpace = Math.min(freeSpace, totalSpace);
+                long usedSpace = totalSpace - freeSpace;
+                usedFraction = (double) usedSpace / totalSpace;
+                String used = SizeFormat.format(usedSpace, VOLUME_INFO_SIZE_FORMAT);
+                String free = SizeFormat.format(freeSpace, VOLUME_INFO_SIZE_FORMAT);
+                String total = SizeFormat.format(totalSpace, VOLUME_INFO_SIZE_FORMAT);
+                volumeInfo = Translator.get("status_bar.disk_usage", used, total);
+                details = Translator.get("status_bar.disk_usage_details", used, usedFraction, free,
+                        (double) freeSpace / totalSpace, total);
+            } else if (totalSpace >= 0) {
+                volumeInfo = Translator.get("status_bar.disk_capacity_only", SizeFormat.format(totalSpace, VOLUME_INFO_SIZE_FORMAT));
+            } else if (freeSpace >= 0) {
+                volumeInfo = Translator.get("status_bar.disk_free_only", SizeFormat.format(freeSpace, VOLUME_INFO_SIZE_FORMAT));
+            }
+            setText(volumeInfo);
+            setToolTipText(details);
             repaint();
         }
 
-
-        /**
-         * Adds some empty space around the label.
-         */
         @Override
-        public Dimension getPreferredSize() {
-            Dimension d = super.getPreferredSize();
-            return new Dimension(d.width+4, d.height+2);
-        }
-
-        /**
-         * Returns an interpolated color value, located at percent between c1 and c2 in the RGB space.
-         *
-         * @param c1 first color
-         * @param c2 end color
-         * @param percent distance between c1 and c2, comprised between 0 and 1.
-         * @return an interpolated color value, located at percent between c1 and c2 in the RGB space.
-         */
-        private Color interpolateColor(Color c1, Color c2, float percent) {
-            return new Color(
-                    (int)(c1.getRed()+(c2.getRed()-c1.getRed())*percent),
-                    (int)(c1.getGreen()+(c2.getGreen()-c1.getGreen())*percent),
-                    (int)(c1.getBlue()+(c2.getBlue()-c1.getBlue())*percent)
-            );
-        }
-
-        @Override
-        public void paint(Graphics g) {
-
-            // If free or total space is not available, this label will just be painted as a normal JLabel
-            if(freeSpace!=-1 && totalSpace!=-1) {
-                int width = getWidth();
-                int height = getHeight();
-
-                // Paint amount of free volume space if both free and total space are available
-                float freeSpacePercentage = freeSpace/(float)totalSpace;
-
-                Color c;
-                if(freeSpacePercentage<=SPACE_CRITICAL_THRESHOLD) {
-                    c = criticalColor;
-                }
-                else if(freeSpacePercentage<=SPACE_WARNING_THRESHOLD) {
-                    c = interpolateColor(warningColor, criticalColor, (SPACE_WARNING_THRESHOLD-freeSpacePercentage)/SPACE_WARNING_THRESHOLD);
-                }
-                else {
-                    c = interpolateColor(okColor, warningColor, (1-freeSpacePercentage)/(1-SPACE_WARNING_THRESHOLD));
-                }
-
-                g.setColor(c);
-
-                int freeSpaceWidth = Math.max(Math.round(freeSpacePercentage*(float)(width-2)), 1);
-                g.fillRect(1, 1, freeSpaceWidth + 1, height - 2);
-
-                // Fill background
-                g.setColor(backgroundColor);
-                g.fillRect(freeSpaceWidth + 1, 1, width - freeSpaceWidth - 1, height - 2);
-            }
-
-            super.paint(g);
-        }
-
-
-// Total/Free space reversed, doesn't look quite right
-
-//        @Override
-//        public void paint(Graphics g) {
-//            // If free or total space is not available, this label will just be painted as a normal JLabel
-//            if(freeSpace!=-1 && totalSpace!=-1) {
-//                int width = getWidth();
-//                int height = getHeight();
-//
-//                // Paint amount of free volume space if both free and total space are available
-//                float freeSpacePercentage = freeSpace/(float)totalSpace;
-//                float usedSpacePercentage = (totalSpace-freeSpace)/(float)totalSpace;
-//
-//                Color c;
-//                if(freeSpacePercentage<=SPACE_CRITICAL_THRESHOLD) {
-//                    c = criticalColor;
-//                }
-//                else if(freeSpacePercentage<=SPACE_WARNING_THRESHOLD) {
-//                    c = interpolateColor(warningColor, criticalColor, (SPACE_WARNING_THRESHOLD-freeSpacePercentage)/SPACE_WARNING_THRESHOLD);
-//                }
-//                else {
-//                    c = interpolateColor(okColor, warningColor, (1-freeSpacePercentage)/(1-SPACE_WARNING_THRESHOLD));
-//                }
-//
-//                g.setColor(c);
-//
-//                int usedSpaceWidth = Math.max(Math.round(usedSpacePercentage*(float)(width-2)), 1);
-//                g.fillRect(1, 1, usedSpaceWidth + 1, height - 2);
-//
-//                // Fill background
-//                g.setColor(backgroundColor);
-//                g.fillRect(usedSpaceWidth + 1, 1, width - usedSpaceWidth - 1, height - 2);
-//            }
-//
-//            super.paint(g);
-//        }
-
-        public void fontChanged(FontChangedEvent event) {}
-
-        public void colorChanged(ColorChangedEvent event) {
-            switch(event.getColorId()) {
-            case Theme.STATUS_BAR_BACKGROUND_COLOR:
-                backgroundColor = event.getColor();
-                break;
-            case Theme.STATUS_BAR_BORDER_COLOR:
-                // Some (rather evil) look and feels will change borders outside of muCommander's control,
-                // this check is necessary to ensure no exception is thrown.
-                if(getBorder() instanceof MutableLineBorder)
-                    ((MutableLineBorder)getBorder()).setLineColor(event.getColor());
-                break;
-            case Theme.STATUS_BAR_OK_COLOR:
-                okColor = event.getColor();
-                break;
-            case Theme.STATUS_BAR_WARNING_COLOR:
-                warningColor = event.getColor();
-                break;
-            case Theme.STATUS_BAR_CRITICAL_COLOR:
-                criticalColor = event.getColor();
-                break;
-            default:
-                return;
-            }
-            repaint();
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            if (usedFraction >= 0)
+                paintUsageMeter(g, usedFraction);
         }
     }
 }

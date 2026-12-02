@@ -29,17 +29,22 @@ import java.awt.event.ActionListener;
 import java.util.List;
 import java.util.Vector;
 
+import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 
+import com.mucommander.ui.tabs.ThemedTabbedPane;
 import com.mucommander.commons.runtime.OsFamily;
 import com.mucommander.commons.util.ui.dialog.FocusDialog;
 import com.mucommander.commons.util.ui.layout.XBoxPanel;
 import com.mucommander.translator.Translator;
+import com.mucommander.ui.dialog.DarkAquaDialogControls;
 import com.mucommander.ui.dialog.pref.component.PrefComponent;
 import com.mucommander.ui.icon.IconManager;
+import com.mucommander.ui.theme.ThemeAppearance;
+import com.mucommander.ui.theme.ThemeManager;
 
 
 /**
@@ -95,7 +100,7 @@ public abstract class PreferencesDialog extends FocusDialog implements ActionLis
         // Initializes the tabbed pane.
         prefPanels = new Vector<>();
         int tabPlacement = OsFamily.MAC_OS.isCurrent() ? JTabbedPane.TOP : JTabbedPane.LEFT;
-        tabbedPane = new JTabbedPane(tabPlacement);
+        tabbedPane = new ThemedTabbedPane(tabPlacement);
 
         // Adds the tabbed pane.
         Container contentPane = getContentPane();
@@ -108,6 +113,7 @@ public abstract class PreferencesDialog extends FocusDialog implements ActionLis
         buttonsPanel.addSpace(20);
         buttonsPanel.add(okButton     = new JButton(Translator.get("ok")));
         buttonsPanel.add(cancelButton = new JButton(Translator.get("cancel")));
+        DarkAquaDialogControls.installOn(buttonsPanel);
         
         // Disable "commit buttons".
         okButton.setEnabled(false);
@@ -129,11 +135,17 @@ public abstract class PreferencesDialog extends FocusDialog implements ActionLis
 
 
     private Component getTabbedPanel(PreferencesPanel prefPanel, boolean scroll) {
+        DarkAquaDialogControls.installOn(prefPanel);
         if(scroll) {
-            JScrollPane scrollPane = new JScrollPane(prefPanel, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-            scrollPane.setBorder(null);
-
-            return scrollPane;
+            return new JScrollPane(prefPanel, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER) {
+                @Override
+                public void updateUI() {
+                    super.updateUI();
+                    if (ThemeManager.getCurrentTheme().getAppearance() != ThemeAppearance.AMBER_DARK) {
+                        setBorder(null);
+                    }
+                }
+            };
         }
         return prefPanel;
     }
@@ -145,7 +157,11 @@ public abstract class PreferencesDialog extends FocusDialog implements ActionLis
      * @param scroll    whether this panel should be wrapped in a scroll panel.
      */
     public void addPreferencesPanel(PreferencesPanel prefPanel, String iconName, boolean scroll) {
-        tabbedPane.addTab(prefPanel.getTitle(), IconManager.getIcon(IconManager.PREFERENCES_ICON_SET, iconName), getTabbedPanel(prefPanel, scroll));
+        addPreferencesPanelWithIcon(prefPanel, IconManager.getInterfaceIcon(IconManager.PREFERENCES_ICON_SET, iconName), scroll);
+    }
+
+    protected void addPreferencesPanelWithIcon(PreferencesPanel prefPanel, Icon icon, boolean scroll) {
+        tabbedPane.addTab(prefPanel.getTitle(), icon, getTabbedPanel(prefPanel, scroll));
         prefPanels.add(prefPanel);
     }
 

@@ -32,6 +32,7 @@ import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 
 import com.mucommander.core.desktop.DesktopManager;
 import com.mucommander.desktop.ActionType;
@@ -139,7 +140,7 @@ public class CommandBar extends JPanel {
      * actions array must be initialized before this function is called.
      */
     private void addButtons(MouseListener mouseListener) {
-        setLayout(new GridLayout(0,actionIds.length));
+        setLayout(new GridLayout(0, actionIds.length, UIManager.getInt("AmberCommander.commandBarGap"), 0));
 
         // Create buttons
         buttons = Arrays.stream(actionIds)
@@ -151,6 +152,14 @@ public class CommandBar extends JPanel {
                 .toArray(CommandBarButton[]::new);
         // And add them to this command bar
         Arrays.stream(buttons).forEach(this::add);
+    }
+
+    @Override
+    public void updateUI() {
+        super.updateUI();
+        if (getLayout() instanceof GridLayout) {
+            ((GridLayout) getLayout()).setHgap(UIManager.getInt("AmberCommander.commandBarGap"));
+        }
     }
 
     /**

@@ -51,6 +51,7 @@ import com.mucommander.ui.dialog.InformationDialog;
 import com.mucommander.ui.dialog.startup.CheckVersionDialog;
 import com.mucommander.ui.dialog.startup.InitialSetupDialog;
 import com.mucommander.ui.icon.FileIcons;
+import com.mucommander.ui.icon.IconManager;
 import com.mucommander.ui.main.SplashScreen;
 import com.mucommander.ui.main.WindowManager;
 import com.mucommander.ui.main.commandbar.CommandBarIO;
@@ -341,13 +342,20 @@ public class Application {
             // Note that Mac OS X already uses the system HTTP proxy, with or without this property being set.
             System.setProperty("java.net.useSystemProxies", "true");
 
+            // Install the saved palette before any startup workers construct Swing components.
+            try {
+                SwingUtilities.invokeAndWait(com.mucommander.ui.theme.ThemeManager::loadCurrentTheme);
+            } catch (InvocationTargetException e) {
+                LOGGER.error("Error loading current theme, continuing without it", e);
+            }
+
             CompletableFuture<SplashScreen> splashScreenProvider = new CompletableFuture<>();
             // Show the splash screen, if enabled in the preferences
             if (MuConfigurations.getPreferences().getVariable(
                     MuPreference.SHOW_SPLASH_SCREEN, MuPreferences.DEFAULT_SHOW_SPLASH_SCREEN)) {
                 splashScreenProvider.completeAsync(() ->
                         new SplashScreen(RuntimeConstants.VERSION,
-                            "Loading preferences..."), executor);
+                            "Loading preferences..."), SwingUtilities::invokeLater);
             }
 
             boolean showSetup;
@@ -356,28 +364,8 @@ public class Application {
             // Configure filesystems
             configureFilesystems();
 
-            if (isFirstBoot) {
-                try {
-                    com.mucommander.ui.main.WindowManager.setDefaultLookAndFeel();
-                } catch (Exception e) {
-                    printError("Could not initialize look & feel", e, true);
-                }
-            }
-
-
             var firstBoot = isFirstBoot;
 
-
-            executor.execute(() -> {
-                // Loads the themes.
-                printStartupMessage(splashScreenProvider, "Loading theme...");
-                try {
-                    SwingUtilities.invokeAndWait(() -> com.mucommander.ui.theme.ThemeManager.loadCurrentTheme());
-                    LOGGER.debug("Loading theme DONE");
-                } catch (InterruptedException | InvocationTargetException e) {
-                    LOGGER.error("Error loading current theme, continuing without it", e);
-                }
-            });
 
             executor.execute(() -> {
                 // Initializes the desktop.
@@ -443,8 +431,7 @@ public class Application {
 
                 // Initialize file icons
                 printStartupMessage(splashScreenProvider, "Loading icons...");
-                // Initialize the SwingFileIconProvider from the main thread, see method Javadoc for an explanation on why
-                // we do this now
+                // Initialize the system icon provider outside the Swing event dispatch thread.
                 SwingFileIconProvider.forceInit();
                 setFileIconsScaleFactor();
                 setSystemIconsPolicy();
@@ -573,6 +560,8 @@ public class Application {
         // The math.max(1.0f, ...) part is to workaround a bug which cause(d) this value to be set to 0.0 in the
         // configuration file.
         FileIcons.setScaleFactor(Math.max(1.0f, conf));
+        IconManager.setColorfulIcons(MuConfigurations.getPreferences().getVariable(
+                MuPreference.COLORFUL_ICONS, MuPreferences.DEFAULT_COLORFUL_ICONS));
     }
 
     private static void configureFilesystems() {

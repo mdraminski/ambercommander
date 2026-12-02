@@ -17,6 +17,8 @@
 
 package com.mucommander.ui.main;
 
+import com.formdev.flatlaf.FlatLaf;
+import com.formdev.flatlaf.FlatLightLaf;
 import com.mucommander.Application;
 import com.mucommander.commons.conf.ConfigurationEvent;
 import com.mucommander.commons.conf.ConfigurationListener;
@@ -27,20 +29,35 @@ import com.mucommander.conf.MuPreference;
 import com.mucommander.conf.MuPreferences;
 import com.mucommander.extension.ExtensionManager;
 import com.mucommander.preload.PreloadedJFrame;
+import com.mucommander.ui.dialog.DarkAquaDialogControls;
+import com.mucommander.ui.dialog.about.AboutDialog;
+import com.mucommander.ui.dialog.file.AbstractCopyDialog;
+import com.mucommander.ui.dialog.file.DeleteDialog;
+import com.mucommander.ui.dialog.file.PropertiesDialog;
+import com.mucommander.ui.dialog.pref.PreferencesDialog;
 import com.mucommander.ui.main.commandbar.CommandBar;
 import com.mucommander.ui.main.frame.MainFrameBuilder;
+import com.mucommander.ui.theme.ThemeAppearance;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.swing.LookAndFeel;
+import javax.swing.JDialog;
 import javax.swing.MenuSelectionManager;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
+import javax.swing.plaf.FontUIResource;
+import javax.swing.plaf.metal.MetalLookAndFeel;
+import javax.swing.plaf.metal.MetalTheme;
+import java.awt.Font;
 import java.awt.Frame;
+import java.awt.Window;
 import java.awt.event.WindowEvent;
 import java.awt.event.WindowListener;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Timer;
 import java.util.TimerTask;
@@ -70,7 +87,11 @@ public class WindowManager implements WindowListener, ConfigurationListener {
     /**
      * Whether additional LaFs are loaded.
      */
-    private boolean additionalLafsLoaded;
+    private volatile boolean additionalLafsLoaded;
+    private ThemeAppearance themeAppearance = ThemeAppearance.NATIVE;
+    private final String defaultLookAndFeelClass;
+    private MetalTheme previousMetalTheme;
+    private final Map<String, Object> nimbusOverrides = new HashMap<>();
 
     private static final WindowManager instance = new WindowManager();
 
@@ -103,19 +124,22 @@ public class WindowManager implements WindowListener, ConfigurationListener {
     private WindowManager() {
         mainFrames = new Vector<MainFrame>();
 
+        UIManager.addPropertyChangeListener(event -> {
+            if ("lookAndFeel".equals(event.getPropertyName())) {
+                applySectionTitleFont();
+            }
+        });
+        applySectionTitleFont();
+
         // Notifies Swing that look&feels must be loaded as extensions.
         // This is necessary to ensure that look and feels placed in the extensions folder
         // are accessible.
         UIManager.getDefaults().put("ClassLoader", ExtensionManager.getClassLoader());
         
-        // Sets custom lookAndFeel if different from current lookAndFeel
-        String lnfName = MuConfigurations.getPreferences().getVariable(MuPreference.LOOK_AND_FEEL);
-        if(lnfName!=null && !lnfName.equals(UIManager.getLookAndFeel().getName()))
-            setLookAndFeel(lnfName);
+        defaultLookAndFeelClass = OsFamily.LINUX.isCurrent()
+                ? FlatLightLaf.class.getName() : UIManager.getLookAndFeel().getClass().getName();
+        updateLookAndFeel(themeAppearance, false);
 
-        if(lnfName == null)
-            LOGGER.debug("Could load look'n feel from preferences");
-        
         MuConfigurations.addPreferencesListener(this);
 
         if (!additionalLafsLoaded) {    // defer loading other LAFs
@@ -126,6 +150,17 @@ public class WindowManager implements WindowListener, ConfigurationListener {
                     loadAdditionalLookAndFeels();
                 }
             }, 5 * 1000);
+        }
+    }
+
+    private static void applySectionTitleFont() {
+        var defaults = UIManager.getLookAndFeelDefaults();
+        Font font = defaults.getFont("TitledBorder.font");
+        if (font == null) {
+            font = defaults.getFont("Label.font");
+        }
+        if (font != null && !font.isBold()) {
+            defaults.put("TitledBorder.font", new FontUIResource(font.deriveFont(font.getStyle() | Font.BOLD)));
         }
     }
 
@@ -147,9 +182,9 @@ public class WindowManager implements WindowListener, ConfigurationListener {
         additionalLafsLoaded = true;
     }
 
-    public static void setDefaultLookAndFeel() throws ClassNotFoundException, InstantiationException, IllegalAccessException, UnsupportedLookAndFeelException {
-        if (OsFamily.LINUX.isCurrent()) {
-            UIManager.setLookAndFeel(com.formdev.flatlaf.FlatLightLaf.class.getName());
+    public static void applyThemeAppearance(ThemeAppearance appearance) {
+        if (instance.themeAppearance != appearance) {
+            instance.updateLookAndFeel(appearance, true);
         }
     }
 
@@ -265,52 +300,100 @@ public class WindowManager implements WindowListener, ConfigurationListener {
             UIManager.installLookAndFeel(plaf.getName(), plaf.getClass().getName());
     }
 
-    /**
-     * Changes LooknFeel to the given one, updating the UI of each MainFrame.
-     *
-     * @param lnfName name of the new LooknFeel to use
-     */
-    private void setLookAndFeel(String lnfName) {
+    private void updateLookAndFeel(ThemeAppearance appearance, boolean refreshWindows) {
+        String preferred = MuConfigurations.getPreferences().getVariable(MuPreference.LOOK_AND_FEEL);
+        String className = preferred == null ? defaultLookAndFeelClass : preferred;
+        Thread thread = Thread.currentThread();
+        ClassLoader previousLoader = thread.getContextClassLoader();
+        ClassLoader extensionLoader = ExtensionManager.getClassLoader();
+        thread.setContextClassLoader(extensionLoader);
+        Map<String, Object> previousNimbusPalette = new HashMap<>();
         try {
-            // Initializes class loading.
-            // This is necessary due to Swing's UIDefaults.LazyProxyValue behaviour that just
-            // won't use the right ClassLoader instance to load resources.
-            Thread currentThread = Thread.currentThread();
-            ClassLoader oldLoader = currentThread.getContextClassLoader();
-            currentThread.setContextClassLoader(ExtensionManager.getClassLoader());
+            // A new Nimbus instance snapshots the merged defaults when its styles first load.
+            nimbusOverrides.forEach((key, original) -> previousNimbusPalette.put(key, UIManager.put(key, original)));
+            boolean preset = appearance.usesPresetLookAndFeel(preferred);
+            Class<?> type = preset ? null : Class.forName(className, false, extensionLoader);
+            boolean metal = !preset && MetalLookAndFeel.class.isAssignableFrom(type);
+            previousMetalTheme = ThemeAppearance.prepareMetalTheme(appearance, metal, previousMetalTheme);
 
-            var currentLaF = UIManager.getLookAndFeel();
-            try {
-                if (currentLaF == null || !lnfName.equals(currentLaF.getClass().getName())) {
-                    UIManager.setLookAndFeel(lnfName);
-                }
-            } catch (UnsupportedLookAndFeelException e) {
-                LOGGER.info("The chosen Look and Feel (that is non-standard) must be loaded now...");
-                // TODO - load the required LaF and defer the rest?
-                loadAdditionalLookAndFeels(); // we defer that to that point as it takes some time :)
-                try {
-                    UIManager.setLookAndFeel(lnfName);
-                } catch (UnsupportedLookAndFeelException e2) {
-                    LOGGER.error("Failed to set Look and Feel: {}, error: {}. " +
-                            "Going to revert to the current one.", lnfName, e2.getMessage());
-
-                    // Should be done better - to fall back to solid default LaF instead of current one.
-                    UIManager.setLookAndFeel(currentLaF);
+            LookAndFeel laf;
+            if (preset) {
+                laf = appearance.createLookAndFeel();
+                UIManager.setLookAndFeel(laf);
+            } else {
+                if (appearance != ThemeAppearance.NATIVE && FlatLaf.class.isAssignableFrom(type)) {
+                    FlatLaf flatLaf = type.asSubclass(FlatLaf.class).getConstructor().newInstance();
+                    appearance.configureFlatLookAndFeel(flatLaf);
+                    UIManager.setLookAndFeel(flatLaf);
+                    laf = flatLaf;
+                } else {
+                    if (refreshWindows || metal || !className.equals(UIManager.getLookAndFeel().getClass().getName())) {
+                        UIManager.setLookAndFeel(className);
+                    }
+                    laf = UIManager.getLookAndFeel();
                 }
             }
 
-            // Restores the contextual ClassLoader.
-            currentThread.setContextClassLoader(oldLoader);
-
-            mainFrames.forEach(MainFrame::updateFileTablesHeaderRenderer);
-            mainFrames.forEach(e -> {
-                SwingUtilities.updateComponentTreeUI(e.getJFrame());
-            });
-        } catch(Throwable e) {
-            LOGGER.debug("Exception caught", e);
+            nimbusOverrides.clear();
+            if (appearance != ThemeAppearance.NATIVE && !(laf instanceof FlatLaf)) {
+                appearance.applySwingPalette(laf, nimbusOverrides);
+            }
+            appearance.applySectionPalette();
+            applySectionTitleFont();
+            themeAppearance = appearance;
+            if (refreshWindows) {
+                refreshWindowAppearance();
+            }
+        } catch (ReflectiveOperationException | UnsupportedLookAndFeelException | RuntimeException | LinkageError e) {
+            LOGGER.warn("Could not apply Look & Feel {} with theme {}", className, appearance, e);
+            if ((!refreshWindows || themeAppearance != appearance) && preferred != null) {
+                // A missing extension must not prevent the chosen theme from loading.
+                installThemeFallback(appearance, refreshWindows);
+            } else {
+                previousNimbusPalette.forEach(UIManager::put);
+            }
+        } finally {
+            thread.setContextClassLoader(previousLoader);
         }
     }
 
+    private void installThemeFallback(ThemeAppearance appearance, boolean refreshWindows) {
+        try {
+            previousMetalTheme = ThemeAppearance.prepareMetalTheme(appearance, false, previousMetalTheme);
+            if (appearance == ThemeAppearance.NATIVE) {
+                UIManager.setLookAndFeel(defaultLookAndFeelClass);
+            } else {
+                UIManager.setLookAndFeel(appearance.createLookAndFeel());
+            }
+            nimbusOverrides.forEach(UIManager::put);
+            nimbusOverrides.clear();
+            appearance.applySectionPalette();
+            themeAppearance = appearance;
+            if (refreshWindows) {
+                refreshWindowAppearance();
+            }
+        } catch (ReflectiveOperationException | UnsupportedLookAndFeelException e) {
+            LOGGER.warn("Could not load default Look & Feel for {}", appearance, e);
+        }
+    }
+
+    private void refreshWindowAppearance() {
+        mainFrames.forEach(MainFrame::updateFileTablesHeaderRenderer);
+        for (Window window : Window.getWindows()) {
+            if (window.isDisplayable()) {
+                SwingUtilities.updateComponentTreeUI(window);
+                if (window instanceof AboutDialog) {
+                    ((AboutDialog) window).refreshDocumentColors();
+                }
+                if (window instanceof PreferencesDialog || window instanceof AboutDialog || window instanceof PropertiesDialog
+                        || window instanceof AbstractCopyDialog || window instanceof DeleteDialog) {
+                    DarkAquaDialogControls.installOn(((JDialog) window).getContentPane());
+                }
+                window.validate();
+                window.repaint();
+            }
+        }
+    }
 
     ////////////////////////////
     // WindowListener methods //
@@ -420,16 +503,14 @@ public class WindowManager implements WindowListener, ConfigurationListener {
      * Listens to certain configuration variables.
      */
     public void configurationChanged(ConfigurationEvent event) {
-    	String var = event.getVariable();
-
-    	// /!\ font.size is set after font.family in AppearancePrefPanel
-    	// that's why we only listen to this one in order not to change Font twice
-    	if (var.equals(MuPreferences.LOOK_AND_FEEL)) {
-    		String lnfName = event.getValue();
-
-    		if(!UIManager.getLookAndFeel().getClass().getName().equals(lnfName))
-    			setLookAndFeel(lnfName);
-    	}
+        if (MuPreferences.LOOK_AND_FEEL.equals(event.getVariable())
+                && themeAppearance != ThemeAppearance.COMMANDER_CLASSIC) {
+            if (SwingUtilities.isEventDispatchThread()) {
+                updateLookAndFeel(themeAppearance, true);
+            } else {
+                SwingUtilities.invokeLater(() -> updateLookAndFeel(themeAppearance, true));
+            }
+        }
     }
 
     public boolean isAdditionalLafsLoaded() {

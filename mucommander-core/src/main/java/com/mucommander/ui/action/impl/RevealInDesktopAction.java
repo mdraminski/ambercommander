@@ -23,10 +23,13 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletionStage;
 
+import javax.swing.ImageIcon;
+
 import com.mucommander.commons.file.AbstractFile;
 import com.mucommander.commons.file.archive.AbstractArchiveEntryFile;
 import com.mucommander.commons.file.protocol.local.LocalFile;
 import com.mucommander.commons.file.protocol.search.SearchFile;
+import com.mucommander.commons.runtime.OsFamily;
 import com.mucommander.core.desktop.DesktopManager;
 import com.mucommander.desktop.ActionType;
 import com.mucommander.translator.Translator;
@@ -35,6 +38,7 @@ import com.mucommander.ui.action.ActionCategory;
 import com.mucommander.ui.action.ActionDescriptor;
 import com.mucommander.ui.action.ActionProperties;
 import com.mucommander.ui.dialog.InformationDialog;
+import com.mucommander.ui.icon.IconManager;
 import com.mucommander.ui.main.MainFrame;
 
 /**
@@ -90,6 +94,14 @@ public class RevealInDesktopAction extends ActiveTabAction {
 
         public ActionCategory getCategory() {
             return ActionCategory.NAVIGATION;
+        }
+
+        @Override
+        public ImageIcon getIcon() {
+            if (OsFamily.MAC_OS.isCurrent()) {
+                return IconManager.getSvgIcon(IconManager.ACTION_ICON_SET, "RevealInFinder.svg", 16);
+            }
+            return super.getIcon();
         }
 
         @Override
