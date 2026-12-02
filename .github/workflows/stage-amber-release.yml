@@ -1,0 +1,32 @@
+name: Stage verified AmberCommander 0.1.0 assets
+on:
+  push:
+    branches: ['ambercommander/ci-release-assets-0.1.0']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  upload:
+    runs-on: ubuntu-22.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: mdraminski/mucommander
+    steps:
+      - name: Confirm the tag and release draft
+        run: |
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/v0.1.0" --jq .object.sha)" = e6b0041a8e02041d3f3684079df31a9d78ad5e50
+          test "$(gh release view v0.1.0 --json isDraft --jq .isDraft)" = true
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46987498644
+          pattern: ambercommander-*
+          path: release-assets
+          merge-multiple: true
+      - name: Verify the full build and stage its assets
+        working-directory: release-assets
+        run: |
+          test "$(wc -l < SHA256SUMS.txt)" -eq 10
+          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 11
+          sha256sum --strict --check SHA256SUMS.txt
+          gh release upload v0.1.0 ./* --clobber
