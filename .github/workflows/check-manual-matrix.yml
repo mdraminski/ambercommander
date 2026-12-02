@@ -1,0 +1,12 @@
+name: Test the release matrix from ambercommander/initial-release
+on:
+  push:
+    branches: ['ambercommander/ci-manual-matrix-e5d2b52']
+permissions:
+  contents: read
+jobs:
+  packages:
+    uses: ./.github/workflows/package.yml
+    with:
+      stable: true
+      sign-macos: false
