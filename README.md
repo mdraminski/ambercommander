@@ -4,7 +4,7 @@
 
 AmberCommander is a dual-pane file manager for macOS, Windows, and Linux, with development focused on macOS. It builds on [muCommander](https://github.com/mucommander/mucommander), brings back selected [trolCommander](https://github.com/trol73/mucommander) features, and adds tools for previewing, comparing, and organizing files.
 
-[Releases](https://github.com/mdraminski/mucommander/releases) · [User Guide](docs/USER_GUIDE.md) · [Changelog](CHANGELOG.md) · [Issue tracker](https://github.com/mdraminski/mucommander/issues)
+[Releases](https://github.com/mdraminski/ambercommander/releases) · [User Guide](docs/USER_GUIDE.md) · [Changelog](CHANGELOG.md) · [Issue tracker](https://github.com/mdraminski/ambercommander/issues)
 
 ## Project Origins
 
@@ -26,7 +26,7 @@ The name **AmberCommander** comes from Baltic amber, often called *the gold of t
 
 ## Installation
 
-[AmberCommander 0.1.0](https://github.com/mdraminski/mucommander/releases/tag/v0.1.0) is now available. Download the package for your operating system and processor architecture from the release page.
+[AmberCommander 0.1.0](https://github.com/mdraminski/ambercommander/releases/tag/v0.1.0) is now available. Download the package for your operating system and processor architecture from the release page.
 
 - **macOS.** Open the disk image and drag AmberCommander to **Applications**. If you have a ZIP package, extract it first.
 - **Windows.** Run the MSI installer and open AmberCommander from the Start menu.
@@ -57,8 +57,8 @@ See the [upstream packaging notes](https://github.com/mucommander/mucommander/wi
 
 ## Contributing
 
-- **Report a bug or suggest a feature.** For a bug report, include the AmberCommander version, operating system, steps to reproduce, and what you expected to happen. For a feature request, describe the workflow you want to improve. [Issue tracker](https://github.com/mdraminski/mucommander/issues)
-- **Open a pull request.** Describe the change and how you verified it. Record user-visible changes under **Unreleased** in the [changelog](CHANGELOG.md). [AmberCommander pull requests](https://github.com/mdraminski/mucommander/pulls)
+- **Report a bug or suggest a feature.** For a bug report, include the AmberCommander version, operating system, steps to reproduce, and what you expected to happen. For a feature request, describe the workflow you want to improve. [Issue tracker](https://github.com/mdraminski/ambercommander/issues)
+- **Open a pull request.** Describe the change and how you verified it. Record user-visible changes under **Unreleased** in the [changelog](CHANGELOG.md). [AmberCommander pull requests](https://github.com/mdraminski/ambercommander/pulls)
 
 ## Credits and license
 

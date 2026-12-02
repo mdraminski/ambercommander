@@ -1,6 +1,6 @@
 AmberCommander is an independent fork based on muCommander, maintained by Michal Draminski.
 It incorporates selected features from trolCommander and has its own development roadmap.
-Project: https://github.com/mdraminski/mucommander
+Project: https://github.com/mdraminski/ambercommander
 Original authors and third-party license notices are retained below.
 
 
@@ -17,10 +17,10 @@ AmberCommander v0.1.0
 AmberCommander is a lightweight, cross-platform file manager with a dual-pane interface.
 It runs on any operating system with Java support (macOS, Windows, Linux, *BSD, Solaris...).
 
-Please visit the AmberCommander project page on GitHub (https://github.com/mdraminski/mucommander) to ask questions,
+Please visit the AmberCommander project page on GitHub (https://github.com/mdraminski/ambercommander) to ask questions,
 suggest features, report a bug or browse documentation. Your feedback is always welcome!
 
-Project website: https://github.com/mdraminski/mucommander
+Project website: https://github.com/mdraminski/ambercommander
 
 
 Requirements

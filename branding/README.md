@@ -14,4 +14,4 @@ The splash screen is rendered by `SplashScreen` using the approved logo and disp
 
 Packages use the AmberCommander name and the macOS bundle identifier `io.github.mdraminski.ambercommander`. Default settings are separate from muCommander: `~/Library/Preferences/AmberCommander` on macOS, `%APPDATA%/AmberCommander` on Windows, and `~/.ambercommander` (or `$XDG_CONFIG_HOME/ambercommander`) on Linux. Existing settings can be selected explicitly with the preferences command-line option.
 
-The repository and release-check URLs currently point to `mdraminski/mucommander`; no repository rename or publication is required by these changes. AmberCommander uses its own version numbering, starting at 0.1.0.
+The project repository and release checks use `mdraminski/ambercommander`. AmberCommander uses its own version numbering, starting at 0.1.0.

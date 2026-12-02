@@ -46,7 +46,7 @@ public class RuntimeConstants {
     // - URLs ----------------------------------------------------------------------------------------------------------
     // -----------------------------------------------------------------------------------------------------------------
     /** GitHub repository for AmberCommander. */
-    public static final String GITHUB_URL = "https://github.com/mdraminski/mucommander";
+    public static final String GITHUB_URL = "https://github.com/mdraminski/ambercommander";
     /** Project page, including AmberCommander's README. */
     public static final String HOMEPAGE_URL = GITHUB_URL;
     /** URL of the AmberCommander issue tracker. */

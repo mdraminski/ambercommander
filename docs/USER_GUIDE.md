@@ -4,7 +4,7 @@ AmberCommander is a dual-pane file manager for macOS, Windows, and Linux. Each p
 
 ## Install
 
-Open [AmberCommander Releases](https://github.com/mdraminski/mucommander/releases) and choose a package for your operating system and processor.
+Open [AmberCommander Releases](https://github.com/mdraminski/ambercommander/releases) and choose a package for your operating system and processor.
 
 - **macOS:** Choose Apple Silicon (`arm64` or `aarch64`) or Intel (`x86_64`). If you downloaded a DMG, open it and drag **AmberCommander.app** to **Applications**. If the app came in a ZIP file, extract it first.
 - **Windows:** Open the MSI installer, then launch **AmberCommander** from the Start menu. If you chose a ZIP package, extract the entire archive before starting the application.

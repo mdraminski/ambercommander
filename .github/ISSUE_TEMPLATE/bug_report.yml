@@ -11,7 +11,7 @@ body:
     id: existing-issue
     attributes:
       label: Is there an existing issue for this?
-      description: Search [AmberCommander issues](https://github.com/mdraminski/mucommander/issues?q=is%3Aissue), including closed reports.
+      description: Search [AmberCommander issues](https://github.com/mdraminski/ambercommander/issues?q=is%3Aissue), including closed reports.
       options:
       - label: I have searched the existing issues (including the closed ones)
         required: true

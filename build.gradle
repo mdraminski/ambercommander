@@ -1058,7 +1058,7 @@ tasks.register('dmg', Exec) {
                 '--app-image', layout.buildDirectory.file('AmberCommander.app').get().asFile, \
                 '--app-version', macBundleVersion, \
                 '--license-file', 'package/license.txt', \
-                '--about-url', 'https://github.com/mdraminski/mucommander', \
+                '--about-url', 'https://github.com/mdraminski/ambercommander', \
                 '--dest', layout.buildDirectory.file("distributions").get().asFile
 
     doLast {
@@ -1151,7 +1151,7 @@ tasks.register('rpm', Exec) {
                 '--app-image', layout.buildDirectory.file("AmberCommander").get().asFile, \
                 '--app-version', project.version, \
                 '--license-file', 'package/license.txt', \
-                '--about-url', 'https://github.com/mdraminski/mucommander', \
+                '--about-url', 'https://github.com/mdraminski/ambercommander', \
                 '--dest', layout.buildDirectory.file("distributions").get().asFile, \
                 '--icon', 'package/linux/ambercommander.png', \
                 '--linux-app-category', 'Application;FileManager;Utility;'
@@ -1170,7 +1170,7 @@ tasks.register('deb', Exec) {
                 '--app-image', layout.buildDirectory.file("AmberCommander").get().asFile, \
                 '--app-version', project.version, \
                 '--license-file', 'package/license.txt', \
-                '--about-url', 'https://github.com/mdraminski/mucommander', \
+                '--about-url', 'https://github.com/mdraminski/ambercommander', \
                 '--dest', layout.buildDirectory.file("distributions").get().asFile, \
                 '--icon', 'package/linux/ambercommander.png', \
                 '--linux-deb-maintainer', 'mdraminski@users.noreply.github.com', \
@@ -1247,7 +1247,7 @@ tasks.register('msi', Exec) {
                 '--app-image', layout.buildDirectory.file("AmberCommander").get().asFile, \
                 '--license-file', layout.buildDirectory.file("AmberCommander/license.txt").get().asFile, \
                 '--app-version', project.version, \
-                '--about-url', 'https://github.com/mdraminski/mucommander', \
+                '--about-url', 'https://github.com/mdraminski/ambercommander', \
                 '--dest', layout.buildDirectory.file("distributions").get().asFile, \
                 '--win-menu', \
                 '--win-shortcut', \

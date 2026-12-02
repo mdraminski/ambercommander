@@ -71,12 +71,12 @@ public class VersionChecker {
     // - Constants --------------------------------------------------------------
     // --------------------------------------------------------------------------
     /** GitHub API URL for latest stable release. */
-    private static final String GITHUB_LATEST_RELEASE_URL = "https://api.github.com/repos/mdraminski/mucommander/releases/latest";
+    private static final String GITHUB_LATEST_RELEASE_URL = "https://api.github.com/repos/mdraminski/ambercommander/releases/latest";
     /** GitHub API URL for nightly release by tag. */
-    private static final String GITHUB_NIGHTLY_RELEASE_URL = "https://api.github.com/repos/mdraminski/mucommander/releases/tags/nightly";
+    private static final String GITHUB_NIGHTLY_RELEASE_URL = "https://api.github.com/repos/mdraminski/ambercommander/releases/tags/nightly";
     /** GitHub API URL for getting tag reference. */
     private static final String GITHUB_TAG_REF_URL =
-            "https://api.github.com/repos/mdraminski/mucommander/git/ref/tags/nightly";
+            "https://api.github.com/repos/mdraminski/ambercommander/git/ref/tags/nightly";
 
     // - Instance fields --------------------------------------------------------
     // --------------------------------------------------------------------------

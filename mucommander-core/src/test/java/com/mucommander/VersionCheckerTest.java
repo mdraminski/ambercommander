@@ -61,18 +61,18 @@ public class VersionCheckerTest {
         String releaseJson = "{" +
                 "\"tag_name\": \"1.5.0\"," +
                 "\"target_commitish\": \"abc1234\"," +
-                "\"html_url\": \"https://github.com/mdraminski/mucommander/releases/tag/1.5.0\"," +
+                "\"html_url\": \"https://github.com/mdraminski/ambercommander/releases/tag/1.5.0\"," +
                 "\"published_at\": \"2024-04-15T09:21:43Z\"" +
                 "}";
 
-        mockReader.addResponse("https://api.github.com/repos/mdraminski/mucommander/releases/latest", releaseJson);
+        mockReader.addResponse("https://api.github.com/repos/mdraminski/ambercommander/releases/latest", releaseJson);
 
         VersionChecker checker = VersionChecker.getInstance(false, mockReader);
         assertNotNull(checker);
 
         String downloadURL = checker.getDownloadURL();
         assertNotNull(downloadURL);
-        assertEquals(downloadURL, "https://github.com/mdraminski/mucommander/releases/tag/1.5.0");
+        assertEquals(downloadURL, "https://github.com/mdraminski/ambercommander/releases/tag/1.5.0");
     }
 
     @Test
@@ -90,24 +90,24 @@ public class VersionCheckerTest {
         String releaseJson = "{" +
                 "\"tag_name\": \"nightly\"," +
                 "\"target_commitish\": \"master\"," +
-                "\"html_url\": \"https://github.com/mdraminski/mucommander/releases/tag/nightly\"," +
+                "\"html_url\": \"https://github.com/mdraminski/ambercommander/releases/tag/nightly\"," +
                 "\"published_at\": \"2024-03-28T12:34:56Z\"" +
                 "}";
 
-        mockReader.addResponse("https://api.github.com/repos/mdraminski/mucommander/git/ref/tags/nightly", tagRefJson);
-        mockReader.addResponse("https://api.github.com/repos/mdraminski/mucommander/releases/tags/nightly", releaseJson);
+        mockReader.addResponse("https://api.github.com/repos/mdraminski/ambercommander/git/ref/tags/nightly", tagRefJson);
+        mockReader.addResponse("https://api.github.com/repos/mdraminski/ambercommander/releases/tags/nightly", releaseJson);
 
         VersionChecker checker = VersionChecker.getInstance(true, mockReader);
         assertNotNull(checker);
 
         String downloadURL = checker.getDownloadURL();
         assertNotNull(downloadURL);
-        assertEquals(downloadURL, "https://github.com/mdraminski/mucommander/releases/tag/nightly");
+        assertEquals(downloadURL, "https://github.com/mdraminski/ambercommander/releases/tag/nightly");
     }
 
     @Test
     public void checksFirstStableReleaseWhenNightlyHasNotBeenPublished() throws Exception {
-        String releaseUrl = "https://github.com/mdraminski/mucommander/releases/tag/0.1.0";
+        String releaseUrl = "https://github.com/mdraminski/ambercommander/releases/tag/0.1.0";
         VersionChecker checker = VersionChecker.getInstance(true, url -> {
             if (url.endsWith("/nightly"))
                 throw new FileNotFoundException(url);
@@ -131,11 +131,11 @@ public class VersionCheckerTest {
         String releaseJson = "{" +
                 "\"tag_name\": \"1.5.0\"," +
                 "\"target_commitish\": \"abc1234\"," +
-                "\"html_url\": \"https://github.com/mdraminski/mucommander/releases/tag/1.5.0\"," +
+                "\"html_url\": \"https://github.com/mdraminski/ambercommander/releases/tag/1.5.0\"," +
                 "\"published_at\": \"2024-04-15T09:21:43Z\"" +
                 "}";
 
-        mockReader.addResponse("https://api.github.com/repos/mdraminski/mucommander/releases/latest", releaseJson);
+        mockReader.addResponse("https://api.github.com/repos/mdraminski/ambercommander/releases/latest", releaseJson);
 
         // Note: This test assumes BUILD_NUMBER is not "snapshot" (but a stable version)
         VersionChecker checker = VersionChecker.getInstance(false, mockReader);
@@ -149,11 +149,11 @@ public class VersionCheckerTest {
         String releaseJson = "{" +
                 "\"tag_name\": \"1.5.0\"," +
                 "\"target_commitish\": \"abc1234\"," +
-                "\"html_url\": \"https://github.com/mdraminski/mucommander/releases/tag/1.5.0\"," +
+                "\"html_url\": \"https://github.com/mdraminski/ambercommander/releases/tag/1.5.0\"," +
                 "\"published_at\": \"2024-04-15T09:21:43Z\"" +
                 "}";
 
-        mockReader.addResponse("https://api.github.com/repos/mdraminski/mucommander/releases/latest", releaseJson);
+        mockReader.addResponse("https://api.github.com/repos/mdraminski/ambercommander/releases/latest", releaseJson);
 
         // Note: This test assumes BUILD_NUMBER is not "snapshot" (but a stable version)
         VersionChecker checker = VersionChecker.getInstance(false, mockReader);
@@ -167,11 +167,11 @@ public class VersionCheckerTest {
         String releaseJson = "{" +
                 "\"tag_name\": \"1.5.0\"," +
                 "\"target_commitish\": \"abc1234\"," +
-                "\"html_url\": \"https://github.com/mdraminski/mucommander/releases/tag/1.5.0\"," +
+                "\"html_url\": \"https://github.com/mdraminski/ambercommander/releases/tag/1.5.0\"," +
                 "\"published_at\": \"2024-04-15T09:21:43Z\"" +
                 "}";
 
-        mockReader.addResponse("https://api.github.com/repos/mdraminski/mucommander/releases/latest", releaseJson);
+        mockReader.addResponse("https://api.github.com/repos/mdraminski/ambercommander/releases/latest", releaseJson);
 
         // Note: This test assumes BUILD_NUMBER is not "snapshot" (but a stable version)
         VersionChecker checker = VersionChecker.getInstance(false, mockReader);
@@ -192,7 +192,7 @@ public class VersionCheckerTest {
         MockReadFromURL mockReader = new MockReadFromURL();
 
         // Return null/invalid JSON
-        mockReader.addResponse("https://api.github.com/repos/mdraminski/mucommander/releases/latest", "null");
+        mockReader.addResponse("https://api.github.com/repos/mdraminski/ambercommander/releases/latest", "null");
 
         VersionChecker checker = VersionChecker.getInstance(false, mockReader);
 
