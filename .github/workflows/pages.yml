@@ -1,8 +1,11 @@
-name: AmberCommander website (manual only)
+name: AmberCommander website
 
-# Intentionally no push or release trigger. Preparing or pushing the website
-# never publishes it. A later manual run must explicitly request publication.
 on:
+  push:
+    branches:
+      - ambercommander/initial-release
+    paths:
+      - 'docs/**'
   workflow_dispatch:
     inputs:
       publish:
@@ -35,7 +38,7 @@ jobs:
           path: ${{ runner.temp }}/amber-site
 
   deploy:
-    if: ${{ inputs.publish }}
+    if: ${{ github.event_name == 'push' || inputs.publish }}
     needs: prepare
     runs-on: ubuntu-latest
     permissions:

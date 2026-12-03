@@ -20,28 +20,17 @@ The page also works as a local file; JavaScript enables gallery selection and
 the enlarged-image dialog. Without JavaScript, the main content, download links
 and direct screenshot links remain available.
 
-## GitHub Pages — configured, not published
+## GitHub Pages
 
-The repository's Pages setting is configured to **GitHub Actions** (`build_type: workflow`).
-The settings API reported `status: null`, with no `github-pages` deployments after
-configuration. No website files have been pushed or published.
+[The project website](https://mdraminski.github.io/ambercommander/) is hosted on
+GitHub Pages. `.github/workflows/pages.yml` validates and publishes the website
+when a push to the default branch (`ambercommander/initial-release`) changes
+files in `docs/`. Update the workflow's branch filter if the default branch is
+renamed.
 
-`.github/workflows/pages.yml` has **no automatic trigger**. Even a push of this
-website will not deploy it. A manual run defaults to `publish: false`: it checks
-and uploads an artifact, without running the deployment job.
-
-When publication is explicitly approved later:
-
-1. Commit and push the reviewed website and workflow to the repository's default
-   branch (`fork` is the AmberCommander remote in this checkout; `origin` is
-   muCommander upstream).
-2. Confirm **Settings → Pages → Source → GitHub Actions** (already configured).
-   Keep the GitHub Pages environment restricted to the intended publishing branch
-   and add a required reviewer if the repository plan allows.
-3. Run **AmberCommander website (manual only)** from that branch, explicitly
-   selecting `publish: true`.
-4. Review the returned deployment URL. The expected project-site path is
-   `https://mdraminski.github.io/ambercommander/`.
+To redeploy manually, run **AmberCommander website** from the default branch
+with `publish: true`. A manual run with the default `publish: false` validates
+and uploads an artifact for review.
 
 The deployed artifact includes only `index.html`, `.nojekyll`, and `assets/`.
 No domain purchase, external hosting account or site generator is needed.
