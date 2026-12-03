@@ -1,0 +1,52 @@
+name: AmberCommander website (manual only)
+
+# Intentionally no push or release trigger. Preparing or pushing the website
+# never publishes it. A later manual run must explicitly request publication.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish the reviewed website to GitHub Pages'
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ambercommander-pages
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate the static website
+        run: python3 tools/website/check_site.py
+      - name: Assemble website artifact
+        run: |
+          mkdir -p "$RUNNER_TEMP/amber-site"
+          cp docs/index.html docs/.nojekyll "$RUNNER_TEMP/amber-site/"
+          cp -R docs/assets "$RUNNER_TEMP/amber-site/assets"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/amber-site
+
+  deploy:
+    if: ${{ inputs.publish }}
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Publish reviewed website
+        id: deployment
+        uses: actions/deploy-pages@v4
