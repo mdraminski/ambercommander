@@ -1,0 +1,45 @@
+name: Verify the Xcode 27 DMG on macOS 15
+on:
+  push:
+    branches: ['ambercommander/ci-macos15-dmg-94e5887']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  macos15:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Confirm a native macOS 15 host
+        shell: bash
+        run: |
+          sw_vers
+          [[ "$(sw_vers -productVersion)" == 15.* ]]
+          [[ "$(uname -m)" == arm64 ]]
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47074345889
+          name: ambercommander-macos-aarch64
+          path: test-dmg
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47074345889
+          name: ambercommander-checksums
+          path: test-checksums
+      - name: Verify the exact DMG and test the launcher and 7z
+        shell: bash
+        run: |
+          dmg="$PWD/test-dmg/ambercommander-0.1.0-macos-aarch64.dmg"
+          expected=879c4f7bbf8873cd2361c14e40f51490a1d6f0d4f73395fa1f25b1e200c4de83
+          [[ "$(awk '/macos-aarch64[.]dmg$/{print $1}' test-checksums/SHA256SUMS.txt)" == "$expected" ]]
+          printf '%s  %s\n' "$expected" "$dmg" | shasum -a 256 -c -
+          mkdir -p test-mount
+          trap 'hdiutil detach "$PWD/test-mount" >/dev/null 2>&1 || true' EXIT
+          hdiutil verify "$dmg"
+          printf 'Y\n' | hdiutil attach -nobrowse -readonly -mountpoint "$PWD/test-mount" "$dmg" > attach.log
+          python3 .github/ci/macos15/test.py "$PWD/test-mount/AmberCommander.app"
