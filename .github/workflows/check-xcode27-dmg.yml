@@ -1,0 +1,12 @@
+name: Test AmberCommander DMG on Xcode 27
+on:
+  push:
+    branches: ['ambercommander/ci-xcode27-dmg-94e5887']
+permissions:
+  contents: read
+jobs:
+  packages:
+    uses: ./.github/workflows/package.yml
+    with:
+      stable: true
+      sign-macos: false
