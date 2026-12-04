@@ -53,3 +53,27 @@ jobs:
       - name: Publish reviewed website
         id: deployment
         uses: actions/deploy-pages@v4
+
+  sync-mirror:
+    if: ${{ github.repository == 'mdraminski/ambercommander' && (github.event_name == 'push' || inputs.publish) }}
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: mdraminski/ambercommander-mirror
+          ref: main
+          ssh-key: ${{ secrets.AMBER_MIRROR_DEPLOY_KEY }}
+      - name: Publish the source revision to the mirror
+        run: |
+          printf '%s\n' "$GITHUB_SHA" > source-revision
+          git add -- source-revision
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update AmberCommander website source"
+          git push origin HEAD:main

@@ -32,6 +32,10 @@ To redeploy manually, run **AmberCommander website** from the default branch
 with `publish: true`. A manual run with the default `publish: false` validates
 and uploads an artifact for review.
 
+The same workflow updates the [GitHub Pages mirror](https://mdraminski.github.io/ambercommander-mirror/)
+with the validated source commit. The mirror publishes its own artifact from
+that commit’s `docs/` directory.
+
 The deployed artifact includes only `index.html`, `.nojekyll`, and `assets/`.
 No domain purchase, external hosting account or site generator is needed.
 All asset paths are relative, so the project-site subdirectory works.
