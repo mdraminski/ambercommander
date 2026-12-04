@@ -25,16 +25,10 @@ import com.mucommander.core.desktop.DesktopManager;
 import com.mucommander.desktop.ActionType;
 import com.mucommander.translator.Translator;
 import com.mucommander.ui.action.ActionProperties;
-import com.mucommander.ui.dialog.DarkAquaDialogControls;
-import com.mucommander.ui.dialog.InformationDialog;
+import com.mucommander.ui.dialog.AquaDialogControls;
 import com.mucommander.ui.icon.IconManager;
 import com.mucommander.ui.main.MainFrame;
-import com.mucommander.ui.theme.Theme;
-import com.mucommander.ui.theme.ThemeAppearance;
-import com.mucommander.ui.theme.ThemeManager;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.mucommander.ui.theme.UiScale;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -50,20 +44,24 @@ import javax.swing.JTextArea;
 import javax.swing.text.JTextComponent;
 import javax.swing.event.HyperlinkEvent;
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.FlowLayout;
 import java.awt.image.BaseMultiResolutionImage;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
+
+import static com.mucommander.ui.dialog.about.ProjectDocumentView.accentColor;
+import static com.mucommander.ui.dialog.about.ProjectDocumentView.applyDocumentColors;
+import static com.mucommander.ui.dialog.about.ProjectDocumentView.createHtmlView;
+import static com.mucommander.ui.dialog.about.ProjectDocumentView.createScrollPane;
+import static com.mucommander.ui.dialog.about.ProjectDocumentView.loadDocument;
+import static com.mucommander.ui.dialog.about.ProjectDocumentView.loadText;
 
 /** Displays AmberCommander release information and the bundled project documents. */
 public class AboutDialog extends FocusDialog {
-    private static final Logger LOGGER = LoggerFactory.getLogger(AboutDialog.class);
-    private static final String DOCUMENT_PATH = "/about/";
     private static final int CHANGELOG_TAB = 2;
     private static final int LICENCE_TAB = 3;
     private final JTabbedPane documents = new ThemedTabbedPane();
+    private final JLabel title = new JLabel(RuntimeConstants.APP_NAME);
 
     public AboutDialog(MainFrame mainFrame) {
         super(mainFrame.getJFrame(), ActionProperties.getActionLabel(ActionType.ShowAbout), mainFrame.getJFrame());
@@ -75,10 +73,10 @@ public class AboutDialog extends FocusDialog {
 
         JEditorPane system = createHtmlView();
         system.setText(AboutSystemInfo.toHtml(accentColor()));
-        system.addHyperlinkListener(this::openExternalLink);
+        system.addHyperlinkListener(event -> ProjectDocumentView.openExternalLink(this, event));
         documents.addTab(Translator.get("about.system"), createScrollPane(system));
-        documents.addTab(Translator.get("about.readme"), createDocument(ProjectDocument.README, documents));
-        documents.addTab(Translator.get("about.changelog"), createDocument("CHANGELOG.md", documents));
+        documents.addTab(Translator.get("about.readme"), createDocument(ProjectDocument.README));
+        documents.addTab(Translator.get("about.changelog"), createDocument("CHANGELOG.md"));
         documents.addTab(Translator.get("about.licence"), createLicence());
         content.add(documents, BorderLayout.CENTER);
 
@@ -92,7 +90,8 @@ public class AboutDialog extends FocusDialog {
         setResizable(true);
         getRootPane().setDefaultButton(close);
         setInitialFocusComponent(close);
-        DarkAquaDialogControls.installOn(content);
+        AquaDialogControls.installOn(content);
+        refreshDocuments();
     }
 
     private JPanel createHeader() {
@@ -102,8 +101,6 @@ public class AboutDialog extends FocusDialog {
         header.add(new JLabel(new ImageIcon(new BaseMultiResolutionImage(regular.getImage(), retina.getImage()))),
                 BorderLayout.LINE_START);
 
-        JLabel title = new JLabel(RuntimeConstants.APP_NAME);
-        title.setFont(title.getFont().deriveFont(Font.BOLD, title.getFont().getSize2D() + 8));
         String version = Translator.get("about.version", RuntimeConstants.VERSION);
         if (Activator.portable) {
             version += " (" + Translator.get("portable") + ")";
@@ -119,25 +116,27 @@ public class AboutDialog extends FocusDialog {
         information.add(Box.createVerticalStrut(3));
         information.add(author);
         information.add(Box.createVerticalStrut(6));
-        if (DesktopManager.canBrowse(RuntimeConstants.HOMEPAGE_URL)) {
-            JButton website = new JButton(Translator.get("about.website"));
-            website.setToolTipText(RuntimeConstants.HOMEPAGE_URL);
-            website.addActionListener(event -> openWebsite(RuntimeConstants.HOMEPAGE_URL));
-            information.add(website);
-        } else {
-            JTextArea website = new JTextArea(RuntimeConstants.HOMEPAGE_URL);
-            website.setEditable(false);
-            website.setOpaque(false);
-            website.setFont(release.getFont());
-            information.add(website);
-        }
+        var links = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 0));
+        links.setAlignmentX(LEFT_ALIGNMENT);
+        links.add(websiteLink("about.website", RuntimeConstants.HOMEPAGE_URL));
+        links.add(websiteLink("about.website_mirror", RuntimeConstants.WEBSITE_MIRROR_URL));
+        links.add(websiteLink("about.source_on_github", RuntimeConstants.GITHUB_URL));
+        information.add(links);
         header.add(information, BorderLayout.CENTER);
         return header;
     }
 
-    private JScrollPane createDocument(String filename, JTabbedPane documents) {
+    private JButton websiteLink(String labelKey, String url) {
+        var button = new JButton(Translator.get(labelKey));
+        button.setToolTipText(url);
+        button.setEnabled(DesktopManager.canBrowse(url));
+        button.addActionListener(event -> ProjectDocumentView.openWebsite(this, url));
+        return button;
+    }
+
+    private JScrollPane createDocument(String filename) {
         JEditorPane view = createHtmlView();
-        view.setText(ProjectDocument.toHtml(loadText(DOCUMENT_PATH + filename), accentColor()));
+        view.setText(ProjectDocument.toHtml(loadDocument(filename), accentColor()));
         view.addHyperlinkListener(event -> {
             if (event.getEventType() != HyperlinkEvent.EventType.ACTIVATED) {
                 return;
@@ -148,100 +147,33 @@ public class AboutDialog extends FocusDialog {
             } else if ("LICENSE".equals(target)) {
                 documents.setSelectedIndex(LICENCE_TAB);
             } else if (ProjectDocument.README.equals(filename) && ProjectDocument.USER_GUIDE.equals(target)) {
-                String guide = "[Back to README](" + ProjectDocument.README + ")\n\n"
-                        + loadText(DOCUMENT_PATH + ProjectDocument.USER_GUIDE);
-                view.setText(ProjectDocument.toHtml(guide, accentColor()));
-                view.setCaretPosition(0);
-            } else if (ProjectDocument.README.equals(filename) && ProjectDocument.README.equals(target)) {
-                view.setText(ProjectDocument.toHtml(loadText(DOCUMENT_PATH + filename), accentColor()));
-                view.setCaretPosition(0);
+                UserGuideDialog.open(this, null);
             } else {
-                openExternalLink(event);
+                ProjectDocumentView.openExternalLink(this, event);
             }
         });
         return createScrollPane(view);
     }
 
-    private void openExternalLink(HyperlinkEvent event) {
-        if (event.getEventType() == HyperlinkEvent.EventType.ACTIVATED
-                && event.getURL() != null && "https".equals(event.getURL().getProtocol())) {
-            openWebsite(event.getURL().toExternalForm());
-        }
-    }
-
-    private static JEditorPane createHtmlView() {
-        JEditorPane view = new JEditorPane();
-        view.setContentType("text/html");
-        view.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
-        view.setFont(new JLabel().getFont());
-        return view;
-    }
-
     private static JScrollPane createLicence() {
-        JTextArea view = new JTextArea(loadText(DOCUMENT_PATH + "LICENSE")
+        JTextArea view = new JTextArea(loadDocument("LICENSE")
                 + "\n\n" + loadText("/META-INF/LICENSE-LUCIDE.txt"));
-        view.setFont(new Font(Font.MONOSPACED, Font.PLAIN, view.getFont().getSize()));
         view.setLineWrap(true);
         view.setWrapStyleWord(true);
         return createScrollPane(view);
     }
 
-    private static JScrollPane createScrollPane(JTextComponent view) {
-        view.setEditable(false);
-        applyDocumentColors(view);
-        view.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
-        view.setCaretPosition(0);
-        JScrollPane scroll = new JScrollPane(view, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
-                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        scroll.setPreferredSize(new Dimension(620, 410));
-        return scroll;
-    }
-
-    public void refreshDocumentColors() {
+    public void refreshDocuments() {
+        Font labelFont = new JLabel().getFont();
+        title.setFont(labelFont.deriveFont(Font.BOLD, labelFont.getSize2D() + UiScale.scale(8)));
         for (int i = 0; i < documents.getTabCount(); i++) {
             JScrollPane scroll = (JScrollPane) documents.getComponentAt(i);
-            applyDocumentColors((JTextComponent) scroll.getViewport().getView());
-        }
-    }
-
-    private static void applyDocumentColors(JTextComponent view) {
-        view.setBackground(ThemeManager.getCurrentColor(documentBackground()));
-        view.setForeground(ThemeManager.getCurrentColor(Theme.FILE_FOREGROUND_COLOR));
-        view.setSelectionColor(ThemeManager.getCurrentColor(Theme.FILE_TABLE_SELECTED_BACKGROUND_COLOR));
-        view.setSelectedTextColor(ThemeManager.getCurrentColor(Theme.FILE_SELECTED_FOREGROUND_COLOR));
-    }
-
-    private static int documentBackground() {
-        return ThemeManager.getCurrentTheme().getAppearance() == ThemeAppearance.AMBER_DARK
-                ? Theme.EDITOR_BACKGROUND_COLOR : Theme.FILE_TABLE_BACKGROUND_COLOR;
-    }
-
-    private static String accentColor() {
-        if (ThemeManager.getCurrentTheme().getAppearance() == ThemeAppearance.COMMANDER_CLASSIC) {
-            return "#ffff55";
-        }
-        Color background = ThemeManager.getCurrentColor(documentBackground());
-        return background.getRed() + background.getGreen() + background.getBlue() < 384 ? "#ffbd67" : "#8a4400";
-    }
-
-    private static String loadText(String resource) {
-        try (var stream = AboutDialog.class.getResourceAsStream(resource)) {
-            if (stream != null) {
-                return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-            }
-            LOGGER.warn("About document {} is missing", resource);
-        } catch (IOException e) {
-            LOGGER.warn("Could not read About document {}", resource, e);
-        }
-        return Translator.get("about.document_unavailable", resource.substring(resource.lastIndexOf('/') + 1));
-    }
-
-    private void openWebsite(String url) {
-        try {
-            InformationDialog.showErrorDialogIfNeeded(this, DesktopManager.browse(url));
-        } catch (IOException | UnsupportedOperationException e) {
-            LOGGER.warn("Could not open About link {}", url, e);
-            InformationDialog.showErrorDialog(this, Translator.get("about.website_error", url));
+            var view = (JTextComponent) scroll.getViewport().getView();
+            view.setFont(i == LICENCE_TAB
+                    ? new Font(Font.MONOSPACED, Font.PLAIN, labelFont.getSize()).deriveFont(labelFont.getSize2D())
+                    : labelFont);
+            scroll.setPreferredSize(UiScale.scale(new Dimension(620, 410)));
+            applyDocumentColors(view);
         }
     }
 }

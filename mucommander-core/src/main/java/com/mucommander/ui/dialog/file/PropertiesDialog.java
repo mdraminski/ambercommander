@@ -22,7 +22,7 @@ import com.mucommander.commons.file.protocol.local.LocalFile;
 import com.mucommander.commons.file.util.FileSet;
 import com.mucommander.commons.util.ui.dialog.DialogToolkit;
 import com.mucommander.commons.util.ui.dialog.FocusDialog;
-import com.mucommander.ui.dialog.DarkAquaDialogControls;
+import com.mucommander.ui.dialog.AquaDialogControls;
 import com.mucommander.commons.util.ui.layout.XAlignedComponentPanel;
 import com.mucommander.commons.util.ui.layout.YBoxPanel;
 import com.mucommander.core.desktop.DesktopManager;
@@ -123,7 +123,7 @@ public class PropertiesDialog extends FocusDialog {
         getContentPane().add(content, BorderLayout.CENTER);
         getContentPane().add(DialogToolkit.createOKPanel(okCancelButton, getRootPane(),
                 event -> dispose()), BorderLayout.SOUTH);
-        DarkAquaDialogControls.installOn(getContentPane());
+        AquaDialogControls.installOn(getContentPane());
         setInitialFocusComponent(okCancelButton);
         setMinimumSize(new Dimension(485, 0));
         setMaximumSize(new Dimension(675, 600));

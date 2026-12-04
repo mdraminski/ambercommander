@@ -18,6 +18,7 @@
 package com.mucommander.ui.dialog.pref.general;
 
 import java.awt.Dimension;
+import java.awt.Toolkit;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
@@ -27,6 +28,7 @@ import com.mucommander.ui.action.impl.ShowPreferencesAction;
 import com.mucommander.ui.dialog.pref.PreferencesDialog;
 import com.mucommander.ui.dialog.pref.component.PrefComponent;
 import com.mucommander.ui.main.WindowManager;
+import com.mucommander.ui.theme.UiScale;
 
 /**
  * This is the main preferences dialog that contains all preferences panels organized by tabs.
@@ -107,12 +109,39 @@ public class GeneralPreferencesDialog extends PreferencesDialog {
         addPreferencesPanel(new MailPanel(this),       MAIL_ICON);
         addPreferencesPanel(new MiscPanel(this),       MISC_ICON);
 
-        // Sets the dialog's size.
-        setMinimumSize(MINIMUM_DIALOG_DIMENSION);
-        setMaximumSize(MAXIMUM_DIALOG_DIMENSION);
-
         // Restores the last selected index.
         setActiveTab(lastTabIndex);
+    }
+
+    @Override
+    public void commit() {
+        super.commit();
+        WindowManager.applyUiScale();
+    }
+
+    @Override
+    public void pack() {
+        // Recompute the size limits from the active scale, including when Apply keeps this window open.
+        Dimension minimum = UiScale.scale(MINIMUM_DIALOG_DIMENSION);
+        Dimension maximum = UiScale.scale(MAXIMUM_DIALOG_DIMENSION);
+        var screen = getGraphicsConfiguration();
+        var bounds = screen.getBounds();
+        var insets = Toolkit.getDefaultToolkit().getScreenInsets(screen);
+        maximum.width = Math.min(maximum.width, bounds.width - insets.left - insets.right);
+        maximum.height = Math.min(maximum.height, bounds.height - insets.top - insets.bottom);
+        minimum.width = Math.min(minimum.width, maximum.width);
+        minimum.height = Math.min(minimum.height, maximum.height);
+        setMinimumSize(minimum);
+        setMaximumSize(maximum);
+        super.pack();
+
+        if (isShowing()) {
+            int left = bounds.x + insets.left;
+            int top = bounds.y + insets.top;
+            int x = Math.max(left, Math.min(getX(), bounds.x + bounds.width - insets.right - getWidth()));
+            int y = Math.max(top, Math.min(getY(), bounds.y + bounds.height - insets.bottom - getHeight()));
+            setLocation(x, y);
+        }
     }
 
 

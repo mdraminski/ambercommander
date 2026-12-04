@@ -21,7 +21,7 @@ import com.mucommander.commons.file.AbstractFile;
 import com.mucommander.commons.file.FileFactory;
 import com.mucommander.commons.file.util.FileSet;
 import com.mucommander.core.desktop.DesktopManager;
-import com.mucommander.ui.dialog.DarkAquaDialogControls;
+import com.mucommander.ui.dialog.AquaDialogControls;
 import com.mucommander.ui.main.MainFrame;
 
 /**
@@ -33,7 +33,7 @@ public abstract class AbstractCopyDialog extends TransferDestinationDialog {
 
     public AbstractCopyDialog(MainFrame mainFrame, FileSet files, String title, String labelText, String okText, String errorDialogTitle) {
         super(mainFrame, files, title, labelText, okText, errorDialogTitle, true);
-        DarkAquaDialogControls.installOn(getContentPane());
+        AquaDialogControls.installOn(getContentPane());
     }
 
     /**

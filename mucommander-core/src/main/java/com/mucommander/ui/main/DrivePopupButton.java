@@ -75,6 +75,7 @@ import com.mucommander.ui.event.LocationListener;
 import com.mucommander.ui.icon.CustomFileIconProvider;
 import com.mucommander.ui.icon.FileIcons;
 import com.mucommander.ui.icon.IconManager;
+import com.mucommander.ui.theme.UiScale;
 
 /**
  * <code>DrivePopupButton</code> is a button which, when clicked, pops up a menu with a list of volumes items that be
@@ -153,6 +154,20 @@ public class DrivePopupButton extends PopupButton implements BookmarkListener, C
             setMargin(new Insets(1, 1, 1, 1));
             putClientProperty("JComponent.sizeVariant", "small");
             putClientProperty("JButton.buttonType", "textured");
+        }
+    }
+
+    @Override
+    public void updateUI() {
+        // Restore the delegate's font before applying the current scale.
+        setFont(null);
+        super.updateUI();
+        if (UiScale.isScaled() && "Aqua".equals(UIManager.getLookAndFeel().getID())) {
+            var font = UIManager.getFont("Button.font");
+            if (font != null) {
+                // Aqua's compact control uses an 11-point font even when Button.font has grown.
+                setFont(font.deriveFont((float) UiScale.scale(11)));
+            }
         }
     }
 

@@ -342,6 +342,10 @@ public class Application {
             // Note that Mac OS X already uses the system HTTP proxy, with or without this property being set.
             System.setProperty("java.net.useSystemProxies", "true");
 
+            // Read this before loading the theme, which fills in missing preference values.
+            boolean showSetup = MuConfigurations.getPreferences().getVariable(MuPreference.THEME_TYPE) == null;
+            com.mucommander.ui.theme.UiScale.initialize();
+
             // Install the saved palette before any startup workers construct Swing components.
             try {
                 SwingUtilities.invokeAndWait(com.mucommander.ui.theme.ThemeManager::loadCurrentTheme);
@@ -357,9 +361,6 @@ public class Application {
                         new SplashScreen(RuntimeConstants.VERSION,
                             "Loading preferences..."), SwingUtilities::invokeLater);
             }
-
-            boolean showSetup;
-            showSetup = MuConfigurations.getPreferences().getVariable(MuPreference.THEME_TYPE) == null;
 
             // Configure filesystems
             configureFilesystems();
@@ -515,9 +516,8 @@ public class Application {
 
                 // If no theme is configured in the preferences, ask for an initial theme.
                 if (showSetup) {
-                    SwingUtilities.invokeLater(() -> {
-                        new InitialSetupDialog(WindowManager.getCurrentMainFrame().getJFrame()).showDialog();
-                    });
+                    SwingUtilities.invokeLater(() -> WindowManager.getMainFrames().stream().findFirst()
+                            .ifPresent(frame -> new InitialSetupDialog(frame.getJFrame()).showDialog()));
                 }
             }, "MainFrameInit");
             mainThread.start();

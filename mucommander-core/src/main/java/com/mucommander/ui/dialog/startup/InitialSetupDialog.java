@@ -21,16 +21,18 @@ import com.mucommander.RuntimeConstants;
 import com.mucommander.ui.icon.IconManager;
 
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.Frame;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
-import java.util.Iterator;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.DefaultListCellRenderer;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.UIManager;
 
@@ -38,7 +40,9 @@ import com.mucommander.commons.util.ui.dialog.FocusDialog;
 import com.mucommander.commons.util.ui.layout.YBoxPanel;
 import com.mucommander.conf.MuConfigurations;
 import com.mucommander.conf.MuPreference;
+import com.mucommander.conf.MuPreferences;
 import com.mucommander.translator.Translator;
+import com.mucommander.ui.main.WindowManager;
 import com.mucommander.ui.theme.Theme;
 import com.mucommander.ui.theme.ThemeManager;
 
@@ -55,6 +59,8 @@ public class InitialSetupDialog extends FocusDialog implements ActionListener {
     private JComboBox<Theme> themeComboBox;
     /** Used to select a look and feel. */
     private JComboBox<String> lfComboBox;
+    /** Used to select an icon style. */
+    private JComboBox<String> iconStyleComboBox;
     /** Used to validate the user's choice. */
     private JButton   okButton;
 
@@ -77,22 +83,18 @@ public class InitialSetupDialog extends FocusDialog implements ActionListener {
         tempPanel.add(new JLabel(Translator.get("setup.theme") + ':'));
         themePanel.add(tempPanel);
 
-        // Adds the theme combo box.
-        themeComboBox = new JComboBox<>();
-        Iterator<Theme> themes = ThemeManager.availableThemes(); // All available themes.
-        int index = 0; // Index of the currently analyzed theme.
-        int selectedIndex = 0; // Index of the current theme in the combo box.
-
-        // Adds all themes to the combo box.
-        while (themes.hasNext()) {
-            Theme theme = themes.next();
-            themeComboBox.addItem(theme);
-            if (ThemeManager.isCurrentTheme(theme))
-                selectedIndex = index;
-            index++;
-        }
-        // Selects the current theme.
-        themeComboBox.setSelectedIndex(selectedIndex);
+        var themes = ThemeManager.getAvailableThemes();
+        themes.sort(Theme.DISPLAY_ORDER);
+        themeComboBox = new JComboBox<>(themes);
+        themeComboBox.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index,
+                                                          boolean isSelected, boolean cellHasFocus) {
+                String name = value == null ? "" : ((Theme) value).getDisplayName();
+                return super.getListCellRendererComponent(list, name, index, isSelected, cellHasFocus);
+            }
+        });
+        themeComboBox.setSelectedItem(ThemeManager.getCurrentTheme());
         themeComboBox.addActionListener(this);
         themePanel.add(themeComboBox);
 
@@ -117,7 +119,7 @@ public class InitialSetupDialog extends FocusDialog implements ActionListener {
         // Initializes the L&F combo box.
         lfComboBox = new JComboBox<>();
         lfInfo = UIManager.getInstalledLookAndFeels();
-        String preferred = MuConfigurations.getPreferences().getVariable(MuPreference.LOOK_AND_FEEL);
+        String preferred = WindowManager.getPreferredLookAndFeel();
         int selectedIndex = 0;
         lfComboBox.addItem(Translator.get("prefs_dialog.theme_default_look_and_feel"));
         for (int i = 0; i < lfInfo.length; i++) {
@@ -131,6 +133,24 @@ public class InitialSetupDialog extends FocusDialog implements ActionListener {
         lfPanel.add(lfComboBox);
 
         return lfPanel;
+    }
+
+    private JPanel createIconStylePanel() {
+        String title = Translator.get("prefs_dialog.icon_style");
+        var panel = new YBoxPanel();
+        panel.setAlignmentX(LEFT_ALIGNMENT);
+        panel.setBorder(BorderFactory.createTitledBorder(title));
+
+        iconStyleComboBox = new JComboBox<>(new String[] {
+                Translator.get("prefs_dialog.icons_flat"), Translator.get("prefs_dialog.icons_colorful")
+        });
+        iconStyleComboBox.getAccessibleContext().setAccessibleName(title);
+        boolean colorful = MuConfigurations.getPreferences().getVariable(
+                MuPreference.COLORFUL_ICONS, MuPreferences.DEFAULT_COLORFUL_ICONS);
+        iconStyleComboBox.setSelectedIndex(colorful ? 1 : 0);
+        iconStyleComboBox.addActionListener(this);
+        panel.add(iconStyleComboBox);
+        return panel;
     }
 
     /**
@@ -153,6 +173,8 @@ public class InitialSetupDialog extends FocusDialog implements ActionListener {
         mainPanel.add(createThemePanel());
         mainPanel.addSpace(10);
         mainPanel.add(createLookAndFeelPanel());
+        mainPanel.addSpace(10);
+        mainPanel.add(createIconStylePanel());
         mainPanel.addSpace(10);
 
         okPanel = new JPanel();
@@ -182,7 +204,13 @@ public class InitialSetupDialog extends FocusDialog implements ActionListener {
 
     private String getSelectedLookAndFeel() {
         int index = lfComboBox.getSelectedIndex();
-        return index > 0 ? lfInfo[index - 1].getClassName() : null;
+        return index > 0 ? lfInfo[index - 1].getClassName() : MuPreferences.THEME_DEFAULT_LOOK_AND_FEEL;
+    }
+
+    private void applyIconStyle() {
+        boolean colorful = iconStyleComboBox.getSelectedIndex() == 1;
+        MuConfigurations.getPreferences().setVariable(MuPreference.COLORFUL_ICONS, colorful);
+        IconManager.setColorfulIcons(colorful);
     }
 
     // - ActionListener code -------------------------------------------------------------
@@ -192,9 +220,12 @@ public class InitialSetupDialog extends FocusDialog implements ActionListener {
             ThemeManager.setCurrentTheme((Theme)themeComboBox.getSelectedItem());
         else if(e.getSource() == lfComboBox)
             MuConfigurations.getPreferences().setVariable(MuPreference.LOOK_AND_FEEL, getSelectedLookAndFeel());
+        else if(e.getSource() == iconStyleComboBox)
+            applyIconStyle();
         else if(e.getSource() == okButton) {
             ThemeManager.setCurrentTheme((Theme)themeComboBox.getSelectedItem());
             MuConfigurations.getPreferences().setVariable(MuPreference.LOOK_AND_FEEL, getSelectedLookAndFeel());
+            applyIconStyle();
             dispose();
         }
     }

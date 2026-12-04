@@ -4,7 +4,7 @@
 
 AmberCommander is a dual-pane file manager for macOS, Windows, and Linux, with development focused on macOS. It builds on [muCommander](https://github.com/mucommander/mucommander), brings back selected [trolCommander](https://github.com/trol73/mucommander) features, and adds tools for previewing, comparing, and organizing files.
 
-[Website](https://mdraminski.github.io/ambercommander/) · [Releases](https://github.com/mdraminski/ambercommander/releases) · [User Guide](docs/USER_GUIDE.md) · [Changelog](CHANGELOG.md) · [Issue tracker](https://github.com/mdraminski/ambercommander/issues)
+[Project Website](https://ambercommander.eu/) · [Website Mirror](https://mdraminski.github.io/ambercommander-mirror/) · [Source on GitHub](https://github.com/mdraminski/ambercommander) · [Releases](https://github.com/mdraminski/ambercommander/releases) · [User Guide](docs/USER_GUIDE.md) · [Changelog](CHANGELOG.md) · [Issue tracker](https://github.com/mdraminski/ambercommander/issues)
 
 ## Project Origins
 

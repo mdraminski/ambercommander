@@ -153,8 +153,16 @@ public class IconManager {
         colorfulIcons = colorful;
         SwingUtilities.invokeLater(() -> {
             for (Window window : Window.getWindows()) {
-                if (window instanceof JFrame && ((JFrame) window).getJMenuBar() != null) {
-                    refreshMenuImages(((JFrame) window).getJMenuBar());
+                // A window can be registered before its Swing components are initialized.
+                if (!window.isDisplayable()) {
+                    continue;
+                }
+                if (window instanceof JFrame) {
+                    var rootPane = ((JFrame) window).getRootPane();
+                    var menuBar = rootPane == null ? null : rootPane.getJMenuBar();
+                    if (menuBar != null) {
+                        refreshMenuImages(menuBar);
+                    }
                 }
                 window.repaint();
             }
@@ -201,7 +209,7 @@ public class IconManager {
         }
 
         ImageIcon icon = new ImageIcon(resourceURL);
-        return scaleFactor==1.0f?icon:getScaledIcon(icon, scaleFactor);
+        return getScaledIcon(icon, scaleFactor);
     }
 
     /**
@@ -290,7 +298,7 @@ public class IconManager {
         if(icon==null)
             return null;
 
-        return scaleFactor==1.0f?icon:getScaledIcon(icon, scaleFactor);
+        return getScaledIcon(icon, scaleFactor);
     }
 
 

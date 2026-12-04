@@ -17,69 +17,44 @@
 
 package com.mucommander.ui.action.impl;
 
-import java.beans.PropertyChangeEvent;
-import java.beans.PropertyChangeListener;
+import java.awt.Dialog;
+import java.awt.KeyboardFocusManager;
 import java.util.Map;
 
 import com.mucommander.desktop.ActionType;
 import com.mucommander.ui.action.AbstractActionDescriptor;
 import com.mucommander.ui.action.ActionCategory;
+import com.mucommander.ui.action.ActionDescriptor;
+import com.mucommander.ui.action.MuAction;
+import com.mucommander.ui.dialog.about.UserGuideDialog;
 import com.mucommander.ui.main.MainFrame;
 
-/**
- * Opens the AmberCommander User Guide in the system's default browser. The {@link #TOPIC_PROPERTY_KEY}
- * property allows to specify a specific documentation topic which the browser will be sent to. If it is not defined,
- * the base documentation URL will be opened.
- *
- * @author Maxence Bernard
- */
-public class GoToDocumentationAction extends OpenURLInBrowserAction implements PropertyChangeListener {
+/** Opens the User Guide bundled with AmberCommander, optionally at a section. */
+public class GoToDocumentationAction extends MuAction {
+    public static final String TOPIC_PROPERTY_KEY = "topic";
 
-    /** Key to the topic property */
-    public final static String TOPIC_PROPERTY_KEY = "topic";
-
-    public GoToDocumentationAction(MainFrame mainFrame, Map<String,Object> properties) {
+    public GoToDocumentationAction(MainFrame mainFrame, Map<String, Object> properties) {
         super(mainFrame, properties);
-
         setIcon(getStandardIcon());
-
-        // Set the URL
-        updateURL();
-
-        // Listen to changes made to the topic property
-        addPropertyChangeListener(this);
     }
 
-    /**
-     * Sets the URL to sent the browser to, using the base URL defined in the runtime constants and
-     * the optional topic defined in the {@link #TOPIC_PROPERTY_KEY}. The URL is stored in the {@link #URL_PROPERTY_KEY}
-     * property.
-     */
-    private void updateURL() {
-        String url = com.mucommander.RuntimeConstants.DOCUMENTATION_URL;
-        String topic = (String)getValue(TOPIC_PROPERTY_KEY);
-
-        if (topic != null && !topic.isEmpty())
-            url += "#" + topic;
-
-        putValue(URL_PROPERTY_KEY, url);
+    @Override
+    public void performAction() {
+        var activeWindow = KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow();
+        UserGuideDialog.open(activeWindow instanceof Dialog ? activeWindow : mainFrame.getJFrame(),
+                (String) getValue(TOPIC_PROPERTY_KEY));
     }
 
-
-    ///////////////////////////////////////////
-    // PropertyChangeListener implementation //
-    ///////////////////////////////////////////
-
-    public void propertyChange(PropertyChangeEvent propertyChangeEvent) {
-
-        if(propertyChangeEvent.getPropertyName().equals(TOPIC_PROPERTY_KEY)) {
-            updateURL();
-        }
+    @Override
+    public ActionDescriptor getDescriptor() {
+        return new Descriptor();
     }
-    
+
     public static class Descriptor extends AbstractActionDescriptor {
-		public String getId() { return ActionType.GoToDocumentation.getId(); }
+        @Override
+        public String getId() { return ActionType.GoToDocumentation.getId(); }
 
-		public ActionCategory getCategory() { return ActionCategory.MISC; }
+        @Override
+        public ActionCategory getCategory() { return ActionCategory.MISC; }
     }
 }

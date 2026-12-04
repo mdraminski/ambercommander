@@ -25,9 +25,10 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.text.ParseException;
 import java.util.Arrays;
 import java.util.Comparator;
-import java.util.Iterator;
+import java.util.List;
 import java.util.Objects;
 import java.util.Vector;
 
@@ -37,11 +38,17 @@ import javax.swing.DefaultListCellRenderer;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JFileChooser;
+import javax.swing.JFormattedTextField;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
+import javax.swing.JSpinner;
 import javax.swing.UIManager;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.plaf.basic.BasicComboBoxRenderer;
+import javax.swing.text.DefaultFormatter;
+import javax.swing.text.DefaultFormatterFactory;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,6 +57,7 @@ import com.mucommander.commons.file.AbstractFile;
 import com.mucommander.commons.file.FileFactory;
 import com.mucommander.commons.util.ui.layout.ProportionalGridPanel;
 import com.mucommander.commons.util.ui.layout.YBoxPanel;
+import com.mucommander.commons.conf.ConfigurationException;
 import com.mucommander.conf.MuConfigurations;
 import com.mucommander.conf.MuPreference;
 import com.mucommander.conf.MuPreferences;
@@ -68,6 +76,7 @@ import com.mucommander.ui.dialog.pref.PreferencesDialog;
 import com.mucommander.ui.dialog.pref.PreferencesPanel;
 import com.mucommander.ui.dialog.pref.component.PrefCheckBox;
 import com.mucommander.ui.dialog.pref.component.PrefComboBox;
+import com.mucommander.ui.dialog.pref.component.PrefSpinner;
 import com.mucommander.ui.dialog.pref.theme.ThemeEditorDialog;
 import com.mucommander.ui.icon.FileIcons;
 import com.mucommander.ui.icon.IconManager;
@@ -76,6 +85,7 @@ import com.mucommander.ui.main.WindowManager;
 import com.mucommander.ui.theme.Theme;
 import com.mucommander.ui.theme.Theme.ThemeType;
 import com.mucommander.ui.theme.ThemeManager;
+import com.mucommander.ui.theme.UiScale;
 
 /**
  * 'Appearance' preferences panel.
@@ -115,6 +125,7 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
     private PrefComboBox<StatusBarClockMode> statusBarClockComboBox;
     private PrefComboBox<Boolean> statusBarTimeFormatComboBox;
     private PrefComboBox<String> lookAndFeelComboBox;
+    private PrefSpinner uiScaleSpinner;
     /**
      * All available look&feels.
      */
@@ -142,23 +153,17 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
     /**
      * Displays the list of available sizes for toolbar icons.
      */
-    private PrefComboBox<String> toolbarIconsSizeComboBox;
+    private PrefComboBox<Float> toolbarIconsSizeComboBox;
     /**
      * Displays the list of available sizes for command bar icons.
      */
-    private PrefComboBox<String> commandBarIconsSizeComboBox;
+    private PrefComboBox<Float> commandBarIconsSizeComboBox;
     /**
      * Displays the list of available sizes for file icons.
      */
-    private PrefComboBox<String> fileIconsSizeComboBox;
-    /**
-     * All icon sizes label.
-     */
-    private final static String ICON_SIZES[] = {"100%", "125%", "150%", "175%", "200%", "300%"};
-    /**
-     * All icon sizes scale factors.
-     */
-    private final static float ICON_SCALE_FACTORS[] = {1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 3.0f};
+    private PrefComboBox<Float> fileIconsSizeComboBox;
+    private static final List<Integer> ICON_SIZES = List.of(16, 20, 24, 28, 32, 36);
+    private static final float BASE_ICON_SIZE = 16f;
 
 
     // - Icons ---------------------------------------------------------------------------
@@ -369,7 +374,7 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
 
         // Populates the combo box.
         int currentIndex = -1;
-        String currentName = MuConfigurations.getPreferences().getVariable(MuPreference.LOOK_AND_FEEL);
+        String currentName = WindowManager.getPreferredLookAndFeel();
         for (int i = 0; i < lookAndFeels.length; i++) {
             // Looks for the currently selected look&feel.
             if (Objects.equals(lookAndFeels[i].getClassName(), currentName))
@@ -405,7 +410,7 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
                     return false;
 
                 return !Objects.equals(lookAndFeels[selectedIndex].getClassName(),
-                        MuConfigurations.getPreferences().getVariable(MuPreference.LOOK_AND_FEEL));
+                        WindowManager.getPreferredLookAndFeel());
             }
         };
         lookAndFeelComboBox.setRenderer(new BasicComboBoxRenderer() {
@@ -447,7 +452,61 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
         flowPanel.add(new JLabel(dial = new SpinningDial()));
         lnfPanel.add(flowPanel);
 
+        uiScaleSpinner = createUiScaleSpinner();
+        var scaleRow = new JPanel(new FlowLayout(FlowLayout.LEADING));
+        var scaleLabel = new JLabel(Translator.get("prefs_dialog.ui_scale"));
+        scaleLabel.setLabelFor(uiScaleSpinner);
+        scaleRow.add(scaleLabel);
+        scaleRow.add(uiScaleSpinner);
+        scaleRow.add(new JLabel("%"));
+        lnfPanel.add(scaleRow);
+
         return lnfPanel;
+    }
+
+    private PrefSpinner createUiScaleSpinner() {
+        var spinner = new PrefSpinner(UiScale.MIN_PERCENTAGE, UiScale.MAX_PERCENTAGE, 5, UiScale::getConfiguredPercentage) {
+            @Override
+            public boolean hasChanged() {
+                var field = ((JSpinner.DefaultEditor) getEditor()).getTextField();
+                return !field.getText().equals(Integer.toString(UiScale.getConfiguredPercentage()));
+            }
+        };
+        var field = ((JSpinner.DefaultEditor) spinner.getEditor()).getTextField();
+        field.setColumns(3);
+        field.setFocusLostBehavior(JFormattedTextField.PERSIST);
+        var formatter = new DefaultFormatter() {
+            @Override
+            public Object stringToValue(String text) throws ParseException {
+                String number = text.strip();
+                if (number.endsWith("%")) {
+                    number = number.substring(0, number.length() - 1).stripTrailing();
+                }
+                try {
+                    int value = Integer.parseInt(number);
+                    if (UiScale.isValidPercentage(value)) {
+                        return value;
+                    }
+                } catch (NumberFormatException e) {
+                    throw new ParseException(text, 0);
+                }
+                throw new ParseException(text, 0);
+            }
+        };
+        formatter.setOverwriteMode(false);
+        field.setFormatterFactory(new DefaultFormatterFactory(formatter));
+        // A pending edit has to enable Apply and OK before the spinner model is committed.
+        field.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent event) { parent.componentChanged(spinner); }
+
+            @Override
+            public void removeUpdate(DocumentEvent event) { parent.componentChanged(spinner); }
+
+            @Override
+            public void changedUpdate(DocumentEvent event) {}
+        });
+        return spinner;
     }
 
     /**
@@ -472,14 +531,23 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
         gridPanel.add(iconStyleLabel);
         gridPanel.add(iconStyleComboBox);
 
-        gridPanel.add(new JLabel(Translator.get("prefs_dialog.toolbar_icons")));
-        gridPanel.add(toolbarIconsSizeComboBox = createIconSizeCombo(MuPreference.TOOLBAR_ICON_SCALE, MuPreferences.DEFAULT_TOOLBAR_ICON_SCALE));
+        toolbarIconsSizeComboBox = createIconSizeCombo(MuPreference.TOOLBAR_ICON_SCALE, MuPreferences.DEFAULT_TOOLBAR_ICON_SCALE);
+        var toolbarSizeLabel = new JLabel(Translator.get("prefs_dialog.toolbar_icons"));
+        toolbarSizeLabel.setLabelFor(toolbarIconsSizeComboBox);
+        gridPanel.add(toolbarSizeLabel);
+        gridPanel.add(toolbarIconsSizeComboBox);
 
-        gridPanel.add(new JLabel(Translator.get("prefs_dialog.command_bar_icons")));
-        gridPanel.add(commandBarIconsSizeComboBox = createIconSizeCombo(MuPreference.COMMAND_BAR_ICON_SCALE, MuPreferences.DEFAULT_COMMAND_BAR_ICON_SCALE));
+        commandBarIconsSizeComboBox = createIconSizeCombo(MuPreference.COMMAND_BAR_ICON_SCALE, MuPreferences.DEFAULT_COMMAND_BAR_ICON_SCALE);
+        var commandBarSizeLabel = new JLabel(Translator.get("prefs_dialog.command_bar_icons"));
+        commandBarSizeLabel.setLabelFor(commandBarIconsSizeComboBox);
+        gridPanel.add(commandBarSizeLabel);
+        gridPanel.add(commandBarIconsSizeComboBox);
 
-        gridPanel.add(new JLabel(Translator.get("prefs_dialog.file_icons")));
-        gridPanel.add(fileIconsSizeComboBox = createIconSizeCombo(MuPreference.TABLE_ICON_SCALE, MuPreferences.DEFAULT_TABLE_ICON_SCALE));
+        fileIconsSizeComboBox = createIconSizeCombo(MuPreference.TABLE_ICON_SCALE, MuPreferences.DEFAULT_TABLE_ICON_SCALE);
+        var fileSizeLabel = new JLabel(Translator.get("prefs_dialog.file_icons"));
+        fileSizeLabel.setLabelFor(fileIconsSizeComboBox);
+        gridPanel.add(fileSizeLabel);
+        gridPanel.add(fileIconsSizeComboBox);
 
         JPanel flowPanel = new JPanel(new FlowLayout(FlowLayout.LEADING));
         flowPanel.setBorder(BorderFactory.createTitledBorder(Translator.get("prefs_dialog.icons_group")));
@@ -527,16 +595,16 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
         themeComboBox.setRenderer(new BasicComboBoxRenderer() {
             @Override
             public Component getListCellRendererComponent(JList list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
-                JLabel label;
-                Theme theme;
-
-                label = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-                theme = (Theme) value;
+                JLabel label = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                if (value == null)
+                    return label;
+                Theme theme = (Theme) value;
+                String name = theme.getDisplayName();
 
                 if (ThemeManager.isCurrentTheme(theme))
-                    label.setText(theme.getName() + " (" + Translator.get("theme.current") + ")");
+                    label.setText(name + " (" + Translator.get("theme.current") + ")");
                 else
-                    label.setText(theme.getName());
+                    label.setText(name);
 
                 if (theme.getType() != ThemeType.CUSTOM_THEME)
                     label.setIcon(lockIcon);
@@ -568,14 +636,12 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
     }
 
     private void populateThemes(Theme currentTheme) {
-        Iterator<Theme> themes;
-
         ignoreComboChanges = true;
 
         themeComboBox.removeAllItems();
-        themes = ThemeManager.availableThemes();
-        while (themes.hasNext())
-            themeComboBox.addItem(themes.next());
+        var themes = ThemeManager.getAvailableThemes();
+        themes.sort(Theme.DISPLAY_ORDER);
+        themes.forEach(themeComboBox::addItem);
 
         ignoreComboChanges = false;
 
@@ -640,30 +706,41 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
      * with allowed choices, and the current configuration value is selected.
      *
      * @param preference   the name of the configuration variable that contains the icon scale factor
-     * @param defaultValue the default value for the icon scale factor if the configuration variable has no value
+     * @param defaultScale the default icon scale factor if the configuration variable has no value
      * @return a combo box that allows to choose a size for a certain type of icon
      */
-    private PrefComboBox<String> createIconSizeCombo(final MuPreference preference, float defaultValue) {
-        PrefComboBox<String> iconSizeCombo = new PrefComboBox() {
+    private PrefComboBox<Float> createIconSizeCombo(MuPreference preference, float defaultScale) {
+        var preferences = MuConfigurations.getPreferences();
+        PrefComboBox<Float> iconSizeCombo = new PrefComboBox<Float>() {
+            @Override
             public boolean hasChanged() {
-                return !String.valueOf(ICON_SCALE_FACTORS[getSelectedIndex()]).equals(
-                        MuConfigurations.getPreferences().getVariable(preference));
+                return !Objects.equals(getSelectedItem(), preferences.getVariable(preference, defaultScale));
             }
         };
-
-        for (String iconSize : ICON_SIZES)
-            iconSizeCombo.addItem(iconSize);
-
-        float scaleFactor = MuConfigurations.getPreferences().getVariable(preference, defaultValue);
-        int index = 0;
-        for (int i = 0; i < ICON_SCALE_FACTORS.length; i++) {
-            if (scaleFactor == ICON_SCALE_FACTORS[i]) {
-                index = i;
-                break;
-            }
+        for (int pixels : ICON_SIZES) {
+            iconSizeCombo.addItem(pixels / BASE_ICON_SIZE);
         }
-        iconSizeCombo.setSelectedIndex(index);
 
+        float configuredScale = preferences.getVariable(preference, defaultScale);
+        float savedScale = Float.isFinite(configuredScale) && configuredScale >= 1f ? configuredScale : defaultScale;
+        if (ICON_SIZES.stream().noneMatch(pixels -> pixels / BASE_ICON_SIZE == savedScale)) {
+            // Profile values from older versions (including 300%) may fall outside the new presets.
+            iconSizeCombo.addItem(savedScale);
+        }
+        iconSizeCombo.setSelectedItem(savedScale);
+        iconSizeCombo.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index,
+                                                          boolean isSelected, boolean cellHasFocus) {
+                String label = "";
+                if (value != null) {
+                    int pixels = Math.round((Float) value * BASE_ICON_SIZE);
+                    String key = value.equals(defaultScale) ? "prefs_dialog.icon_size_default" : "prefs_dialog.icon_size_pixels";
+                    label = Translator.get(key, Integer.toString(pixels));
+                }
+                return super.getListCellRendererComponent(list, label, index, isSelected, cellHasFocus);
+            }
+        });
         return iconSizeCombo;
     }
 
@@ -671,6 +748,20 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
     ///////////////////////
     // PrefPanel methods //
     ///////////////////////
+    @Override
+    protected boolean checkCommit() {
+        try {
+            uiScaleSpinner.commitEdit();
+            return true;
+        } catch (ParseException e) {
+            InformationDialog.showWarningDialog(this, Translator.get("prefs_dialog.ui_scale_invalid"));
+            var field = ((JSpinner.DefaultEditor) uiScaleSpinner.getEditor()).getTextField();
+            field.requestFocusInWindow();
+            field.selectAll();
+            return false;
+        }
+    }
+
     @Override
     protected void commit() {
         // Look and Feel
@@ -698,19 +789,19 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
                     statusBarTimeFormatComboBox.getSelectedItem().booleanValue());
         }
 
-        // Set ToolBar's icon size
-        float scaleFactor = ICON_SCALE_FACTORS[toolbarIconsSizeComboBox.getSelectedIndex()];
-        MuConfigurations.getPreferences().setVariable(MuPreference.TOOLBAR_ICON_SCALE, scaleFactor);
-
-        // Set CommandBar's icon size
-        scaleFactor = ICON_SCALE_FACTORS[commandBarIconsSizeComboBox.getSelectedIndex()];
-        MuConfigurations.getPreferences().setVariable(MuPreference.COMMAND_BAR_ICON_SCALE, scaleFactor);
-
-        // Set file icon size
-        scaleFactor = ICON_SCALE_FACTORS[fileIconsSizeComboBox.getSelectedIndex()];
-        // Set scale factor in FileIcons first so that it has the new value when ConfigurationListener instances call it
-        FileIcons.setScaleFactor(scaleFactor);
-        MuConfigurations.getPreferences().setVariable(MuPreference.TABLE_ICON_SCALE, scaleFactor);
+        var preferences = MuConfigurations.getPreferences();
+        if (toolbarIconsSizeComboBox.hasChanged()) {
+            preferences.setVariable(MuPreference.TOOLBAR_ICON_SCALE, toolbarIconsSizeComboBox.getSelectedItem().floatValue());
+        }
+        if (commandBarIconsSizeComboBox.hasChanged()) {
+            preferences.setVariable(MuPreference.COMMAND_BAR_ICON_SCALE, commandBarIconsSizeComboBox.getSelectedItem().floatValue());
+        }
+        if (fileIconsSizeComboBox.hasChanged()) {
+            float scaleFactor = fileIconsSizeComboBox.getSelectedItem();
+            // The file table reads the icon dimensions when the preference change is delivered.
+            FileIcons.setScaleFactor(scaleFactor);
+            preferences.setVariable(MuPreference.TABLE_ICON_SCALE, scaleFactor);
+        }
 
         // Sets the current theme.
         if (!ThemeManager.isCurrentTheme((Theme) themeComboBox.getSelectedItem())) {
@@ -737,6 +828,20 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
         }
         FileIcons.setSystemIconsPolicy(systemIconsPolicy);
         MuConfigurations.getPreferences().setVariable(MuPreference.USE_SYSTEM_FILE_ICONS, systemIconsPolicy.toString());
+
+        if (!uiScaleSpinner.getValue().equals(UiScale.getConfiguredPercentage())) {
+            String previousScale = preferences.getVariable(MuPreference.UI_SCALE);
+            preferences.setVariable(MuPreference.UI_SCALE, (Integer) uiScaleSpinner.getValue());
+            try {
+                MuConfigurations.savePreferences();
+            } catch (IOException | ConfigurationException e) {
+                preferences.setVariable(MuPreference.UI_SCALE, previousScale);
+                uiScaleSpinner.setValue(UiScale.getConfiguredPercentage());
+                LOGGER.warn("Could not save UI scale", e);
+                InformationDialog.showErrorDialog(this, Translator.get("write_error"),
+                        Translator.get("cannot_write_file", "preferences.xml"));
+            }
+        }
     }
 
 
@@ -762,7 +867,8 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
         UIManager.LookAndFeelInfo[] installed = UIManager.getInstalledLookAndFeels();
         Arrays.sort(installed, Comparator.comparing(UIManager.LookAndFeelInfo::getName));
         lookAndFeels = new UIManager.LookAndFeelInfo[installed.length + 1];
-        lookAndFeels[0] = new UIManager.LookAndFeelInfo(Translator.get("prefs_dialog.theme_default_look_and_feel"), null);
+        lookAndFeels[0] = new UIManager.LookAndFeelInfo(Translator.get("prefs_dialog.theme_default_look_and_feel"),
+                MuPreferences.THEME_DEFAULT_LOOK_AND_FEEL);
         System.arraycopy(installed, 0, lookAndFeels, 1, installed.length);
     }
 
@@ -1112,7 +1218,7 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
 
         count = themeComboBox.getItemCount();
         for (i = 0; i < count; i++) {
-            if (((Theme) themeComboBox.getItemAt(i)).getName().compareTo(theme.getName()) >= 0) {
+            if (Theme.DISPLAY_ORDER.compare(themeComboBox.getItemAt(i), theme) >= 0) {
                 themeComboBox.insertItemAt(theme, i);
                 break;
             }

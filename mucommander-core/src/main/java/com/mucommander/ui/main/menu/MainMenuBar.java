@@ -22,6 +22,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.util.Hashtable;
 import java.util.Iterator;
+import java.util.Map;
 import java.util.WeakHashMap;
 
 import javax.swing.AbstractAction;
@@ -34,6 +35,7 @@ import javax.swing.JSeparator;
 import javax.swing.event.MenuEvent;
 import javax.swing.event.MenuListener;
 
+import com.mucommander.RuntimeConstants;
 import com.mucommander.bookmark.BookmarkManager;
 import com.mucommander.commons.file.AbstractFile;
 import com.mucommander.commons.file.protocol.local.LocalFile;
@@ -52,6 +54,8 @@ import com.mucommander.ui.action.ActionManager;
 import com.mucommander.ui.action.ActionParameters;
 import com.mucommander.ui.action.MuAction;
 import com.mucommander.ui.action.impl.OpenLocationAction;
+import com.mucommander.ui.action.impl.OpenURLInBrowserAction;
+import com.mucommander.ui.icon.IconManager;
 import com.mucommander.ui.action.impl.RecallWindowAction;
 import com.mucommander.ui.dialog.InformationDialog;
 import com.mucommander.ui.dialog.pref.theme.ThemeEditorDialog;
@@ -394,7 +398,12 @@ public class MainMenuBar extends JMenuBar implements ActionListener, MenuListene
         boolean canBrowse = DesktopManager.canBrowse();
         if (canBrowse) {
             helpMenu.add(new JSeparator());
-            MenuToolkit.addMenuItem(helpMenu, ActionManager.getActionInstance(ActionType.GoToWebsite, mainFrame), menuItemMnemonicHelper);
+            MenuToolkit.addMenuItem(helpMenu,
+                    ActionManager.getActionInstance(ActionType.GoToWebsite, mainFrame), menuItemMnemonicHelper);
+            addHelpLink(helpMenu, "about.website_mirror", RuntimeConstants.WEBSITE_MIRROR_URL,
+                    "WebsiteMirror.svg", menuItemMnemonicHelper);
+            addHelpLink(helpMenu, "about.source_on_github", RuntimeConstants.GITHUB_URL,
+                    "SourceOnGitHub.svg", menuItemMnemonicHelper);
             MenuToolkit.addMenuItem(helpMenu, ActionManager.getActionInstance(ActionType.GoToForums, mainFrame), menuItemMnemonicHelper);
         }
 
@@ -418,6 +427,14 @@ public class MainMenuBar extends JMenuBar implements ActionListener, MenuListene
         add(helpMenu);
     }
 
+
+    private void addHelpLink(JMenu menu, String labelKey, String url, String iconName, MnemonicHelper mnemonicHelper) {
+        var action = new OpenURLInBrowserAction(mainFrame, Map.of());
+        action.setLabel(Translator.get(labelKey));
+        action.putValue(OpenURLInBrowserAction.URL_PROPERTY_KEY, url);
+        action.putValue(MenuToolkit.MENU_ICON_KEY, IconManager.getSvgIcon(IconManager.ACTION_ICON_SET, iconName, 16));
+        MenuToolkit.addMenuItem(menu, action, mnemonicHelper);
+    }
 
     ///////////////////////////
     // ActionListener method //

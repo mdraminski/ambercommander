@@ -19,6 +19,7 @@ package com.mucommander.ui.theme;
 
 import java.awt.Color;
 import java.awt.Font;
+import java.util.Comparator;
 import java.util.WeakHashMap;
 
 import com.mucommander.translator.Translator;
@@ -27,6 +28,9 @@ import com.mucommander.translator.Translator;
  * @author Nicolas Rinaudo
  */
 public class Theme extends ThemeData {
+    public static final Comparator<Theme> DISPLAY_ORDER = Comparator.comparingInt(Theme::displayPriority)
+            .thenComparing(Theme::getDisplayName);
+
     public enum ThemeType {
         /** Describes the user defined theme. */
         USER_THEME,
@@ -125,6 +129,27 @@ public class Theme extends ThemeData {
      * @return the theme's name.
      */
     public String getName() {return name;}
+
+    /** Returns the label for theme selectors. The stored theme name remains unchanged. */
+    public String getDisplayName() {
+        switch (type) {
+            case CUSTOM_THEME: return name;
+            case USER_THEME: return Translator.get("theme.custom_theme_display");
+            default: return "Native".equals(name) ? "NativeMu" : name.replace(" ", "");
+        }
+    }
+
+    private int displayPriority() {
+        if (type == ThemeType.PREDEFINED_THEME) {
+            switch (name) {
+                case "Amber Light": return 0;
+                case "Amber Dark": return 1;
+                case "Commander Classic": return 2;
+                default: break;
+            }
+        }
+        return 3;
+    }
 
 
 

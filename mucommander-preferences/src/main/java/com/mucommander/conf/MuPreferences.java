@@ -81,6 +81,10 @@ public class MuPreferences implements MuPreferencesAPI {
     public static final boolean DEFAULT_SHOW_KEYBOARD_HINTS       = true;
     /** Look and feel used by muCommander. */
     public static final String  LOOK_AND_FEEL                     = "lookAndFeel";
+    public static final String  UI_SCALE                          = "uiScale";
+    public static final int     DEFAULT_UI_SCALE                  = 100;
+    /** Stored selection for the look and feel provided by the current theme. */
+    public static final String  THEME_DEFAULT_LOOK_AND_FEEL       = "theme-default";
     /** All registered custom Look and feels. */
     public static final String  CUSTOM_LOOK_AND_FEELS             = "custom_look_and_feels";
     /** Separator used to tokenise the custom look and feels variable. */
@@ -182,7 +186,7 @@ public class MuPreferences implements MuPreferencesAPI {
     public static final boolean DEFAULT_SHOW_DISK_USAGE            = true;
     public static final String STATUS_BAR_CLOCK                    = STATUS_BAR_SECTION + ".clock";
     public static final String STATUS_BAR_CLOCK_24_HOUR             = STATUS_BAR_SECTION + ".clock_24_hour";
-    public static final boolean DEFAULT_STATUS_BAR_CLOCK_24_HOUR    = true;
+    public static final boolean DEFAULT_STATUS_BAR_CLOCK_24_HOUR    = false;
 
 
 
@@ -348,7 +352,7 @@ public class MuPreferences implements MuPreferencesAPI {
     /** Name of the current theme. */
     public static final String THEME_NAME                         = THEME_SECTION + '.' + "path";
     /** Default current theme name. */
-    public static final String DEFAULT_THEME_NAME                 = "Native";
+    public static final String DEFAULT_THEME_NAME                 = "Amber Light";
 
 
 
@@ -400,7 +404,7 @@ public class MuPreferences implements MuPreferencesAPI {
 
     // - Instance fields -----------------------------------------------------
     // -----------------------------------------------------------------------
-    private Configuration configuration;
+    private final Configuration configuration;
 
     private String configurationVersion;
 
@@ -438,10 +442,10 @@ public class MuPreferences implements MuPreferencesAPI {
      * @throws IOException            if an I/O error occurs.
      * @throws ConfigurationException if a CONFIGURATION related error occurs.
      */
-    void write() throws IOException, ConfigurationException {
-        // Clear the configuration before saving to drop preferences which are unused anymore
+    synchronized void write() throws IOException, ConfigurationException {
+        // Filter obsolete preferences from the file while keeping the live configuration and its listeners.
         Configuration conf = new Configuration(
-                MuPreferencesFile.getPreferencesFile(),
+                configuration.getSource(),
                 () -> new XmlConfigurationReader(),
                 out -> new XmlConfigurationWriter(out, ROOT_ELEMENT));
 
@@ -453,9 +457,7 @@ public class MuPreferences implements MuPreferencesAPI {
             conf.removeVariable(USE_SCREEN_MENU_BAR);
         }
 
-        configuration = conf;
-
-        configuration.write();
+        conf.write();
     }
 
     // - Configuration listening -----------------------------------------------

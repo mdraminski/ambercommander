@@ -47,14 +47,14 @@ public class RuntimeConstants {
     // -----------------------------------------------------------------------------------------------------------------
     /** GitHub repository for AmberCommander. */
     public static final String GITHUB_URL = "https://github.com/mdraminski/ambercommander";
-    /** Project page, including AmberCommander's README. */
-    public static final String HOMEPAGE_URL = GITHUB_URL;
+    /** Public AmberCommander website. */
+    public static final String HOMEPAGE_URL = "https://ambercommander.eu/";
+    /** Independent GitHub Pages mirror of the project website. */
+    public static final String WEBSITE_MIRROR_URL = "https://mdraminski.github.io/ambercommander-mirror/";
     /** URL of the AmberCommander issue tracker. */
     public static final String ISSUES_URL = GITHUB_URL + "/issues";
     /** URL at which to file a new bug. */
     public static final String REPORT_BUG_URL = ISSUES_URL + "/new";
-    /** Documentation URL. */
-    public static final String DOCUMENTATION_URL = GITHUB_URL + "/blob/HEAD/docs/USER_GUIDE.md";
 
     // - Misc. ---------------------------------------------------------------------------------------------------------
     // -----------------------------------------------------------------------------------------------------------------

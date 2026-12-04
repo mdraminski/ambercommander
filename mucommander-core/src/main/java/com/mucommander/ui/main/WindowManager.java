@@ -29,15 +29,20 @@ import com.mucommander.conf.MuPreference;
 import com.mucommander.conf.MuPreferences;
 import com.mucommander.extension.ExtensionManager;
 import com.mucommander.preload.PreloadedJFrame;
-import com.mucommander.ui.dialog.DarkAquaDialogControls;
+import com.mucommander.ui.dialog.AquaDialogControls;
 import com.mucommander.ui.dialog.about.AboutDialog;
+import com.mucommander.ui.dialog.about.UserGuideDialog;
 import com.mucommander.ui.dialog.file.AbstractCopyDialog;
 import com.mucommander.ui.dialog.file.DeleteDialog;
 import com.mucommander.ui.dialog.file.PropertiesDialog;
 import com.mucommander.ui.dialog.pref.PreferencesDialog;
+import com.mucommander.ui.dialog.pref.general.GeneralPreferencesDialog;
 import com.mucommander.ui.main.commandbar.CommandBar;
 import com.mucommander.ui.main.frame.MainFrameBuilder;
 import com.mucommander.ui.theme.ThemeAppearance;
+import com.mucommander.ui.theme.ThemeData;
+import com.mucommander.ui.theme.ThemeManager;
+import com.mucommander.ui.theme.UiScale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -48,6 +53,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
 import javax.swing.plaf.FontUIResource;
+import javax.swing.plaf.nimbus.NimbusLookAndFeel;
 import javax.swing.plaf.metal.MetalLookAndFeel;
 import javax.swing.plaf.metal.MetalTheme;
 import java.awt.Font;
@@ -188,6 +194,23 @@ public class WindowManager implements WindowListener, ConfigurationListener {
         }
     }
 
+    /** Applies a saved scale on the event dispatch thread without rebuilding any file panels. */
+    public static void applyUiScale() {
+        if (UiScale.initialize()) {
+            instance.updateLookAndFeel(instance.themeAppearance, true);
+            ThemeManager.refreshDisplayFonts();
+            for (Window window : Window.getWindows()) {
+                if (window.isShowing()) {
+                    if (window instanceof GeneralPreferencesDialog || window instanceof AboutDialog || window instanceof UserGuideDialog) {
+                        window.pack();
+                    }
+                    window.validate();
+                    window.repaint();
+                }
+            }
+        }
+    }
+
     /**
      * Returns the sole instance of WindowManager.
      *
@@ -300,8 +323,18 @@ public class WindowManager implements WindowListener, ConfigurationListener {
             UIManager.installLookAndFeel(plaf.getName(), plaf.getClass().getName());
     }
 
+    public static String getPreferredLookAndFeel() {
+        String saved = MuConfigurations.getPreferences().getVariable(MuPreference.LOOK_AND_FEEL);
+        if (saved != null)
+            return saved;
+        return OsFamily.MAC_OS.isCurrent()
+                ? UIManager.getSystemLookAndFeelClassName() : MuPreferences.THEME_DEFAULT_LOOK_AND_FEEL;
+    }
+
     private void updateLookAndFeel(ThemeAppearance appearance, boolean refreshWindows) {
-        String preferred = MuConfigurations.getPreferences().getVariable(MuPreference.LOOK_AND_FEEL);
+        String preferred = getPreferredLookAndFeel();
+        if (MuPreferences.THEME_DEFAULT_LOOK_AND_FEEL.equals(preferred))
+            preferred = null;
         String className = preferred == null ? defaultLookAndFeelClass : preferred;
         Thread thread = Thread.currentThread();
         ClassLoader previousLoader = thread.getContextClassLoader();
@@ -326,6 +359,11 @@ public class WindowManager implements WindowListener, ConfigurationListener {
                     appearance.configureFlatLookAndFeel(flatLaf);
                     UIManager.setLookAndFeel(flatLaf);
                     laf = flatLaf;
+                } else if (UiScale.isScaled() && NimbusLookAndFeel.class.isAssignableFrom(type)) {
+                    // Nimbus caches its style fonts when it is first installed.
+                    laf = type.asSubclass(NimbusLookAndFeel.class).getConstructor().newInstance();
+                    UiScale.scaleSwingDefaults(laf.getDefaults());
+                    UIManager.setLookAndFeel(laf);
                 } else {
                     if (refreshWindows || metal || !className.equals(UIManager.getLookAndFeel().getClass().getName())) {
                         UIManager.setLookAndFeel(className);
@@ -338,6 +376,7 @@ public class WindowManager implements WindowListener, ConfigurationListener {
             if (appearance != ThemeAppearance.NATIVE && !(laf instanceof FlatLaf)) {
                 appearance.applySwingPalette(laf, nimbusOverrides);
             }
+            installUiScale(laf);
             appearance.applySectionPalette();
             applySectionTitleFont();
             themeAppearance = appearance;
@@ -365,6 +404,7 @@ public class WindowManager implements WindowListener, ConfigurationListener {
             } else {
                 UIManager.setLookAndFeel(appearance.createLookAndFeel());
             }
+            installUiScale(UIManager.getLookAndFeel());
             nimbusOverrides.forEach(UIManager::put);
             nimbusOverrides.clear();
             appearance.applySectionPalette();
@@ -377,17 +417,28 @@ public class WindowManager implements WindowListener, ConfigurationListener {
         }
     }
 
+    private static void installUiScale(LookAndFeel laf) {
+        var defaults = UIManager.getLookAndFeelDefaults();
+        if (!(laf instanceof FlatLaf) && UiScale.scaleSwingDefaults(defaults) && "Aqua".equals(laf.getID())) {
+            AquaDialogControls.installScaledComboBoxes(defaults);
+        }
+        ThemeData.refreshSystemFonts();
+    }
+
     private void refreshWindowAppearance() {
         mainFrames.forEach(MainFrame::updateFileTablesHeaderRenderer);
         for (Window window : Window.getWindows()) {
             if (window.isDisplayable()) {
                 SwingUtilities.updateComponentTreeUI(window);
                 if (window instanceof AboutDialog) {
-                    ((AboutDialog) window).refreshDocumentColors();
+                    ((AboutDialog) window).refreshDocuments();
+                } else if (window instanceof UserGuideDialog) {
+                    ((UserGuideDialog) window).refreshDocument();
                 }
-                if (window instanceof PreferencesDialog || window instanceof AboutDialog || window instanceof PropertiesDialog
+                if (window instanceof PreferencesDialog || window instanceof AboutDialog || window instanceof UserGuideDialog
+                        || window instanceof PropertiesDialog
                         || window instanceof AbstractCopyDialog || window instanceof DeleteDialog) {
-                    DarkAquaDialogControls.installOn(((JDialog) window).getContentPane());
+                    AquaDialogControls.installOn(((JDialog) window).getContentPane());
                 }
                 window.validate();
                 window.repaint();

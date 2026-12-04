@@ -100,7 +100,7 @@ public class FileTableTabbedPane extends TabbedPane<FileTableTab> implements Foc
     @Override
     public void updateUI() {
         super.updateUI();
-        if (fileTableComponent != null && UIManager.getColor("AmberCommander.aquaFilePaneBackground") != null) {
+        if (fileTableComponent != null) {
             DesktopManager.customizeTabbedPaneUI(this);
         }
     }

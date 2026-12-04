@@ -171,5 +171,13 @@ class BreadcrumbBar extends JTextField implements ThemeListener {
 
     @Override
     public void fontChanged(FontChangedEvent event) {
+        if (event.getFontId() == Theme.LOCATION_BAR_FONT) {
+            setFont(event.getFont());
+            for (var segment : getComponents()) {
+                segment.setFont(event.getFont());
+            }
+            revalidate();
+            repaint();
+        }
     }
 }

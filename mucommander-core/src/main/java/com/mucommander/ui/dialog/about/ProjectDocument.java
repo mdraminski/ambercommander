@@ -18,6 +18,7 @@
 package com.mucommander.ui.dialog.about;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -35,14 +36,18 @@ public final class ProjectDocument {
     }
 
     static String toHtml(String markdown, String linkColor) {
-        return toHtml(markdown, "a { color: " + linkColor + "; }", true);
+        return toHtml(markdown, "a { color: " + linkColor + "; }", true, false);
+    }
+
+    static String toGuideHtml(String markdown, String linkColor) {
+        return toHtml(markdown, "a { color: " + linkColor + "; }", true, true);
     }
 
     public static String toPreviewHtml(String markdown) {
-        return toHtml(markdown, "", false);
+        return toHtml(markdown, "", false, false);
     }
 
-    private static String toHtml(String markdown, String stylesheet, boolean bundled) {
+    private static String toHtml(String markdown, String stylesheet, boolean bundled, boolean guideAnchors) {
         String[] lines = markdown.split("\\R");
         Map<String, String> references = new HashMap<>();
         for (String line : lines) {
@@ -98,8 +103,14 @@ public final class ProjectDocument {
             var heading = HEADING.matcher(line);
             if (heading.matches()) {
                 String tag = "h" + heading.group(1).length();
-                html.append('<').append(tag).append('>').append(inline(heading.group(2), references, bundled))
-                        .append("</").append(tag).append('>');
+                html.append('<').append(tag).append('>');
+                String name = heading.group(2);
+                if (guideAnchors) {
+                    String anchor = name.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N} _-]", "")
+                            .replace(' ', '-');
+                    html.append("<a name=\"").append(escape(anchor)).append("\">&#8203;</a>");
+                }
+                html.append(inline(name, references, bundled)).append("</").append(tag).append('>');
             } else if (!list.isEmpty()) {
                 html.append("<li>").append(inline(item.group(2), references, bundled)).append("</li>");
             } else {

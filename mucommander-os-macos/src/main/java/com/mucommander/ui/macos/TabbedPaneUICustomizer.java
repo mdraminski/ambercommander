@@ -23,6 +23,11 @@ public class TabbedPaneUICustomizer {
 			tabbedPane.setUI(new CompactAquaTabbedPaneUI());
 	}
 	
+    private static int headerHeight(JTabbedPane tabbedPane, int tabIndex) {
+        var header = tabbedPane.getTabComponentAt(tabIndex);
+        return header == null ? 0 : header.getPreferredSize().height + 4;
+    }
+
 	private static class CompactAquaTabbedPaneUI extends AquaTabbedPaneUI {
 
 		@Override
@@ -35,6 +40,12 @@ public class TabbedPaneUICustomizer {
 			return EMPTY_INSETS;
 		}
 		
+        @Override
+        protected int calculateTabHeight(int tabPlacement, int tabIndex, int fontHeight) {
+            return Math.max(super.calculateTabHeight(tabPlacement, tabIndex, fontHeight),
+                    headerHeight(tabPane, tabIndex));
+        }
+
 		@Override
 		protected Insets getContentDrawingInsets(int arg0) {
 			return EMPTY_INSETS;
@@ -59,6 +70,12 @@ public class TabbedPaneUICustomizer {
 		protected Insets getTabAreaInsets(int arg0) {
 			return EMPTY_INSETS;
 		}
+
+        @Override
+        protected int calculateTabHeight(int tabPlacement, int tabIndex, int fontHeight) {
+            return Math.max(super.calculateTabHeight(tabPlacement, tabIndex, fontHeight),
+                    headerHeight(tabPane, tabIndex));
+        }
 
 		@Override
 		protected Insets getContentDrawingInsets(int arg0) {

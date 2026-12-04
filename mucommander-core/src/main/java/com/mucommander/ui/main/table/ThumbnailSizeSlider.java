@@ -2,6 +2,7 @@ package com.mucommander.ui.main.table;
 
 import java.awt.Color;
 import java.awt.Dimension;
+import com.mucommander.ui.theme.UiScale;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -24,7 +25,8 @@ final class ThumbnailSizeSlider extends JSlider {
         setUI(new BasicSliderUI(this) {
             @Override
             protected Dimension getThumbSize() {
-                return new Dimension(14, 14);
+                int size = UiScale.scale(14);
+                return new Dimension(size, size);
             }
 
             @Override
@@ -36,11 +38,12 @@ final class ThumbnailSizeSlider extends JSlider {
                     int min = xPositionForValue(slider.getMinimum());
                     int max = xPositionForValue(slider.getMaximum());
                     int current = thumbRect.x + thumbRect.width / 2;
-                    int y = trackRect.y + (trackRect.height - 4) / 2;
+                    int height = UiScale.scale(4);
+                    int y = trackRect.y + (trackRect.height - height) / 2;
                     g.setColor(ColorFunctions.mix(contrastWith(background), background, 0.72f));
-                    g.fillRoundRect(Math.min(min, max), y, Math.abs(min - max) + 1, 4, 4, 4);
+                    g.fillRoundRect(Math.min(min, max), y, Math.abs(min - max) + 1, height, height, height);
                     g.setColor(thumbColor(background));
-                    g.fillRoundRect(Math.min(min, current), y, Math.abs(min - current) + 1, 4, 4, 4);
+                    g.fillRoundRect(Math.min(min, current), y, Math.abs(min - current) + 1, height, height, height);
                 } finally {
                     g.dispose();
                 }

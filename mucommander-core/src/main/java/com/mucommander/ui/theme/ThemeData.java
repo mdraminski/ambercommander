@@ -1214,6 +1214,13 @@ public class ThemeData {
         return (fonts[id] == null) ? getDefaultFont(id, this) : fonts[id];
     }
 
+    public static void refreshSystemFonts() {
+        for (DefaultFont font : DEFAULT_FONTS.values()) {
+            if (font instanceof SystemDefaultFont)
+                ((SystemDefaultFont) font).refresh();
+        }
+    }
+
 
     /**
      * Returns <code>true</code> if the specified color is set.

@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M4 5h24v17H16l-7 5v-5H4Z" fill="#92e2e4" stroke="#20435a" stroke-width="1.6" />
-  <path d="M9 11h14m-14 5h10" fill="none" stroke="#20435a" stroke-width="2" />
+<!-- Geometry based on Lucide messages-square (0.468.0). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
+     stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#20435a" stroke-width="1.75">
+  <path fill="#b9ddfa" d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1" />
+  <path fill="#92e2e4" d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z" />
 </svg>

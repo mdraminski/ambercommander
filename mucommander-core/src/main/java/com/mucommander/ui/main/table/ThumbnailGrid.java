@@ -36,6 +36,7 @@ import com.mucommander.ui.icon.FileIcons;
 import com.mucommander.ui.icon.IconManager;
 import com.mucommander.ui.main.PreviewImageDecoder;
 import com.mucommander.ui.theme.ThemeCache;
+import com.mucommander.ui.theme.UiScale;
 import com.mucommander.viewer.PdfPreviewRenderer;
 
 /** Paints a grid using the file table's existing rows and selection. */
@@ -78,19 +79,19 @@ final class ThumbnailGrid {
     ThumbnailGrid(FileTable table, int tileSize) {
         this.table = table;
         this.tileSize = tileSize;
-        thumbnailEdge = tileSize * 2;
+        thumbnailEdge = this.tileSize * 2;
     }
 
     void setTileSize(int size, boolean adjusting) {
         tileSize = size;
-        if (!adjusting && thumbnailEdge != size * 2) {
-            thumbnailEdge = size * 2;
+        if (!adjusting && thumbnailEdge != tileSize * 2) {
+            thumbnailEdge = tileSize * 2;
             clear();
         }
     }
 
     int getTileHeight() {
-        return tileSize + CAPTION_HEIGHT;
+        return tileSize + UiScale.scale(CAPTION_HEIGHT);
     }
 
     int getColumnCount(int width) {
@@ -111,8 +112,8 @@ final class ThumbnailGrid {
     }
 
     Rectangle getCaptionBounds(Rectangle tile) {
-        return new Rectangle(tile.x + PADDING, tile.y + tile.height - CAPTION_HEIGHT,
-                Math.max(0, tile.width - 2 * PADDING), CAPTION_HEIGHT);
+        return new Rectangle(tile.x + PADDING, tile.y + tile.height - UiScale.scale(CAPTION_HEIGHT),
+                Math.max(0, tile.width - 2 * PADDING), UiScale.scale(CAPTION_HEIGHT));
     }
 
     int rowAt(Point point, int width, int entries) {

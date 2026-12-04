@@ -41,6 +41,7 @@ import javax.swing.plaf.basic.BasicButtonUI;
 
 import com.mucommander.ui.icon.IconManager;
 import com.mucommander.ui.main.FolderPanel;
+import com.mucommander.ui.theme.UiScale;
 
 /**
 * This panel is the header of the presented tabs under Java 1.6 and above.
@@ -82,13 +83,20 @@ public class FileTableTabHeader extends JPanel implements ActionListener {
         // Label
         titleLabel = new JLabel() {
             @Override
+            public void updateUI() {
+                super.updateUI();
+                Font font = UIManager.getFont("Label.font");
+                if (font != null) {
+                    setFont(font.deriveFont(Math.max(1f, font.getSize2D() - UiScale.scale(2))));
+                }
+            }
+
+            @Override
             public Color getForeground() {
                 Color selected = selectedTabForeground();
                 return selected == null ? super.getForeground() : selected;
             }
         };
-        Font font = titleLabel.getFont();
-        titleLabel.setFont(font.deriveFont(font.getStyle(), font.getSize()-2));
         // Add extra space between the label and the button
         titleLabel.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 5));
         gbc.weightx = 1;

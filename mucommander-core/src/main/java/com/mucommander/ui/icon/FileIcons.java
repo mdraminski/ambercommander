@@ -316,7 +316,8 @@ public class FileIcons {
             throw new IllegalArgumentException("Scale factor must be greater than 0, ("+factor+")");
 
         scaleFactor = factor;
-        iconDimension = new Dimension((int)(BASE_ICON_DIMENSION *scaleFactor), (int)(BASE_ICON_DIMENSION*scaleFactor));
+        int size = (int)(BASE_ICON_DIMENSION * scaleFactor);
+        iconDimension = new Dimension(size, size);
     }
 
 

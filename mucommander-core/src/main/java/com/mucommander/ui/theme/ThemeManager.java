@@ -915,7 +915,21 @@ public class ThemeManager {
         triggerThemeChange(oldTheme, currentTheme);
     }
 
-    public synchronized static Font getCurrentFont(int id) {return currentTheme.getFont(id);}
+    /** Updates components using theme fonts, including fonts defined explicitly in a theme. */
+    public static void refreshDisplayFonts() {
+        for (int id = 0; id < Theme.FONT_COUNT; id++) {
+            triggerFontEvent(new FontChangedEvent(currentTheme, id, currentTheme.getFont(id)));
+        }
+    }
+
+    public synchronized static Font getCurrentFont(int id) {
+        return displayFont(id, currentTheme.getFont(id));
+    }
+
+    private static Font displayFont(int id, Font font) {
+        // Fonts inherited from Swing are already scaled by the look and feel.
+        return currentTheme.isFontSet(id) || id == Theme.TERMINAL_FONT ? UiScale.scale(font) : font;
+    }
 
     public synchronized static Color getCurrentColor(int id) {return currentTheme.getColor(id);}
 
@@ -1056,9 +1070,12 @@ public class ThemeManager {
      * @see         #triggerThemeChange(Theme,Theme)
      */
     private static void triggerFontEvent(FontChangedEvent event) {
+        int id = event.getFontId();
+        Font font = displayFont(id, event.getFont());
+        var displayEvent = font == event.getFont() ? event : new FontChangedEvent(currentTheme, id, font);
         synchronized (listeners) {
             for(ThemeListener listener : listeners.keySet())
-                listener.fontChanged(event);
+                listener.fontChanged(displayEvent);
         }
     }
 

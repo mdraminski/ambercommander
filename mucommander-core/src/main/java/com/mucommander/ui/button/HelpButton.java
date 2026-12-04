@@ -29,8 +29,7 @@ import com.mucommander.ui.main.MainFrame;
 
 /**
  * This is a contextual 'Help' button to be used wherever help is available or needed. When clicked, it opens
- * muCommander's online documentation in the system's default browser. If a specified help topic is passed to the
- * constructor, the browser will open the said topic. If no topic is specified, the base documentation URL will be opened.
+ * the bundled AmberCommander User Guide. A supplied topic opens the corresponding section.
  *
  * <p>Unless explicitely set, this button has a standard help icon but no text label. A tooltip is displayed when
  * hovering over the button.</p>
@@ -53,7 +52,7 @@ public class HelpButton extends JButton {
      * Creates a new HelpButton with the specified topic.
      *
      * @param mainFrame the MainFrame this button is associated with
-     * @param helpTopic the help topic this button will open when clicked, <code>null</code> to open the base documentation URL
+     * @param helpTopic the help topic this button will open when clicked, <code>null</code> to open the start of the guide
      */
     public HelpButton(MainFrame mainFrame, String helpTopic) {
         Map<String, Object> properties = new Hashtable<String, Object>();
@@ -98,9 +97,9 @@ public class HelpButton extends JButton {
     }
 
     /**
-     * Sets the help topic this button will open when clicked, <code>null</code> to open the base documentation URL.
+     * Sets the help topic this button will open when clicked, <code>null</code> to open the start of the guide.
      *
-     * @param helpTopic the help topic this button will open when clicked, <code>null</code> to open the base documentation URL
+     * @param helpTopic the help topic this button will open when clicked, <code>null</code> to open the start of the guide
      */
     public void setHelpTopic(String helpTopic) {
         getAction().putValue(GoToDocumentationAction.TOPIC_PROPERTY_KEY, helpTopic);

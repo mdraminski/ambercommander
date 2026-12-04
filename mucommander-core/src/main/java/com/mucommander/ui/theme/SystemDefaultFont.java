@@ -96,17 +96,15 @@ public class SystemDefaultFont extends DefaultFont implements PropertyChangeList
 
         // Monitors changes to both the global look & feel and the target property and react to them if necessary. 
         name = evt.getPropertyName().toLowerCase();
-        if(name.equals("lookandfeel") || name.equalsIgnoreCase(property)) {
-            Font oldFont;
+        if(name.equals("lookandfeel") || name.equalsIgnoreCase(property))
+            refresh();
+    }
 
-            oldFont = font;
-
-            // We first set font to null to ensure that the value is refreshed.
-            font    = null;
-            font    = getFont(null);
-
-            if(!font.equals(oldFont))
-                notifyChange(font);
-        }
+    void refresh() {
+        Font oldFont = font;
+        font = null;
+        font = getFont(null);
+        if (!font.equals(oldFont))
+            notifyChange(font);
     }
 }
