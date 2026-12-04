@@ -29,6 +29,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
+import javax.swing.event.HyperlinkEvent;
 import java.awt.BorderLayout;
 import java.awt.Dialog;
 import java.awt.Dimension;
@@ -65,7 +66,14 @@ public final class UserGuideDialog extends FocusDialog {
         view.setText(ProjectDocument.toGuideHtml(ProjectDocumentView.loadDocument(ProjectDocument.USER_GUIDE),
                 ProjectDocumentView.accentColor()));
         view.setCaretPosition(0);
-        view.addHyperlinkListener(event -> ProjectDocumentView.openExternalLink(this, event));
+        view.addHyperlinkListener(event -> {
+            String target = event.getDescription();
+            if (event.getEventType() == HyperlinkEvent.EventType.ACTIVATED && target != null && target.startsWith("#")) {
+                view.scrollToReference(target.substring(1));
+            } else {
+                ProjectDocumentView.openExternalLink(this, event);
+            }
+        });
         content.add(scroll, BorderLayout.CENTER);
 
         JButton close = new JButton(Translator.get("close"));
