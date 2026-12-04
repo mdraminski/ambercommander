@@ -29,7 +29,6 @@
     document.querySelector('#showcase-description').textContent = description;
   }
   controls.forEach(button => button.addEventListener('click', () => selectView(button.dataset.view)));
-  document.querySelectorAll('[data-showcase]').forEach(link => link.addEventListener('click', () => selectView(link.dataset.showcase)));
   const dialog = document.querySelector('#image-dialog');
   document.querySelectorAll('[data-full-image]').forEach(button => button.addEventListener('click', () => {
     const fullImage = document.querySelector('#dialog-image');
