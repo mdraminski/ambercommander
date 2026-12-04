@@ -24,49 +24,25 @@ import org.slf4j.LoggerFactory;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.math.BigInteger;
 import java.net.HttpURLConnection;
-import java.net.URL;
+import java.net.URI;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
- * Retrieves information about the latest release of muCommander from GitHub.
- * <p>
- * This class uses the GitHub REST API to check for the latest release from the mucommander/mucommander repository.
- * For nightly builds, it checks for the latest pre-release tagged as "nightly".
- * For stable builds, it checks for the latest stable release.
- * </p>
- * <p>
- * Checking for new releases is a fairly straightforward process:
- * <pre>
- * VersionChecker version;
- *
- * try {
- *     version = VersionChecker.getInstance();
- *     if(version.isNewVersionAvailable())
- *         System.out.println("A new version of muCommander is available");
- *     else
- *         System.out.println("You've got the latest muCommander version");
- *    }
- * catch(Exception e) {System.err.println("An error occurred.");}
- * </pre>
- * </p>
- * <p>
- * Version comparison works as follows:
- * <ol>
- *   <li>First, the commit SHA of the latest release is compared with the current build's commit ID
- *       ({@link com.mucommander.RuntimeConstants#BUILD_NUMBER})</li>
- *   <li>If they match, the build is up to date</li>
- *   <li>If they differ, the build date of the latest release is compared with the current build's date
- *       ({@link com.mucommander.RuntimeConstants#BUILD_DATE})</li>
- *   <li>If the remote build date is newer, a new version is available</li>
- * </ol>
- * This approach works for both nightly and stable builds.
- * </p>
+ * Checks GitHub for AmberCommander releases. Stable releases are compared by version number,
+ * while nightly builds are compared by commit and build date.
  *
  * @author Maxence Bernard, Nicolas Rinaudo, Arik Hadas
  */
 public class VersionChecker {
     private static final Logger LOGGER = LoggerFactory.getLogger(VersionChecker.class);
+    public static final String RELEASES_URL = RuntimeConstants.GITHUB_URL + "/releases";
+    private static final String LATEST_RELEASE_PAGE = RELEASES_URL + "/latest";
+    private static final String RELEASE_TAG_PREFIX = RELEASES_URL + "/tag/";
+    private static final Pattern STABLE_VERSION = Pattern.compile("v?([0-9]+)\\.([0-9]+)\\.([0-9]+)");
+    private static final int TIMEOUT_MILLIS = 5_000;
 
     // - Constants --------------------------------------------------------------
     // --------------------------------------------------------------------------
@@ -117,7 +93,7 @@ public class VersionChecker {
     }
 
     /**
-     * Checks if the current build is a nightly build based on the {@link com.mucommander.RuntimeConstants#BUILD_NUMBER).
+     * Checks if the current build is a nightly build based on the {@link RuntimeConstants#BUILD_NUMBER}.
      *
      * @return true if this is a nightly build (snapshot), false if it's a stable build
      */
@@ -130,29 +106,92 @@ public class VersionChecker {
      * For nightly builds, checks for the latest nightly pre-release.
      * For stable builds, checks for the latest stable release.
      *
-     * @return a description of the latest release of muCommander.
-     * @throws Exception
-     *         thrown if any error happens while retrieving the remote version.
+     * @return a description of the latest release of AmberCommander.
+     * @throws IOException if the remote version could not be retrieved
+     * @throws NoPublishedReleaseException if no release is published
      */
-    public static VersionChecker getInstance() throws Exception {
-        return getInstance(isNightlyBuild(), url -> {
-            var connection = (HttpURLConnection) new URL(url).openConnection();
-            connection.setConnectTimeout(10_000);
-            connection.setReadTimeout(10_000);
-            try {
-                int status = connection.getResponseCode();
-                if (status == HttpURLConnection.HTTP_NOT_FOUND)
-                    throw new FileNotFoundException(url);
-                if (status != HttpURLConnection.HTTP_OK)
-                    throw new IOException("Unexpected HTTP status " + status + " from " + url);
+    public static VersionChecker getInstance() throws IOException, NoPublishedReleaseException {
+        return getInstance(isNightlyBuild(), VersionChecker::readApiResponse, VersionChecker::readReleaseRedirect);
+    }
 
-                try (var input = connection.getInputStream()) {
-                    return StreamUtils.readAsString(input);
-                }
-            } finally {
-                connection.disconnect();
+    private static String readApiResponse(String url) throws IOException {
+        var connection = openConnection(url);
+        connection.setRequestProperty("Accept", "application/vnd.github+json");
+        try {
+            int status = connection.getResponseCode();
+            if (status == HttpURLConnection.HTTP_NOT_FOUND)
+                throw new FileNotFoundException(url);
+            if (status != HttpURLConnection.HTTP_OK)
+                throw new IOException("Unexpected HTTP status " + status + " from " + url);
+
+            try (var input = connection.getInputStream()) {
+                return StreamUtils.readAsString(input);
             }
-        });
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private static String readReleaseRedirect(String url) throws IOException {
+        var connection = openConnection(url);
+        connection.setInstanceFollowRedirects(false);
+        try {
+            int status = connection.getResponseCode();
+            if (status == HttpURLConnection.HTTP_NOT_FOUND)
+                throw new FileNotFoundException(url);
+            String location = connection.getHeaderField("Location");
+            if (status < 300 || status >= 400 || location == null)
+                throw new IOException("Expected a release redirect from " + url + ", got HTTP " + status);
+            return location;
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private static HttpURLConnection openConnection(String url) throws IOException {
+        var connection = (HttpURLConnection) URI.create(url).toURL().openConnection();
+        connection.setConnectTimeout(TIMEOUT_MILLIS);
+        connection.setReadTimeout(TIMEOUT_MILLIS);
+        return connection;
+    }
+
+    static VersionChecker getInstance(boolean nightly, ReadFromURL api, ReadFromURL releases)
+            throws IOException, NoPublishedReleaseException {
+        try {
+            return getInstance(nightly, api);
+        } catch (IOException | NoPublishedReleaseException apiFailure) {
+            LOGGER.debug("GitHub API check failed, trying the public release page", apiFailure);
+            try {
+                return fromReleaseRedirect(releases.apply(LATEST_RELEASE_PAGE));
+            } catch (IOException fallbackFailure) {
+                if (apiFailure instanceof NoPublishedReleaseException && fallbackFailure instanceof FileNotFoundException)
+                    throw (NoPublishedReleaseException) apiFailure;
+                fallbackFailure.addSuppressed(apiFailure);
+                throw fallbackFailure;
+            }
+        }
+    }
+
+    private static VersionChecker fromReleaseRedirect(String location) throws IOException {
+        String target;
+        try {
+            target = URI.create(LATEST_RELEASE_PAGE).resolve(location).toString();
+        } catch (IllegalArgumentException e) {
+            throw new IOException("Invalid GitHub release redirect", e);
+        }
+        if (RELEASES_URL.equals(target))
+            throw new FileNotFoundException("No latest release on GitHub");
+        if (!target.startsWith(RELEASE_TAG_PREFIX))
+            throw new IOException("Unexpected GitHub release redirect");
+
+        String tag = target.substring(RELEASE_TAG_PREFIX.length());
+        if (!STABLE_VERSION.matcher(tag).matches())
+            throw new IOException("Unexpected version in GitHub release redirect");
+
+        var version = new VersionChecker();
+        version.tagName = tag;
+        version.htmlUrl = target;
+        return version;
     }
 
     /**
@@ -160,26 +199,27 @@ public class VersionChecker {
      * Package-private method that allows injection of a custom {@link ReadFromURL} for testing.
      *
      * @param urlReader the reader to use for fetching release information
-     * @return a description of the latest release of muCommander.
-     * @throws Exception
-     *         thrown if any error happens while retrieving the remote version.
+     * @return a description of the latest release of AmberCommander.
+     * @throws IOException if the remote version could not be retrieved
+     * @throws NoPublishedReleaseException if no release is published
      */
-    static VersionChecker getInstance(boolean nightly, ReadFromURL urlReader) throws Exception {
+    static VersionChecker getInstance(boolean nightly, ReadFromURL urlReader)
+            throws IOException, NoPublishedReleaseException {
         LOGGER.debug("Connecting to GitHub API to check for latest {} release", nightly ? "nightly" : "stable");
 
         try {
             if (nightly) {
                 try {
-                    Map<String, Object> tagJson = (Map<String, Object>) JSONValue.parse(urlReader.apply(GITHUB_TAG_REF_URL));
-                    Map<String, Object> objectData = (Map<String, Object>) tagJson.get("object");
-                    String tagCommitSha = (String) objectData.get("sha");
-                    if (tagCommitSha == null) {
+                    var tag = readObject(urlReader.apply(GITHUB_TAG_REF_URL));
+                    var object = tag.get("object");
+                    var tagCommitSha = object instanceof Map<?, ?> ? readString((Map<?, ?>) object, "sha") : null;
+                    if (tagCommitSha == null || tagCommitSha.isBlank()) {
                         throw new IOException("Could not extract commit SHA from nightly tag");
                     }
 
                     VersionChecker instance = new VersionChecker();
                     instance.parseRelease(urlReader.apply(GITHUB_NIGHTLY_RELEASE_URL));
-                    instance.commitSha = tagCommitSha.substring(0, 7);
+                    instance.commitSha = tagCommitSha;
                     return instance;
                 } catch (FileNotFoundException e) {
                     LOGGER.debug("No nightly release found. Checking published releases.");
@@ -191,9 +231,6 @@ public class VersionChecker {
             return instance;
         } catch (FileNotFoundException e) {
             throw new NoPublishedReleaseException();
-        } catch (IOException e) {
-            LOGGER.debug("Failed to retrieve version information from GitHub", e);
-            throw new Exception("Failed to check for updates", e);
         }
     }
 
@@ -201,25 +238,24 @@ public class VersionChecker {
      * Parses the JSON response from GitHub API to extract release information. Uses json-smart library for JSON
      * parsing. This method expects a single release object from either the /releases/latest or /releases/tags/{tag} endpoint.
      */
-    private void parseRelease(String json) {
-        Map<String, Object> release = (Map<String, Object>) JSONValue.parse(json);
-
-        if (release == null) {
-            LOGGER.warn("Could not parse release JSON");
-            return;
+    private void parseRelease(String json) throws IOException {
+        var release = readObject(json);
+        String tag = readString(release, "tag_name");
+        String url = readString(release, "html_url");
+        if (tag == null || tag.isBlank() || url == null || url.isBlank()) {
+            throw new IOException("GitHub did not return valid release information");
         }
 
-        // Extract release information
-        this.tagName = (String) release.get("tag_name");
-        this.commitSha = (String) release.get("target_commitish");
-        this.htmlUrl = (String) release.get("html_url");
+        this.tagName = tag;
+        this.htmlUrl = url;
+        this.commitSha = readString(release, "target_commitish");
 
         LOGGER.debug("Found release: {}", this.tagName);
         LOGGER.debug("Commit SHA: {}", this.commitSha);
         LOGGER.debug("htmlUrl: {}", this.htmlUrl);
 
         // Extract published_at and format as YYYYMMDD
-        String publishedAt = (String) release.get("published_at");
+        String publishedAt = readString(release, "published_at");
         if (publishedAt != null && publishedAt.length() >= 10) {
             // Format: 2024-03-28T12:34:56Z -> 20240328
             this.releaseDate =
@@ -227,17 +263,43 @@ public class VersionChecker {
         }
     }
 
+    private static Map<?, ?> readObject(String json) throws IOException {
+        Object value = JSONValue.parse(json);
+        if (!(value instanceof Map<?, ?>))
+            throw new IOException("GitHub did not return a JSON object");
+        return (Map<?, ?>) value;
+    }
+
+    private static String readString(Map<?, ?> object, String key) {
+        Object value = object.get(key);
+        return value instanceof String ? (String) value : null;
+    }
+
     // - Remote version information ---------------------------------------------
     // --------------------------------------------------------------------------
 
     /**
      * Checks whether a new version is available.
-     * First compares commit hashes. If different, compares build dates to determine if remote is newer.
+     * Compares stable tags numerically and uses commit hashes and build dates for nightlies.
      *
      * @return <code>true</code> if a newer version is available, <code>false</code> otherwise.
      */
     public boolean isNewVersionAvailable() {
-        return isNewVersionAvailable(RuntimeConstants.GIT_HASH, RuntimeConstants.BUILD_DATE);
+        return isNewVersionAvailable(RuntimeConstants.VERSION, RuntimeConstants.GIT_HASH, RuntimeConstants.BUILD_DATE);
+    }
+
+    boolean isNewVersionAvailable(String currentVersion, String currentGitHash, String currentBuildDate) {
+        var remote = STABLE_VERSION.matcher(tagName);
+        var local = STABLE_VERSION.matcher(currentVersion);
+        if (!remote.matches() || !local.matches())
+            return isNewVersionAvailable(currentGitHash, currentBuildDate);
+
+        for (int i = 1; i <= remote.groupCount(); i++) {
+            int comparison = new BigInteger(remote.group(i)).compareTo(new BigInteger(local.group(i)));
+            if (comparison != 0)
+                return comparison > 0;
+        }
+        return false;
     }
 
     boolean isNewVersionAvailable(String currentGitHash, String currentBuildDate) {

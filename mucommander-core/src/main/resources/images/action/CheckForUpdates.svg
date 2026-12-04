@@ -1,16 +1,15 @@
-<!-- Lucide 0.468.0, download.svg -->
-<svg
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-  <polyline points="7 10 12 15 17 10" />
-  <line x1="12" x2="12" y1="15" y2="3" />
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"
+     stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="currentColor">
+  <defs>
+    <mask id="badge" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+      <rect width="32" height="32" fill="#fff" stroke="none"/>
+      <circle cx="23" cy="22" r="8" fill="#000" stroke="none"/>
+    </mask>
+  </defs>
+  <g mask="url(#badge)">
+    <path d="M22.4 11.3a9.46 9.46 0 1 0 0 7.74" stroke-width="2.75"/>
+    <path d="M23.2 5.3v7.75h-7.75Z" stroke-width="2" fill="currentColor"/>
+  </g>
+  <circle cx="23" cy="22" r="6.6" stroke-width="2.2"/>
+  <path d="m19.7 22 2 2 4.5-4.5" stroke-width="2.1"/>
 </svg>

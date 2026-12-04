@@ -188,15 +188,38 @@ public class VersionCheckerTest {
     }
 
     @Test
-    public void testHandleNullJsonResponse() throws Exception {
-        MockReadFromURL mockReader = new MockReadFromURL();
+    public void fallsBackToReleaseRedirectWhenApiIsRateLimited() throws Exception {
+        String tagPath = "/mdraminski/ambercommander/releases/tag/v0.10.0";
+        VersionChecker checker = VersionChecker.getInstance(false, url -> {
+            throw new IOException("HTTP 403");
+        }, url -> {
+            assertEquals(url, VersionChecker.RELEASES_URL + "/latest");
+            return tagPath;
+        });
 
-        // Return null/invalid JSON
-        mockReader.addResponse("https://api.github.com/repos/mdraminski/ambercommander/releases/latest", "null");
+        assertEquals(checker.getDownloadURL(), "https://github.com" + tagPath);
+        assertTrue(checker.isNewVersionAvailable("0.2.0", "?", "?"));
+        assertFalse(checker.isNewVersionAvailable("0.10.0", "?", "?"));
+        assertFalse(checker.isNewVersionAvailable("0.11.0", "?", "?"));
+    }
 
-        VersionChecker checker = VersionChecker.getInstance(false, mockReader);
+    @Test
+    public void fallsBackWhenApiResponseIsInvalid() throws Exception {
+        VersionChecker checker = VersionChecker.getInstance(false, url -> "null",
+                url -> VersionChecker.RELEASES_URL + "/tag/v0.1.0");
 
-        // Should handle gracefully - getDownloadURL should return null
-        assertNull(checker.getDownloadURL());
+        assertFalse(checker.isNewVersionAvailable("0.2.0", "?", "?"));
+    }
+
+    @Test(expectedExceptions = IOException.class)
+    public void rejectsRedirectOutsideProjectReleases() throws Exception {
+        VersionChecker.getInstance(false, url -> { throw new IOException("HTTP 403"); },
+                url -> "/another/project/releases/tag/v0.2.0");
+    }
+
+    @Test(expectedExceptions = VersionChecker.NoPublishedReleaseException.class)
+    public void confirmsNoReleaseWhenNeitherSourceHasOne() throws Exception {
+        VersionChecker.getInstance(false, url -> { throw new FileNotFoundException(url); },
+                url -> VersionChecker.RELEASES_URL);
     }
 }

@@ -32,11 +32,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.swing.JCheckBox;
+import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Font;
-import java.net.URL;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -52,13 +53,13 @@ public class CheckVersionDialog extends QuestionDialog implements Runnable {
     /**
      * Parent MainFrame instance
      */
-    private MainFrame mainFrame;
+    private final MainFrame mainFrame;
 
     /**
      * true if the user manually clicked on the 'Check for updates' menu item,
      * false if the update check was automatically triggered on startup
      */
-    private boolean userInitiated;
+    private final boolean userInitiated;
 
     /**
      * Dialog's width has to be at least 240
@@ -69,7 +70,7 @@ public class CheckVersionDialog extends QuestionDialog implements Runnable {
 
         OK(Translator.get("ok")),
         VIEW_RELEASE(Translator.get("version_dialog.view_release")),
-        INSTALL_AND_RESTART("COMMENTED-OUT");
+        OPEN_RELEASES(Translator.get("version_dialog.open_releases"));
 
         private final String actionName;
 
@@ -104,86 +105,62 @@ public class CheckVersionDialog extends QuestionDialog implements Runnable {
     /**
      * Checks for updates and notifies the user of the outcome.
      */
+    @Override
     public void run() {
+        try {
+            var version = VersionChecker.getInstance();
+            if (version.isNewVersionAvailable()) {
+                publishResult("version_dialog.new_version_title", null, version.getDownloadURL(),
+                        CheckVersionAction.VIEW_RELEASE);
+            } else if (userInitiated) {
+                publishResult("version_dialog.no_new_version_title", "version_dialog.no_new_version", null, null);
+            } else {
+                SwingUtilities.invokeLater(this::dispose);
+            }
+        } catch (VersionChecker.NoPublishedReleaseException e) {
+            if (userInitiated) {
+                publishResult("version_dialog.no_release_title", "version_dialog.no_release", null, null);
+            } else {
+                SwingUtilities.invokeLater(this::dispose);
+            }
+        } catch (Exception e) {
+            LOGGER.debug("Could not check for AmberCommander updates", e);
+            if (userInitiated) {
+                publishResult("version_dialog.not_available_title", null, VersionChecker.RELEASES_URL,
+                        CheckVersionAction.OPEN_RELEASES);
+            } else {
+                SwingUtilities.invokeLater(this::dispose);
+            }
+        }
+    }
+
+    private void publishResult(String titleKey, String messageKey, String url, CheckVersionAction secondaryAction) {
+        SwingUtilities.invokeLater(() -> showResult(titleKey, messageKey, url, secondaryAction));
+    }
+
+    private void showResult(String titleKey, String messageKey, String url, CheckVersionAction secondaryAction) {
         Container contentPane = getContentPane();
         contentPane.setLayout(new BorderLayout());
-
-        String message;
-        String title;
-        VersionChecker version;
-        URL downloadURL = null;
-        boolean downloadOption = false;
-
-        try {
-            LOGGER.debug("Checking for new version...");
-
-            version = VersionChecker.getInstance();
-            // A newer version is available
-            if (version.isNewVersionAvailable()) {
-                LOGGER.info("A new version is available!");
-
-                title = Translator.get("version_dialog.new_version_title");
-
-                // Checks if the current platform can open a new browser window
-                downloadURL = new URL(version.getDownloadURL());
-                downloadOption = DesktopManager.isOperationSupported(DesktopManager.BROWSE, new Object[]{downloadURL});
-
-                // If the platform is not capable of opening a new browser window,
-                // display the download URL.
-                if (downloadOption) {
-                    message = Translator.get("version_dialog.new_version");
-                } else {
-                    message = Translator.get("version_dialog.new_version_url", downloadURL.toString());
-                }
-            }
-            // We're already running latest version
-            else {
-                LOGGER.debug("No new version.");
-
-                // If the version check was not iniated by the user (i.e. was automatic),
-                // we do not need to inform the user that he already has the latest version
-                if (!userInitiated) {
-                    dispose();
-                    return;
-                }
-
-                title = Translator.get("version_dialog.no_new_version_title");
-                message = Translator.get("version_dialog.no_new_version");
-            }
-        }
-        catch (VersionChecker.NoPublishedReleaseException e) {
-            if (!userInitiated) {
-                dispose();
-                return;
-            }
-
-            title = Translator.get("version_dialog.no_release_title");
-            message = Translator.get("version_dialog.no_release");
-        } catch (Exception e) {
-            // If the version check was not initiated by the user (i.e. was automatic),
-            // we do not need to inform the user that the check failed
-            if (!userInitiated) {
-                dispose();
-                return;
-            }
-
-            title = Translator.get("version_dialog.not_available_title");
-            message = Translator.get("version_dialog.not_available");
-        }
-
-        // Set title
-        setTitle(title);
+        setTitle(Translator.get(titleKey));
 
         List<DialogAction> actions = new ArrayList<>();
         actions.add(CheckVersionAction.OK);
-
-        if (downloadOption) {
-            actions.add(CheckVersionAction.VIEW_RELEASE);
+        boolean canBrowse = url != null && DesktopManager.canBrowse(url);
+        if (canBrowse) {
+            actions.add(secondaryAction);
         }
 
-        init(new InformationPane(message, null, Font.PLAIN, InformationPane.INFORMATION_ICON),
-                actions,
-                0);
+        String message;
+        if (secondaryAction == CheckVersionAction.VIEW_RELEASE) {
+            message = canBrowse ? Translator.get("version_dialog.new_version")
+                    : Translator.get("version_dialog.new_version_url", url);
+        } else if (secondaryAction == CheckVersionAction.OPEN_RELEASES) {
+            message = canBrowse ? Translator.get("version_dialog.not_available")
+                    : Translator.get("version_dialog.not_available_url", url);
+        } else {
+            message = Translator.get(messageKey);
+        }
+        init(new InformationPane(message, null, Font.PLAIN, InformationPane.INFORMATION_ICON), actions, 0);
 
         JCheckBox showNextTimeCheckBox = new JCheckBox(Translator.get("prefs_dialog.check_for_updates_on_startup"),
                 MuConfigurations.getPreferences().getVariable(MuPreference.CHECK_FOR_UPDATE,
@@ -195,11 +172,12 @@ public class CheckVersionDialog extends QuestionDialog implements Runnable {
         // Show dialog and get user action
         DialogAction action = getActionValue();
 
-        if (action == CheckVersionAction.VIEW_RELEASE) {
+        if (canBrowse && action == secondaryAction) {
             try {
-                DesktopManager.executeOperation(DesktopManager.BROWSE, new Object[]{downloadURL});
-            } catch (Exception e) {
-                InformationDialog.showErrorDialog(this);
+                InformationDialog.showErrorDialogIfNeeded(mainFrame.getJFrame(), DesktopManager.browse(url));
+            } catch (IOException | UnsupportedOperationException e) {
+                LOGGER.warn("Could not open AmberCommander release page", e);
+                InformationDialog.showErrorDialog(mainFrame.getJFrame());
             }
         }
 
