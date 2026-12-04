@@ -60,7 +60,7 @@ body:
     attributes:
       label: AmberCommander version
       description: Copy the version and build from About AmberCommander.
-      placeholder: 0.1.0, followed by the build if available
+      placeholder: Version from About AmberCommander, followed by the build if available
     validations:
       required: true
   - type: textarea

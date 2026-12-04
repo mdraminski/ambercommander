@@ -26,7 +26,7 @@ The name **AmberCommander** comes from Baltic amber, often called *the gold of t
 
 ## Installation
 
-[AmberCommander 0.1.0](https://github.com/mdraminski/ambercommander/releases/tag/v0.1.0) is now available. Download the package for your operating system and processor architecture from the release page.
+Download the package for your operating system and processor architecture from the [latest AmberCommander release](https://github.com/mdraminski/ambercommander/releases/latest).
 
 - **macOS.** Open the disk image and drag AmberCommander to **Applications**. If you have a ZIP package, extract it first.
 - **Windows.** Run the MSI installer and open AmberCommander from the Start menu.

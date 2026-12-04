@@ -28,8 +28,8 @@ for name,size in [('01 Photography',1800000),('02 Design assets',1200000),('03 D
  p=work/name;p.mkdir(exist_ok=True)
  if size: (p/'sample-data.bin').write_bytes(bytes(size))
 (work/'README.md').write_text('''# A clearer view of your files\n\nAmberCommander brings your everyday file tools into one place.\n\n## Made for a two-panel workflow\n\n- Preview Markdown, images and PDFs with **Quick View**.\n- Find large folders with **Calc folder sizes**.\n- Browse artwork in **Thumbnails** view.\n- Keep an eye on disk space, JVM memory and the clock.\n\n## Your workspace, your way\n\nChoose **Amber Dark** or **Amber Light**, then pair it with the\n**AmberFlat** or **AmberColor** scalable icon set.\n\n```sh\n./gradlew run\n```\n\nBuilt on muCommander. Inspired by trolCommander.\n''')
-(work/'project.json').write_text('{\n  "name": "AmberCommander",\n  "version": "0.1.0"\n}\n')
-(work/'release-notes.txt').write_text('AmberCommander 0.1.0 — macOS, Windows and Linux\n')
+(work/'project.json').write_text('{\n  "name": "AmberCommander",\n  "version": "0.2.0"\n}\n')
+(work/'release-notes.txt').write_text('AmberCommander 0.2.0 — macOS, Windows and Linux\n')
 colors=[('#162d44','#edb96d','#db7747'),('#e3d3b6','#b66d40','#543d3a'),('#193d41','#82b0a1','#d8be77'),('#383045','#b79cbf','#f3ac72'),('#dde6eb','#7696a2','#dfaf76'),('#182635','#517a97','#efc879'),('#e5d6c1','#b38970','#425c58'),('#2e3544','#9d8b91','#e5bba0')]
 for i,(bg,fg,sun) in enumerate(colors):
  svg=f'''<svg xmlns="http://www.w3.org/2000/svg" width="900" height="650" viewBox="0 0 900 650"><rect width="900" height="650" fill="{bg}"/><circle cx="650" cy="180" r="85" fill="{sun}"/><path d="M0 500 240 160 500 500 700 300 900 520V650H0Z" fill="{fg}"/><path d="m0 580 330-230 260 210 310-140v230H0Z" fill="{bg}" opacity=".55"/><text x="45" y="70" fill="{sun}" font-family="sans-serif" font-size="25" letter-spacing="7">BALTIC / {i+1:02}</text></svg>'''

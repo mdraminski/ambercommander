@@ -2,7 +2,41 @@
 
 ## Unreleased
 
+## 0.2.0
+
+### Added
+
+- **UI Scale.** Set any whole percentage from 90% to 200% in **Preferences → Appearance**, or use the arrows in 5-point steps. **Apply** and **OK** resize text and controls immediately. The default is 100%, and icon sizes are set separately.
+- **First-run icon style.** Choose **AmberFlat** or **AmberColor** alongside your theme and look and feel.
+- **Status bar shortcuts.** Click **JVM**, **Disk**, or the clock to open the system monitor, disk manager, or date and time settings. Their context menus offer **Open System Monitor…**, **Manage Disks…**, **Open Trash**, **Empty Trash…**, and **Open Date & Time Settings…** as appropriate. Emptying the Trash requires confirmation. On Linux, clicking **Disk** opens its menu if neither GNOME Disks nor KDE Partition Manager is available. The clock tooltip shows the time, date, and time zone. The controls use matching AmberFlat and AmberColor icons.
+- **Eject Disk.** Right-click **Disk** to list mounted external volumes and safely remove the selected device on macOS, Windows, and Linux desktops with UDisks2 and `busctl`. When several volumes share a device, AmberCommander lists them and asks for confirmation before ejecting it.
+- **Background progress.** **Hide** adds a blue status-bar meter for each hidden file operation. New meters appear to the left of earlier ones. Click a meter to reopen its window, or use **Background tasks (N)** when the meters run out of room.
+
+### Changed
+
+- **Default appearance.** Fresh installations use **AmberLight** and **AmberFlat**, with the **Mac OS X** look and feel on macOS. The status bar clock shows the time without a date in 12-hour format by default.
+- **Theme selectors.** **Appearance** and the first-run dialog put **AmberLight**, **AmberDark**, and **CommanderClassic** first. Built-in theme names are displayed without spaces, and **Native** is shown as **NativeMu**. Saved theme selections are preserved.
+- **Icon sizes.** Choose 16, 20, 24, 28, 32, or 36 logical px. Defaults are 24 px for the toolbar and 20 px for the command bar and file icons. Existing sizes, including 48 px, are preserved.
+- **Narrow windows.** The toolbar reduces spacing and moves commands that do not fit into the three-dot **More toolbar commands** menu. The command bar shortens **Terminal**, **New Folder**, **Refresh**, and **Close** while keeping their shortcuts visible and their full labels in tooltips.
+- **Bookmark menus.** Saved bookmarks have a bookmark icon in the **Bookmarks** menu and the drive selector next to each file pane’s path bar.
 - **Bug reports.** The **AmberCommander version** field in **Report a Bug…** includes the build’s short Git commit SHA when available.
+- **Project links and offline help.** **Help**, **About**, and the README link to the main website at ambercommander.eu and its independent GitHub Pages mirror. They also link directly to the source repository. **Help → User Guide** opens the bundled guide in its own window, available offline. Bug reporting and update checks use the AmberCommander GitHub repository. The Help menu uses matching icons in AmberFlat and AmberColor.
+
+### Fixed
+
+- **Check for Updates.** Falls back to the public GitHub Releases page if the GitHub API is unavailable or rate-limited. If both checks fail, **Open Releases** lets you check manually.
+- **Desktop integration on Linux.** Reveal local items in compatible file managers, and show the external terminal command only when it is supported in the current folder.
+- **Drag-and-drop transfers.** Copying or moving files dropped from another application, such as Finder or the desktop, starts immediately without waiting for the progress window to gain focus.
+- **File operation progress.** Hidden jobs report overall progress, including files inside folders and archives. Recursive **Delete**, **Change Permissions**, and **Change Date** account for nested entries, and **Combine Files** tracks bytes transferred within each part. Hidden transfers for remote custom commands reopen their progress window when selected.
+- **Progress windows.** Taller progress bars keep percentages readable against the track and fill in light and dark themes.
+- **Startup.** Fixed an intermittent exception when refreshing AmberColor icons as the main window opens.
+- **Amber Dark on macOS.** Removed light rectangular artifacts around rounded buttons and other dialog controls in the **Mac OS X** look and feel.
+
+### Build and CI
+
+- **Release workflow.** Accepts version tags such as `v0.2.0` and checks that the tag matches the Gradle version. Apple Silicon packages use the `xcode-27` runner.
+- **Project website.** The GitHub Pages workflow publishes changes to the site under `docs/`.
+- **ZIP password tests.** Fixed intermittent CI failures in wrong-password tests by using deterministic encrypted ZIP fixtures.
 
 ## 0.1.0
 
@@ -50,6 +84,5 @@ The first AmberCommander release for macOS, Windows, and Linux. It builds on muC
 ## Planned
 
 - Cut and move files through the clipboard.
-- Eject volumes from the macOS interface.
 - Search file contents as hexadecimal bytes or with a selected text encoding.
 - Add a user command menu, histories for viewed and edited files, and additional archive formats.

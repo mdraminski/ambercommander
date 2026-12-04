@@ -11,7 +11,7 @@ Original authors and third-party license notices are retained below.
 
 
 ------------------
-AmberCommander v0.1.0
+AmberCommander v0.2.0
 ------------------
 
 AmberCommander is a lightweight, cross-platform file manager with a dual-pane interface.
