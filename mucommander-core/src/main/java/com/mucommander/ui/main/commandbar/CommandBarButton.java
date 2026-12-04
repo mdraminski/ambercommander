@@ -49,11 +49,13 @@ import com.mucommander.ui.action.ActionManager;
 import com.mucommander.ui.action.MuAction;
 import com.mucommander.ui.action.impl.CloseWindowAction;
 import com.mucommander.ui.action.impl.MkdirAction;
+import com.mucommander.ui.action.impl.RefreshAction;
 import com.mucommander.ui.action.impl.ToggleTerminalAction;
 import com.mucommander.ui.button.NonFocusableButton;
 import com.mucommander.ui.icon.IconManager;
 import com.mucommander.ui.main.MainFrame;
 import com.mucommander.ui.text.KeyStrokeUtils;
+import com.mucommander.ui.theme.UiScale;
 
 /**
  * Button that located in command-bar.
@@ -66,6 +68,9 @@ public class CommandBarButton extends NonFocusableButton implements Configuratio
 
 	/** ID of the button's action */
 	private ActionId actionId;
+    private String fullLabel;
+    private String compactLabel;
+    private String shortcutLabel;
 	
 	/** Current icon scale factor */
     // The math.max(1.0f, ...) part is to workaround a bug which cause(d) this value to be set to 0.0 in the configuration file.
@@ -117,6 +122,8 @@ public class CommandBarButton extends NonFocusableButton implements Configuratio
                 setUI(new ThemedCommandButtonUI());
             }
         }
+        // Aqua can keep a concrete font for the small variant across delegate changes.
+        setFont(UIManager.getFont("Button.font"));
     }
 
     private void updateIcon(ImageIcon source) {
@@ -139,14 +146,44 @@ public class CommandBarButton extends NonFocusableButton implements Configuratio
         } else if (action instanceof CloseWindowAction) {
             text = Translator.get("close");
         }
-        super.setText(shortcut == null ? text : text + " [" + shortcut + ']');
+        String suffix = shortcut == null ? "" : " [" + shortcut + ']';
+        if (action instanceof MkdirAction || action instanceof ToggleTerminalAction
+                || action instanceof RefreshAction || action instanceof CloseWindowAction) {
+            fullLabel = text + suffix;
+            compactLabel = action instanceof MkdirAction ? Translator.get("command_bar.new_folder_compact") + suffix : null;
+            shortcutLabel = suffix.stripLeading();
+            fitLabel();
+        } else {
+            fullLabel = null;
+            super.setText(shortcut == null ? text : text + suffix);
+        }
+    }
+
+    void fitLabel() {
+        if (fullLabel == null) {
+            return;
+        }
+        var insets = getInsets();
+        int available = getWidth() - insets.left - insets.right;
+        if (getIcon() != null) {
+            available -= getIcon().getIconWidth() + getIconTextGap();
+        }
+        String text = fullLabel;
+        if (getWidth() > 0 && getFont() != null) {
+            var metrics = getFontMetrics(getFont());
+            if (metrics.stringWidth(text) > available) {
+                text = compactLabel != null && metrics.stringWidth(compactLabel) <= available ? compactLabel : shortcutLabel;
+            }
+        }
+        super.setText(text);
+        setToolTipText(fullLabel);
     }
 
     @Override
     protected void actionPropertyChanged(Action action, String propertyName) {
         super.actionPropertyChanged(action, propertyName);
-        if (action instanceof ToggleTerminalAction && (Action.ACCELERATOR_KEY.equals(propertyName)
-                || MuAction.ALTERNATE_ACCELERATOR_PROPERTY_KEY.equals(propertyName))) {
+        if (Action.ACCELERATOR_KEY.equals(propertyName)
+                || (action instanceof ToggleTerminalAction && MuAction.ALTERNATE_ACCELERATOR_PROPERTY_KEY.equals(propertyName))) {
             setText((String) action.getValue(Action.NAME));
         }
     }
@@ -157,7 +194,9 @@ public class CommandBarButton extends NonFocusableButton implements Configuratio
         protected void installDefaults(AbstractButton button) {
             super.installDefaults(button);
             LookAndFeel.installProperty(button, "opaque", false);
-            button.setBorder(new BorderUIResource.EmptyBorderUIResource(4, 8, 4, 8));
+            int vertical = UiScale.scale(4);
+            int horizontal = UiScale.scale(8);
+            button.setBorder(new BorderUIResource.EmptyBorderUIResource(vertical, horizontal, vertical, horizontal));
             button.setForeground(color("foreground"));
             button.setRolloverEnabled(true);
         }

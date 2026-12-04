@@ -69,7 +69,6 @@ import com.mucommander.preload.PreloadedJFrame;
 import com.mucommander.snapshot.MuSnapshot;
 import com.mucommander.ui.action.ActionKeymap;
 import com.mucommander.ui.action.ActionManager;
-import com.mucommander.ui.button.ToolbarMoreButton;
 import com.mucommander.ui.event.ActivePanelListener;
 import com.mucommander.ui.event.LocationEvent;
 import com.mucommander.ui.event.LocationListener;
@@ -213,7 +212,8 @@ public class MainFrame implements LocationListener {
         // properly initialized
         executor.execute(() -> {
             this.toolbar = new ToolBar(this);
-            this.toolbarPanel = ToolbarMoreButton.wrapToolBar(toolbar);
+            this.toolbarPanel = new JPanel(new BorderLayout());
+            toolbarPanel.add(toolbar, BorderLayout.CENTER);
             this.toolbarPanel.setVisible(MuConfigurations.getPreferences().getVariable(MuPreference.TOOLBAR_VISIBLE, MuPreferences.DEFAULT_TOOLBAR_VISIBLE));
             contentPane.add(toolbarPanel, BorderLayout.NORTH);
         });

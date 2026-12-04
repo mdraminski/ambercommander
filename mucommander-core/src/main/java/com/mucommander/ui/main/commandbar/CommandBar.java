@@ -162,6 +162,14 @@ public class CommandBar extends JPanel {
         }
     }
 
+    @Override
+    public void doLayout() {
+        super.doLayout();
+        if (buttons != null) {
+            Arrays.stream(buttons).forEach(CommandBarButton::fitLabel);
+        }
+    }
+
     /**
      * Displays/hides alternate actions: buttons that have an alternate action show it when the command bar's
      * modifier is pressed (Shift by default).
