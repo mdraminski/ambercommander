@@ -19,6 +19,7 @@ package com.mucommander.commons.file.archive.zip;
 
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.expectThrows;
 
@@ -30,6 +31,7 @@ import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
@@ -122,18 +124,33 @@ public class ZipArchiveFileEncryptionTest {
         expectThrows(IOException.class, archive::getEntryIterator);
     }
 
-    @Test(dataProvider = "encryptionMethods")
-    public void testWrongPassword(EncryptionMethod encryptionMethod, AesKeyStrength aesKeyStrength) throws IOException {
-        if (encryptionMethod == EncryptionMethod.NONE)
-            return;
+    @DataProvider
+    public Object[][] wrongPasswordArchives() {
+        return new Object[][] {
+            { "wrong-password-aes128.zip" },
+            { "wrong-password-aes256.zip" },
+            { "wrong-password-zipcrypto.zip" },
+        };
+    }
 
-        createArchive(encryptionMethod, aesKeyStrength);
+    @Test(dataProvider = "wrongPasswordArchives")
+    public void testWrongPassword(String fixture) throws IOException {
+        // Listing checks only the password verifier. A newly generated header can match a wrong password by chance.
+        // These fixtures have fixed headers that reject the wrong password used below.
+        try (InputStream input = getClass().getResourceAsStream("/zip-password/" + fixture)) {
+            assertNotNull(input, fixture);
+            Files.copy(input, Path.of(tempFile.getAbsolutePath()), StandardCopyOption.REPLACE_EXISTING);
+        }
+
         ZipArchiveFile archive = openArchive("wrong password");
-        expectThrows(IOException.class, archive::getEntryIterator);
+        IOException error = expectThrows(IOException.class, archive::getEntryIterator);
+        assertTrue(archive.shouldPromptForPassword(error));
 
-        // The archive can be listed once the right password has been set
         archive.setPassword(PASSWORD);
-        assertEntries(archive);
+        Map<String, ArchiveEntry> entries = listEntries(archive);
+        assertEquals(entries.keySet(), Set.of("encrypted.txt"));
+        assertEquals(new String(readEntry(archive, entries.get("encrypted.txt")), StandardCharsets.UTF_8),
+                "AmberCommander ZIP password fixture\n");
     }
 
     /**
