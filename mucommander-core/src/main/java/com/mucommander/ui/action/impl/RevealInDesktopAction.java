@@ -51,8 +51,6 @@ public class RevealInDesktopAction extends ActiveTabAction {
 
     public RevealInDesktopAction(MainFrame mainFrame, Map<String, Object> properties) {
         super(mainFrame, properties);
-
-        setEnabled(DesktopManager.canOpenInFileManager());
     }
 
     @Override
@@ -60,11 +58,16 @@ public class RevealInDesktopAction extends ActiveTabAction {
         AbstractFile currentFolder = mainFrame.getActivePanel().getCurrentFolder();
         switch(currentFolder.getURL().getScheme()) {
         case LocalFile.SCHEMA:
-            setEnabled(!currentFolder.isArchive() && !currentFolder.hasAncestor(AbstractArchiveEntryFile.class));
+            setEnabled(DesktopManager.canOpenInFileManager(currentFolder)
+                    && !currentFolder.isArchive() && !currentFolder.hasAncestor(AbstractArchiveEntryFile.class));
             break;
         case SearchFile.SCHEMA:
             AbstractFile selectedFile = mainFrame.getActiveTable().getSelectedFile();
-            setEnabled(selectedFile != null && selectedFile.getURL().getScheme().equals(LocalFile.SCHEMA));
+            setEnabled(selectedFile != null && selectedFile.getURL().getScheme().equals(LocalFile.SCHEMA)
+                    && DesktopManager.canOpenInFileManager(selectedFile));
+            break;
+        default:
+            setEnabled(false);
             break;
         }
     }

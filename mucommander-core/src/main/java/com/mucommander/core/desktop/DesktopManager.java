@@ -40,6 +40,7 @@ import org.slf4j.LoggerFactory;
 
 import com.mucommander.command.Command;
 import com.mucommander.commons.file.AbstractFile;
+import com.mucommander.commons.runtime.OsFamily;
 import com.mucommander.commons.util.Pair;
 import com.mucommander.desktop.AbstractTrash;
 import com.mucommander.desktop.ActionShortcuts;
@@ -190,7 +191,8 @@ public final class DesktopManager {
 
         // Registers CommandXXX operations.
         innerRegisterOperation(BROWSE,               SYSTEM_OPERATION,    new CommandBrowse());
-        innerRegisterOperation(OPEN_IN_FILE_MANAGER, SYSTEM_OPERATION,    new CommandOpenInFileManager());
+        innerRegisterOperation(OPEN_IN_FILE_MANAGER, SYSTEM_OPERATION,
+                OsFamily.LINUX.isCurrent() ? new LinuxOpenInFileManager() : new CommandOpenInFileManager());
         innerRegisterOperation(OPEN,                 SYSTEM_OPERATION,    new CommandOpen(false));
 
         // The only FALLBACK operation we have at the time of writing is for OPEN,

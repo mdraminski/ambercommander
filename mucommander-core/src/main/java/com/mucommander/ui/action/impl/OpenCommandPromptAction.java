@@ -20,14 +20,13 @@ public class OpenCommandPromptAction extends ParentFolderAction {
 
     public OpenCommandPromptAction(MainFrame mainFrame, Map<String, Object> properties) {
         super(mainFrame, properties);
-
-        setEnabled(DesktopManager.canOpenInFileManager());
     }
 
     @Override
     protected void toggleEnabledState() {
         AbstractFile currentFolder = mainFrame.getActivePanel().getCurrentFolder();
-        setEnabled(currentFolder.getURL().getScheme().equals(FileProtocols.FILE)
+        setEnabled(DesktopManager.isOperationSupported(DesktopManager.OPEN_COMMAND_PROMPT, new Object[] {currentFolder})
+                && currentFolder.getURL().getScheme().equals(FileProtocols.FILE)
                 && !currentFolder.isArchive()
                 && !currentFolder.hasAncestor(AbstractArchiveEntryFile.class));
     }
