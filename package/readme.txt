@@ -149,7 +149,7 @@ AmberCommander uses the following great third party works :
 Credits
 -------
 
-Many thanks to all active and past contributors (https://github.com/mucommander/mucommander/graphs/contributors) and all of you who suggested new features, reported bugs, sent warm emails or generously donated (https://github.com/sponsors/mucommander) to the project !
+Many thanks to all active and past contributors (https://github.com/mucommander/mucommander/graphs/contributors) and all of you who suggested new features, reported bugs, or sent warm emails to the project!
 
 
 Command Line Interface
