@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.2.1
+
+### Removed
+
+- Removed the inherited GitHub Sponsors link from the bundled credits and removed unused donation icons and translations.
+
 ## 0.2.0
 
 ### Added
