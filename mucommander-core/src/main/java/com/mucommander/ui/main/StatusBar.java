@@ -19,12 +19,16 @@ package com.mucommander.ui.main;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
+import java.awt.event.ActionEvent;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.HierarchyEvent;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
@@ -34,14 +38,24 @@ import java.io.IOException;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
+import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.stream.Collectors;
 
+import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JMenu;
+import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
+import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -52,6 +66,7 @@ import org.slf4j.LoggerFactory;
 import com.mucommander.commons.conf.ConfigurationEvent;
 import com.mucommander.commons.conf.ConfigurationListener;
 import com.mucommander.commons.file.AbstractFile;
+import com.mucommander.commons.runtime.OsFamily;
 import com.mucommander.conf.MuConfigurations;
 import com.mucommander.conf.MuPreference;
 import com.mucommander.conf.MuPreferences;
@@ -61,6 +76,7 @@ import com.mucommander.desktop.ActionType;
 import com.mucommander.text.SizeFormat;
 import com.mucommander.translator.Translator;
 import com.mucommander.ui.action.ActionManager;
+import com.mucommander.ui.icon.IconManager;
 import com.mucommander.ui.event.ActivePanelListener;
 import com.mucommander.ui.event.LocationEvent;
 import com.mucommander.ui.event.LocationListener;
@@ -73,6 +89,7 @@ import com.mucommander.ui.theme.FontChangedEvent;
 import com.mucommander.ui.theme.Theme;
 import com.mucommander.ui.theme.ThemeListener;
 import com.mucommander.ui.theme.ThemeManager;
+import com.mucommander.ui.theme.UiScale;
 
 
 /**
@@ -107,9 +124,14 @@ public class StatusBar extends JPanel {
     /** Label that displays info about current volume (free/total space) */
     private VolumeSpaceLabel volumeSpaceLabel;
 
-    private final TrashPopupButton trashButton;
     private final JPanel eastPanel;
-    private final JLabel clockLabel = new JLabel();
+    private final BackgroundTasksPanel backgroundTasks;
+    private final JLabel clockLabel = new JLabel() {
+        @Override
+        public String getToolTipText(MouseEvent event) {
+            return getClockTooltip();
+        }
+    };
     private final Timer clockTimer = new Timer(0, event -> updateClock());
     private StatusBarClockMode clockMode = StatusBarClockMode.getConfiguredMode();
     private volatile boolean showDiskUsage;
@@ -128,8 +150,8 @@ public class StatusBar extends JPanel {
         }
     };
 
-    private static final int WIDGET_GAP = 8;
-    private static final int SELECTION_RESERVED_WIDTH = 240;
+    private static final int WIDGET_GAP = UiScale.scale(8);
+    private static final int SELECTION_RESERVED_WIDTH = UiScale.scale(240);
     private static final int MINUTE_MILLIS = 60_000;
 
     /** Thread which auto updates volume info */
@@ -215,31 +237,24 @@ public class StatusBar extends JPanel {
         eastPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, WIDGET_GAP, 0));
         eastPanel.setOpaque(false);
 
-        CopyProgressIndicator copyProgress = new CopyProgressIndicator();
-        JobsPopupButton jobsButton = new JobsPopupButton(mainFrame, copyProgress);
-        jobsButton.setPopupMenuLocation(SwingConstants.TOP);
-        eastPanel.add(jobsButton);
-        eastPanel.add(copyProgress);
+        backgroundTasks = new BackgroundTasksPanel(WIDGET_GAP, this::revalidate);
+        eastPanel.add(backgroundTasks);
 
         JvmHeapIndicator heapIndicator = new JvmHeapIndicator();
+        makeClickable(heapIndicator, "memory.svg", "status_bar.open_system_monitor",
+                () -> openSystemMonitor(heapIndicator), () -> showMemoryMenu(heapIndicator));
         eastPanel.add(heapIndicator);
 
-        trashButton = DesktopManager.getTrash() == null ? null : new TrashPopupButton(mainFrame);
-        if (trashButton != null) {
-            trashButton.setPopupMenuLocation(SwingConstants.TOP);
-            JPanel trashPanel = new JPanel(new BorderLayout());
-            trashPanel.setOpaque(false);
-            // Match the space reserved below the labels so the icon aligns with their text.
-            trashPanel.setBorder(BorderFactory.createEmptyBorder(0, 0, MeterLabel.TEXT_BOTTOM_INSET, 0));
-            trashPanel.add(trashButton, BorderLayout.CENTER);
-            eastPanel.add(trashPanel);
-        }
-
         volumeSpaceLabel = new VolumeSpaceLabel();
+        makeClickable(volumeSpaceLabel, "disk.svg", "status_bar.disk_actions",
+                this::openDiskManager, this::showDiskMenu);
         applyDiskUsagePreference();
         eastPanel.add(volumeSpaceLabel);
 
-        clockLabel.setBorder(BorderFactory.createEmptyBorder(0, 3, MeterLabel.TEXT_BOTTOM_INSET, 3));
+        clockLabel.setBorder(BorderFactory.createEmptyBorder(0, UiScale.scale(3), MeterLabel.TEXT_BOTTOM_INSET, UiScale.scale(3)));
+        makeClickable(clockLabel, "clock.svg", "status_bar.date_and_time", this::openDateAndTimeSettings,
+                this::showClockMenu);
+        clockLabel.setToolTipText(Translator.get("status_bar.date_and_time"));
         clockLabel.setVisible(false);
         eastPanel.add(clockLabel);
         clockTimer.setRepeats(false);
@@ -345,7 +360,6 @@ public class StatusBar extends JPanel {
             };
         };
         selectedFilesLabel.addMouseListener(mouseAdapter);
-        volumeSpaceLabel.addMouseListener(mouseAdapter);
         addMouseListener(mouseAdapter);
 		
         // Catch component events to be notified when this component is made visible
@@ -359,19 +373,19 @@ public class StatusBar extends JPanel {
             };
         });
 
-        JLabel[] statusLabels = {selectedFilesLabel, copyProgress, heapIndicator, volumeSpaceLabel, clockLabel};
-        for (JLabel label : statusLabels) {
-            label.setFont(ThemeManager.getCurrentFont(Theme.STATUS_BAR_FONT));
+        JComponent[] statusComponents = {selectedFilesLabel, heapIndicator, volumeSpaceLabel, clockLabel};
+        for (JComponent component : statusComponents) {
+            component.setFont(ThemeManager.getCurrentFont(Theme.STATUS_BAR_FONT));
         }
-        applyStatusColors(statusLabels);
+        applyStatusColors(statusComponents);
         themeListener = new ThemeListener() {
             @Override
             public void fontChanged(FontChangedEvent event) {
                 if (event.getFontId() == Theme.STATUS_BAR_FONT) {
-                    for (JLabel label : statusLabels) {
-                        label.setFont(event.getFont());
+                    for (JComponent component : statusComponents) {
+                        component.setFont(event.getFont());
                     }
-                    repaint();
+                    applyStatusColors(statusComponents);
                 }
             }
 
@@ -380,7 +394,7 @@ public class StatusBar extends JPanel {
                 switch (event.getColorId()) {
                     case Theme.STATUS_BAR_FOREGROUND_COLOR:
                     case Theme.STATUS_BAR_BACKGROUND_COLOR:
-                        applyStatusColors(statusLabels);
+                        applyStatusColors(statusComponents);
                         break;
                     case Theme.STATUS_BAR_BORDER_COLOR:
                     case Theme.STATUS_BAR_OK_COLOR:
@@ -397,16 +411,247 @@ public class StatusBar extends JPanel {
         ThemeManager.addCurrentThemeListener(themeListener);
     }
 
+    private void makeClickable(JLabel label, String icon, String nameKey, Runnable action, Runnable contextMenu) {
+        label.setIcon(IconManager.getSvgIcon(IconManager.STATUS_BAR_ICON_SET, icon, 16));
+        label.setHorizontalTextPosition(SwingConstants.TRAILING);
+        label.setIconTextGap(5);
+        label.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        label.setFocusable(true);
+        label.getAccessibleContext().setAccessibleName(Translator.get(nameKey));
+        var activate = statusBarAction(action);
+        label.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "activate");
+        label.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0), "activate");
+        label.getActionMap().put("activate", activate);
+        var showContextMenu = contextMenu == null ? null : statusBarAction(contextMenu);
+        if (showContextMenu != null) {
+            label.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_CONTEXT_MENU, 0), "showContextMenu");
+            label.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_F10, InputEvent.SHIFT_DOWN_MASK), "showContextMenu");
+            label.getActionMap().put("showContextMenu", showContextMenu);
+        }
+        label.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent event) {
+                if (showContextMenu != null && DesktopManager.isRightMouseButton(event))
+                    showContextMenu.actionPerformed(null);
+                else if (DesktopManager.isLeftMouseButton(event))
+                    activate.actionPerformed(null);
+            }
+        });
+    }
+
+    private AbstractAction statusBarAction(Runnable action) {
+        return new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                if (!mainFrame.getNoEventsMode())
+                    action.run();
+            }
+        };
+    }
+
+    private void showMemoryMenu(JvmHeapIndicator indicator) {
+        var popup = new JPopupMenu();
+        popup.getAccessibleContext().setAccessibleName(Translator.get("status_bar.jvm_details"));
+        var monitor = new JMenuItem(Translator.get("status_bar.open_system_monitor_menu"), indicator.getIcon());
+        monitor.addActionListener(statusBarAction(() -> openSystemMonitor(indicator)));
+        popup.add(monitor);
+        popup.show(indicator, 0, -popup.getPreferredSize().height);
+    }
+
+    private void openSystemMonitor(JvmHeapIndicator indicator) {
+        CompletableFuture.supplyAsync(SystemToolLauncher::openMonitor).thenAccept(opened -> {
+            if (!opened) {
+                SwingUtilities.invokeLater(() -> {
+                    if (isShowing()) {
+                        JOptionPane.showMessageDialog(this, indicator.getToolTipText(),
+                                Translator.get("status_bar.jvm_details"), JOptionPane.INFORMATION_MESSAGE);
+                    }
+                });
+            }
+        });
+    }
+
+    private void openDiskManager() {
+        CompletableFuture.supplyAsync(SystemToolLauncher::openDiskManager).thenAccept(opened -> {
+            if (!opened) {
+                SwingUtilities.invokeLater(() -> {
+                    if (!volumeSpaceLabel.isShowing() || mainFrame.getNoEventsMode())
+                        return;
+                    if (OsFamily.LINUX.isCurrent()) {
+                        showDiskMenu();
+                    } else {
+                        JOptionPane.showMessageDialog(this, Translator.get("status_bar.disk_manager_unavailable"),
+                                Translator.get("status_bar.disk_actions"), JOptionPane.WARNING_MESSAGE);
+                    }
+                });
+            }
+        });
+    }
+
+    private void showDiskMenu() {
+        var popup = new JPopupMenu();
+        popup.getAccessibleContext().setAccessibleName(Translator.get("status_bar.disk_actions"));
+        var manageDisks = new JMenuItem(Translator.get("status_bar.manage_disks"), volumeSpaceLabel.getIcon());
+        manageDisks.setEnabled(SystemToolLauncher.canOpenDiskManager());
+        manageDisks.addActionListener(event -> openDiskManager());
+        popup.add(manageDisks);
+        if (ExternalVolumes.supported())
+            popup.add(createEjectMenu());
+        popup.addSeparator();
+
+        var openTrashAction = ActionManager.getActionInstance(ActionType.OpenTrash, mainFrame);
+        var openTrash = new JMenuItem(openTrashAction);
+        openTrash.setText(Translator.get("OpenTrash.label"));
+        openTrash.setEnabled(openTrashAction != null && openTrashAction.isEnabled());
+        popup.add(openTrash);
+
+        var trash = DesktopManager.getTrash();
+        var emptyTrashAction = ActionManager.getActionInstance(ActionType.EmptyTrash, mainFrame);
+        var emptyTrashIcon = IconManager.getSvgIcon(IconManager.ACTION_ICON_SET, "EmptyTrash.svg", 16);
+        var emptyTrash = new JMenuItem(Translator.get("status_bar.empty_trash"), emptyTrashIcon);
+        emptyTrash.setDisabledIcon(emptyTrashIcon);
+        emptyTrash.setEnabled(emptyTrashAction != null && emptyTrashAction.isEnabled()
+                && trash != null && trash.getItemCount() != 0);
+        emptyTrash.addActionListener(event -> {
+            int answer = JOptionPane.showConfirmDialog(this, Translator.get("status_bar.confirm_empty_trash"),
+                    Translator.get("EmptyTrash.label"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (answer == JOptionPane.OK_OPTION)
+                emptyTrashAction.actionPerformed(event);
+        });
+        popup.add(emptyTrash);
+
+        popup.show(volumeSpaceLabel, 0, -popup.getPreferredSize().height);
+    }
+
+    private JMenu createEjectMenu() {
+        var menu = new JMenu(Translator.get("status_bar.eject"));
+        menu.setIcon(IconManager.getSvgIcon(IconManager.STATUS_BAR_ICON_SET, "eject.svg", 16));
+        var message = new JMenuItem(Translator.get("status_bar.eject_loading"));
+        message.setEnabled(false);
+        menu.add(message);
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                return ExternalVolumes.list();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new CompletionException(e);
+            } catch (IOException e) {
+                throw new CompletionException(e);
+            }
+        }).whenComplete((volumes, error) -> SwingUtilities.invokeLater(() -> {
+            if (error != null) {
+                LOGGER.debug("Could not list external volumes", error);
+                message.setText(Translator.get("status_bar.eject_list_failed"));
+            } else if (volumes.isEmpty()) {
+                message.setText(Translator.get("status_bar.eject_no_volumes"));
+            } else {
+                menu.removeAll();
+                for (var volume : volumes) {
+                    var item = new JMenuItem();
+                    item.putClientProperty("html.disable", Boolean.TRUE);
+                    item.setText(volume.name);
+                    item.setToolTipText(volume.mountPoint);
+                    item.addActionListener(event -> ejectVolume(volume, volumes));
+                    menu.add(item);
+                }
+            }
+            if (menu.isPopupMenuVisible())
+                menu.getPopupMenu().pack();
+        }));
+        return menu;
+    }
+
+    private void ejectVolume(ExternalVolumes.Volume volume, List<ExternalVolumes.Volume> volumes) {
+        var diskVolumes = ExternalVolumes.onSameDisk(volume, volumes);
+        if (diskVolumes.size() > 1) {
+            String names = diskVolumes.stream().map(candidate -> candidate.name + " (" + candidate.mountPoint + ")")
+                    .collect(Collectors.joining("\n"));
+            int answer = JOptionPane.showConfirmDialog(this,
+                    Translator.get("status_bar.eject_shared_disk") + "\n" + names,
+                    Translator.get("status_bar.eject"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
+            if (answer != JOptionPane.OK_OPTION)
+                return;
+        }
+
+        CompletableFuture.runAsync(() -> {
+            try {
+                ExternalVolumes.eject(volume, diskVolumes);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new CompletionException(e);
+            } catch (IOException e) {
+                throw new CompletionException(e);
+            }
+        }).exceptionally(error -> {
+            LOGGER.debug("Could not eject external disk", error);
+            SwingUtilities.invokeLater(() -> {
+                if (isShowing()) {
+                    JOptionPane.showMessageDialog(this, Translator.get("status_bar.eject_failed", volume.name),
+                            Translator.get("status_bar.eject"), JOptionPane.WARNING_MESSAGE);
+                }
+            });
+            return null;
+        });
+    }
+
+    private void showClockMenu() {
+        var popup = new JPopupMenu();
+        popup.getAccessibleContext().setAccessibleName(Translator.get("status_bar.date_and_time"));
+        var settings = new JMenuItem(Translator.get("status_bar.open_date_and_time_settings"), clockLabel.getIcon());
+        settings.addActionListener(event -> openDateAndTimeSettings());
+        popup.add(settings);
+        var size = popup.getPreferredSize();
+        popup.show(clockLabel, clockLabel.getWidth() - size.width, -size.height);
+    }
+
+    private void openDateAndTimeSettings() {
+        CompletableFuture.supplyAsync(SystemToolLauncher::openDateAndTimeSettings).thenAccept(opened -> {
+            if (!opened) {
+                SwingUtilities.invokeLater(() -> {
+                    if (isShowing()) {
+                        JOptionPane.showMessageDialog(this, Translator.get("status_bar.date_and_time_unavailable"),
+                                Translator.get("status_bar.date_and_time"), JOptionPane.WARNING_MESSAGE);
+                    }
+                });
+            }
+        });
+    }
+
+    private String getClockTooltip() {
+        var locale = Locale.getDefault(Locale.Category.FORMAT);
+        var now = ZonedDateTime.now();
+        var timeFormat = DateTimeFormatter.ofLocalizedTime(FormatStyle.MEDIUM).withLocale(locale);
+        var dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale);
+        var zoneFormat = DateTimeFormatter.ofPattern("zzzz", locale);
+        String details = String.join("\n",
+                Translator.get("status_bar.clock_time", timeFormat.format(now)),
+                Translator.get("status_bar.clock_date", dateFormat.format(now)),
+                Translator.get("status_bar.clock_zone", zoneFormat.format(now), now.getZone().getId()));
+        return "<html>" + details.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                .replace("\n", "<br>") + "</html>";
+    }
+
     @Override
     public void doLayout() {
-        int eastWidthWithClock = eastPanel.getPreferredSize().width;
-        if (!clockLabel.isVisible())
-            eastWidthWithClock += WIDGET_GAP + clockLabel.getPreferredSize().width;
-
         var insets = getInsets();
         int availableWidth = getWidth() - insets.left - insets.right;
+        int fixedWidth = WIDGET_GAP;
+        for (var widget : eastPanel.getComponents()) {
+            if (widget.isVisible() && widget != backgroundTasks && widget != clockLabel)
+                fixedWidth += widget.getPreferredSize().width + WIDGET_GAP;
+        }
+        int availableForTasks = availableWidth - fixedWidth - WIDGET_GAP;
+        // Keep access to the tasks when there is too little space to reserve the usual selection width.
+        int menuWidth = Math.min(availableForTasks, backgroundTasks.getOverflowButtonWidth());
+        int selectionWidth = Math.min(SELECTION_RESERVED_WIDTH, selectedFilesLabel.getPreferredSize().width);
+        backgroundTasks.fitToWidth(Math.max(menuWidth, availableForTasks - selectionWidth));
+
+        int eastWidthWithoutClock = fixedWidth;
+        if (backgroundTasks.isVisible())
+            eastWidthWithoutClock += backgroundTasks.getPreferredSize().width + WIDGET_GAP;
         clockLabel.setVisible(clockMode != StatusBarClockMode.OFF
-                && availableWidth >= eastWidthWithClock + SELECTION_RESERVED_WIDTH);
+                && availableWidth >= eastWidthWithoutClock + WIDGET_GAP + clockLabel.getPreferredSize().width
+                + SELECTION_RESERVED_WIDTH);
         super.doLayout();
     }
 
@@ -420,11 +665,14 @@ public class StatusBar extends JPanel {
         showDiskUsage = MuConfigurations.getPreferences().getVariable(
                 MuPreference.SHOW_DISK_USAGE, MuPreferences.DEFAULT_SHOW_DISK_USAGE);
         refreshDiskUsageRequested = showDiskUsage;
-        volumeSpaceLabel.setVisible(showDiskUsage);
-        if (showDiskUsage)
+        volumeSpaceLabel.setVisible(showDiskUsage || DesktopManager.getTrash() != null || SystemToolLauncher.canOpenDiskManager());
+        volumeSpaceLabel.setVolumeSpace(-1, -1);
+        if (showDiskUsage) {
             triggerVolumeInfoUpdate();
-        else
-            volumeSpaceLabel.setVolumeSpace(-1, -1);
+        } else {
+            volumeSpaceLabel.setText("");
+            volumeSpaceLabel.setToolTipText(Translator.get("status_bar.disk_actions"));
+        }
     }
 
     private void updateClock() {
@@ -442,25 +690,22 @@ public class StatusBar extends JPanel {
             text = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale).format(now) + " " + text;
         }
         clockLabel.setText(text);
-        clockLabel.setToolTipText(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale).format(now));
         clockTimer.setInitialDelay(MINUTE_MILLIS - now.getSecond() * 1_000 - now.getNano() / 1_000_000);
         clockTimer.restart();
     }
 
 
-    private void applyStatusColors(JLabel[] labels) {
+    private void applyStatusColors(JComponent[] components) {
         // Use explicit Swing colors so a new look and feel keeps the theme's palette.
         Color background = new Color(ThemeManager.getCurrentColor(Theme.STATUS_BAR_BACKGROUND_COLOR).getRGB());
         Color foreground = new Color(ThemeManager.getCurrentColor(Theme.STATUS_BAR_FOREGROUND_COLOR).getRGB());
         setBackground(background);
         foreground = contrastingColor(foreground, background, 4.5);
-        for (JLabel label : labels) {
-            label.setBackground(background);
-            label.setForeground(foreground);
+        for (JComponent component : components) {
+            component.setBackground(background);
+            component.setForeground(foreground);
         }
-        if (trashButton != null) {
-            trashButton.setForeground(contrast(0, luminance(background)) >= 4.5 ? Color.BLACK : foreground);
-        }
+        backgroundTasks.setMeterStyle(ThemeManager.getCurrentFont(Theme.STATUS_BAR_FONT), background, foreground);
         repaint();
     }
 
@@ -722,12 +967,12 @@ public class StatusBar extends JPanel {
 
     /** A status label with a thin usage meter below the text. */
     static class MeterLabel extends JLabel {
-        private static final int METER_HEIGHT = 3;
-        private static final int TEXT_BOTTOM_INSET = METER_HEIGHT + 2;
+        private static final int METER_HEIGHT = UiScale.scale(3);
+        private static final int TEXT_BOTTOM_INSET = METER_HEIGHT + UiScale.scale(2);
 
         MeterLabel() {
             super("", CENTER);
-            setBorder(BorderFactory.createEmptyBorder(0, 3, TEXT_BOTTOM_INSET, 3));
+            setBorder(BorderFactory.createEmptyBorder(0, UiScale.scale(3), TEXT_BOTTOM_INSET, UiScale.scale(3)));
         }
 
         final void paintMeter(Graphics g, double fraction, int colorId) {
@@ -767,7 +1012,7 @@ public class StatusBar extends JPanel {
         private double usedFraction = -1;
 
         private void setVolumeSpace(long totalSpace, long freeSpace) {
-            String volumeInfo = "";
+            String volumeInfo = Translator.get("status_bar.disk");
             String details = null;
             usedFraction = -1;
             if (totalSpace > 0 && freeSpace >= 0) {
@@ -782,8 +1027,10 @@ public class StatusBar extends JPanel {
                         (double) freeSpace / totalSpace, total);
             } else if (totalSpace >= 0) {
                 volumeInfo = Translator.get("status_bar.disk_capacity_only", SizeFormat.format(totalSpace, VOLUME_INFO_SIZE_FORMAT));
+                details = volumeInfo;
             } else if (freeSpace >= 0) {
                 volumeInfo = Translator.get("status_bar.disk_free_only", SizeFormat.format(freeSpace, VOLUME_INFO_SIZE_FORMAT));
+                details = volumeInfo;
             }
             setText(volumeInfo);
             setToolTipText(details);

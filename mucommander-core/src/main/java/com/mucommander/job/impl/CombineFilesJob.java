@@ -74,8 +74,7 @@ public class CombineFilesJob extends AbstractCopyJob {
             return false;
 
         try {
-            InputStream in = file.getInputStream();
-            setCurrentInputStream(in);
+            InputStream in = setCurrentInputStream(file.getInputStream());
             StreamUtils.copyStream(in, out);
         } catch (IOException e) {
             LOGGER.debug("Caught exception", e);

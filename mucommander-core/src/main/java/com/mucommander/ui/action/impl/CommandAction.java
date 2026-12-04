@@ -90,7 +90,7 @@ public class CommandAction extends MuAction {
         // Otherwise, copies the files locally before running the command.
         else {
             ProgressDialog progressDialog = new ProgressDialog(mainFrame, Translator.get("copy_dialog.copying"));
-            progressDialog.start(new TempOpenWithJob(new ProgressDialog(mainFrame, Translator.get("copy_dialog.copying")), mainFrame, selectedFiles, command));
+            progressDialog.start(new TempOpenWithJob(progressDialog, mainFrame, selectedFiles, command));
         }
     }
 

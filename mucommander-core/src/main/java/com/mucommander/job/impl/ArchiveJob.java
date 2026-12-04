@@ -111,17 +111,7 @@ public class ArchiveJob extends TransferFileJob {
                     // Create new directory entry in archive file
                     archiver.createEntry(entryRelativePath, file);
 
-                    // Recurse on files
-                    AbstractFile subFiles[] = file.ls();
-                    boolean folderComplete = true;
-                    for(int i=0; i<subFiles.length && getState() != FileJobState.INTERRUPTED; i++) {
-                        // Notify job that we're starting to process this file (needed for recursive calls to processFile)
-                        nextFile(subFiles[i]);
-                        if(!processFile(subFiles[i], null))
-                            folderComplete = false;
-                    }
-					
-                    return folderComplete;
+                    return processChildren(file.ls(), null);
                 }
                 else {
                     InputStream contentStream = archiver.getContentStream(file);

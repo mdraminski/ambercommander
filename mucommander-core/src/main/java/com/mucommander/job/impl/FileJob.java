@@ -107,6 +107,24 @@ public abstract class FileJob implements com.mucommander.job.FileJob {
     /** Index of file currently being processed, see {@link #getCurrentFileIndex()} */
     private int currentFileIndex = -1;
 
+    /** Work accounted for by recursive entry processing, in units of selected items. */
+    private volatile double recursiveItemsProcessed;
+    private double recursiveItemStart;
+    private double recursiveItemWeight = 1;
+    private volatile ProgressRange currentProgressRange;
+
+    private static final class ProgressRange {
+        final AbstractFile file;
+        final double start;
+        final double weight;
+
+        ProgressRange(AbstractFile file, double start, double weight) {
+            this.file = file;
+            this.start = start;
+            this.weight = weight;
+        }
+    }
+
     /** File currently being processed */
     private AbstractFile currentFile;
 
@@ -408,6 +426,7 @@ public abstract class FileJob implements com.mucommander.job.FileJob {
      */
     protected void nextFile(AbstractFile file) {
         this.setCurrentFile(file);
+        currentProgressRange = new ProgressRange(file, recursiveItemStart, recursiveItemWeight);
 
 //        // Notify ProgressDialog (if any) that a new file is being processed
 //        if(progressDialog!=null)
@@ -424,6 +443,47 @@ public abstract class FileJob implements com.mucommander.job.FileJob {
                     // No more problem, loop one more time
                 }
             }
+        }
+    }
+
+
+    /** Processes the children using the parent's share of the progress meter. */
+    protected final boolean processChildren(AbstractFile[] children, Object recurseParams) {
+        boolean successful = true;
+        double parentStart = recursiveItemStart;
+        double parentWeight = recursiveItemWeight;
+        // Reserve one share for the operation on the parent itself.
+        double childWeight = parentWeight / (children.length + 1.0);
+        try {
+            for (int i = 0; i < children.length && getState() != FileJobState.INTERRUPTED; i++) {
+                recursiveItemStart = parentStart + i * childWeight;
+                recursiveItemWeight = childWeight;
+                nextFile(children[i]);
+                successful &= processFile(children[i], recurseParams);
+                if (getState() != FileJobState.INTERRUPTED) {
+                    recursiveItemsProcessed = Math.max(recursiveItemsProcessed, recursiveItemStart + childWeight);
+                }
+            }
+        } finally {
+            recursiveItemStart = parentStart;
+            recursiveItemWeight = parentWeight;
+        }
+        return successful;
+    }
+
+    /** Starts a streamed child, such as an archive entry, within the selected item's range. */
+    protected final void nextFile(AbstractFile file, int index, int count) {
+        double parentStart = recursiveItemStart;
+        double parentWeight = recursiveItemWeight;
+        double childWeight = parentWeight / Math.max(index + 1.0, count);
+        recursiveItemStart = parentStart + index * childWeight;
+        recursiveItemWeight = childWeight;
+        recursiveItemsProcessed = Math.max(recursiveItemsProcessed, recursiveItemStart);
+        try {
+            nextFile(file);
+        } finally {
+            recursiveItemStart = parentStart;
+            recursiveItemWeight = parentWeight;
         }
     }
 
@@ -612,7 +672,21 @@ public abstract class FileJob implements com.mucommander.job.FileJob {
     
     @Override
     public float getTotalPercentDone() {
-        return getCurrentFileIndex()/(float)getNbFiles();
+        return getTotalPercentDone(null, 0);
+    }
+
+    protected final float getTotalPercentDone(AbstractFile file, double fileFraction) {
+        int selectedItems = getNbFiles();
+        if (selectedItems == 0)
+            return 0;
+
+        double completed = Math.max(getCurrentFileIndex(), recursiveItemsProcessed);
+        ProgressRange range = currentProgressRange;
+        if (range != null) {
+            double partial = file == range.file ? Math.min(1, Math.max(0, fileFraction)) : 0;
+            completed = Math.max(completed, range.start + range.weight * partial);
+        }
+        return (float) Math.min(1, completed / selectedItems);
     }
 
 
@@ -711,10 +785,9 @@ public abstract class FileJob implements com.mucommander.job.FileJob {
         for (currentFileIndex=0; currentFileIndex<nbFiles; currentFileIndex++) {
             AbstractFile currentFile = files.elementAt(currentFileIndex);
 
-            // Change current file and advance file index
+            // Each selected item starts with a full share, divided locally if it has children.
+            recursiveItemStart = currentFileIndex;
             nextFile(currentFile);
-
-            // Process current file
             boolean success = processFile(currentFile, null);
 
             // Stop if job was interrupted

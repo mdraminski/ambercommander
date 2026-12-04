@@ -104,13 +104,7 @@ public class CalculateChecksumJob extends TransferFileJob {
         if(file.isDirectory()) {
             do {		// Loop for retry
                 try {
-                    // for each file in folder...
-                    AbstractFile children[] = file.ls();
-                    for(int i=0; i<children.length && getState() != FileJobState.INTERRUPTED; i++) {
-                        // Notify job that we're starting to process this file (needed for recursive calls to processFile)
-                        nextFile(children[i]);
-                        processFile(children[i], null);
-                    }
+                    processChildren(file.ls(), null);
 
                     return true;
                 }

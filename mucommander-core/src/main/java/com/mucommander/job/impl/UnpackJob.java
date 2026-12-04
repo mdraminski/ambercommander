@@ -152,16 +152,7 @@ public class UnpackJob extends AbstractCopyJob {
         if (file.isDirectory()) {
             do {    // Loop for retries
                 try {
-                    // List files inside archive file (can throw an IOException)
-                    AbstractFile[] archiveFiles = getCurrentFile().ls();
-
-                    // Recurse on zip's contents
-                    for (int j = 0; j < archiveFiles.length && getState() != FileJobState.INTERRUPTED; j++) {
-                        // Notify job that we're starting to process this file (needed for recursive calls to processFile)
-                        nextFile(archiveFiles[j]);
-                        // Recurse
-                        processFile(archiveFiles[j], destFolder);
-                    }
+                    processChildren(file.ls(), destFolder);
                     // Return true when complete
                     return true;
                 } catch (IOException e) {
@@ -189,7 +180,8 @@ public class UnpackJob extends AbstractCopyJob {
             // Unpack the archive, copying entries one by one, in the iterator's order
             try (ArchiveEntryIterator iterator = archiveFile.getEntryIterator()) {
                 ArchiveEntry entry;
-                while ((entry = iterator.nextEntry()) != null && getState() != FileJobState.INTERRUPTED) {
+                int entryCount = 0;
+                for (int index = 0; getState() != FileJobState.INTERRUPTED && (entry = iterator.nextEntry()) != null; index++) {
                     String entryPath = entry.getPath();
 
                     boolean processEntry = false;
@@ -225,7 +217,9 @@ public class UnpackJob extends AbstractCopyJob {
                     AbstractFile entryFile = archiveFile.getArchiveEntryFile(entryPath);
 
                     // Notify the job that we're starting to process this file
-                    nextFile(entryFile);
+                    if (entryCount == 0)
+                        entryCount = archiveFile.getEstimatedEntryCount();
+                    nextFile(entryFile, index, entryCount);
 
                     // Figure out the destination file's path, relatively to the base destination folder
                     String relDestPath = baseArchiveDepth == 0

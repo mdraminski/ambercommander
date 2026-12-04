@@ -70,6 +70,7 @@ import com.mucommander.ui.chooser.SizeChooser;
 import com.mucommander.ui.icon.IconManager;
 import com.mucommander.ui.main.MainFrame;
 import com.mucommander.ui.main.StatusBar;
+import com.mucommander.ui.theme.UiScale;
 
 /**
  * This dialog informs the user of the progress made by a FileJob and allows to control it: pause/resume it, stop it,
@@ -104,7 +105,6 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
     private FileJob job;
     private TransferFileJob transferFileJob;
 
-    private boolean firstTimeActivated = true;
 
     // Button icons
     private final static String RESUME_ICON = "resume.png";
@@ -121,12 +121,6 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
     /** Height allocated to the 'speed graph' */
     private final static int SPEED_GRAPH_HEIGHT = 80;
 
-    static {
-        // Disable JProgressBar animation which is a real CPU hog under Mac OS X
-        UIManager.put("ProgressBar.repaintInterval", Integer.MAX_VALUE);
-    }
-
-
     public ProgressDialog(MainFrame mainFrame, String title) {
         super(mainFrame.getJFrame(), title, mainFrame.getJFrame());
 
@@ -138,12 +132,71 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
     }
     
     
+    /** Uses the full component height for the track and leaves room for the scaled percentage text. */
+    private static final class TransferProgressBar extends JProgressBar {
+        private static final Color FILL = new Color(0x235f9b);
+
+        TransferProgressBar() {
+            setStringPainted(true);
+            setBorderPainted(false);
+            setOpaque(false);
+            setAlignmentX(LEFT_ALIGNMENT);
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            var font = UIManager.getFont("Label.font");
+            return new Dimension(UiScale.scale(160), getFontMetrics(font).getHeight() + UiScale.scale(8));
+        }
+
+        @Override
+        public Dimension getMaximumSize() {
+            return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            int width = getWidth();
+            int height = getHeight();
+            if (width < 2 || height < 2)
+                return;
+
+            Color background = getParent().getBackground();
+            boolean dark = 0.2126 * background.getRed() + 0.7152 * background.getGreen()
+                    + 0.0722 * background.getBlue() < 128;
+            int fillWidth = (int) Math.round((width - 2) * getPercentComplete());
+            Graphics2D g = (Graphics2D) graphics.create();
+            try {
+                g.setColor(dark ? new Color(0x6d7785) : new Color(0x8a95a4));
+                g.drawRect(0, 0, width - 1, height - 1);
+                g.setColor(dark ? new Color(0x30363f) : new Color(0xe4e9ef));
+                g.fillRect(1, 1, width - 2, height - 2);
+                g.setColor(FILL);
+                g.fillRect(1, 1, fillWidth, height - 2);
+
+                g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                g.setFont(UIManager.getFont("Label.font"));
+                var metrics = g.getFontMetrics();
+                String text = getString();
+                int x = (width - metrics.stringWidth(text)) / 2;
+                int y = (height - metrics.getHeight()) / 2 + metrics.getAscent();
+                g.setColor(dark ? Color.WHITE : new Color(0x20262d));
+                g.drawString(text, x, y);
+                if (!dark && fillWidth > 0) {
+                    g.clipRect(1, 1, fillWidth, height - 2);
+                    g.setColor(Color.WHITE);
+                    g.drawString(text, x, y);
+                }
+            } finally {
+                g.dispose();
+            }
+        }
+    }
+
     private void initUI() {
         Container contentPane = getContentPane();
 
-        totalProgressBar = new JProgressBar();
-        totalProgressBar.setStringPainted(true);
-        totalProgressBar.setAlignmentX(LEFT_ALIGNMENT);
+        totalProgressBar = new TransferProgressBar();
         currentFileLabel = new JLabel(job.getStatusString());
         currentFileLabel.setAlignmentX(LEFT_ALIGNMENT);
 		
@@ -151,8 +204,7 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
         // 2 progress bars
         if (transferFileJob !=null) {
             yPanel.add(currentFileLabel);
-            currentFileProgressBar = new JProgressBar();
-            currentFileProgressBar.setStringPainted(true);
+            currentFileProgressBar = new TransferProgressBar();
             yPanel.add(currentFileProgressBar);
             yPanel.addSpace(10);
 		
@@ -272,10 +324,8 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
 		JobsManager.getInstance().addJob(job);
         JobsManager.getInstance().addJobListener(this);
 
-        if (job.isRunInBackground()) {
-            firstTimeActivated = false;
+        if (job.isRunInBackground())
             job.start();
-        }
         else
             showDialog();
     }
@@ -485,13 +535,11 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
     ///////////////////////////////////////
 
     @Override
-    public void windowActivated(WindowEvent e) {
-        // This method is called each time the dialog is activated
-        super.windowActivated(e);
-        if(firstTimeActivated) {
-            firstTimeActivated = false;
-            this.job.start();
-        }
+    public void windowOpened(WindowEvent e) {
+        super.windowOpened(e);
+        // A drop from another application can open this dialog without transferring focus.
+        if (job != null && job.getState() == FileJobState.NOT_STARTED)
+            job.start();
     }
 
     @Override

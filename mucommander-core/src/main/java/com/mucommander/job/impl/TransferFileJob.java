@@ -635,24 +635,11 @@ public abstract class TransferFileJob extends FileJob {
         super.nextFile(file);
     }
 
-    /**
-     * Method overridden to return a more accurate percentage of job processed so far by taking into account the current
-     * file's percentage of completion.
-     */
+    /** Accounts for bytes transferred within the current file's share of the whole job. */
     @Override
     public float getTotalPercentDone() {
-        float nbFilesProcessed = getCurrentFileIndex();
-        int nbFiles = getNbFiles();
-
-        // If file is in base folder and is not a directory...
-        if(getCurrentFile()!=null && nbFilesProcessed!=nbFiles && files.indexOf(getCurrentFile())!=-1 && !getCurrentFile().isDirectory()) {
-            // Add current file's progress
-            long currentFileSize = getCurrentFile().getSize();
-            if(currentFileSize>0)
-                nbFilesProcessed += getCurrentFileByteCount() / (float)currentFileSize;
-        }
-
-        return nbFilesProcessed/(float)nbFiles;
+        AbstractFile file = getCurrentFile();
+        return getTotalPercentDone(file, getFilePercentDone());
     }
 
     /**

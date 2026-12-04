@@ -88,6 +88,7 @@ public abstract class AbstractArchiveFile extends ProxyFile {
 
     /** Archive entries tree */
     protected ArchiveEntryTree entryTreeRoot;
+    private int indexedEntryCount = -1;
 
     /** Date this file had when the entries tree was created. Used to detect if the archive file has changed and entries
      * need to be reloaded */
@@ -126,12 +127,16 @@ public abstract class AbstractArchiveFile extends ProxyFile {
         long start = System.currentTimeMillis();
         try (ArchiveEntryIterator entries = getEntryIterator()) {
             ArchiveEntry entry;
-            while((entry=entries.nextEntry())!=null)
+            int count = 0;
+            while ((entry = entries.nextEntry()) != null) {
                 treeRoot.addArchiveEntry(entry);
+                count++;
+            }
 
             LOGGER.info("entries tree created in "+(System.currentTimeMillis()-start)+" ms");
 
             this.entryTreeRoot = treeRoot;
+            this.indexedEntryCount = count;
             declareEntriesTreeUpToDate();
         }
     }
@@ -171,6 +176,7 @@ public abstract class AbstractArchiveFile extends ProxyFile {
     protected void addToEntriesTree(ArchiveEntry entry) throws IOException, UnsupportedFileOperationException {
         checkEntriesTree();
         entryTreeRoot.addArchiveEntry(entry);
+        indexedEntryCount = -1;
     }
 
     /**
@@ -189,6 +195,7 @@ public abstract class AbstractArchiveFile extends ProxyFile {
         if(entryNode!=null) {
             DefaultMutableTreeNode parentNode = (DefaultMutableTreeNode)entryNode.getParent();
             parentNode.remove(entryNode);
+            indexedEntryCount = -1;
         }
     }
 
@@ -200,6 +207,22 @@ public abstract class AbstractArchiveFile extends ProxyFile {
      */
     ArchiveEntryTree getArchiveEntryTree() {
         return entryTreeRoot;
+    }
+
+    /** Returns the indexed entry count, or estimates it from the tree after an in-place edit. */
+    public int getEstimatedEntryCount() throws IOException {
+        checkEntriesTree();
+        if (indexedEntryCount >= 0)
+            return indexedEntryCount;
+
+        int count = 0;
+        var nodes = entryTreeRoot.preorderEnumeration();
+        nodes.nextElement(); // Exclude the root, which represents the archive itself.
+        while (nodes.hasMoreElements()) {
+            nodes.nextElement();
+            count++;
+        }
+        return count;
     }
 
     /**

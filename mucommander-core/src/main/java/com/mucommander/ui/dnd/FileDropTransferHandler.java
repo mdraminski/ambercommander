@@ -22,6 +22,7 @@ import java.awt.datatransfer.DataFlavor;
 import java.awt.event.InputEvent;
 
 import javax.swing.JComponent;
+import javax.swing.SwingUtilities;
 import javax.swing.TransferHandler;
 
 import org.slf4j.Logger;
@@ -164,19 +165,22 @@ public class FileDropTransferHandler extends TransferHandler {
         } else {
             MainFrame mainFrame = folderPanel.getMainFrame();
             AbstractFile destFolder = folderPanel.getCurrentFolder();
-            if (dropAction == MOVE) {
-                ProgressDialog progressDialog = new ProgressDialog(mainFrame, Translator.get("move_dialog.moving"));
-                MoveJob moveJob = new MoveJob(progressDialog, mainFrame, droppedFiles, destFolder,
-                        null, FileCollisionDialog.FileCollisionAction.ASK, false);
-                progressDialog.start(moveJob);
-            } else {
-                ProgressDialog progressDialog = new ProgressDialog(mainFrame, Translator.get("copy_dialog.copying"));
-                CopyJob copyJob = new CopyJob(progressDialog, mainFrame, droppedFiles, destFolder,
-                        null, TransferMode.COPY, FileCollisionDialog.FileCollisionAction.ASK);
-                progressDialog.start(copyJob);
-            }
+            // Let the native drop callback return before opening a modal progress dialog.
+            SwingUtilities.invokeLater(() -> startTransfer(mainFrame, droppedFiles, destFolder, dropAction));
         }
         return true;
+    }
+
+    private static void startTransfer(MainFrame mainFrame, FileSet files, AbstractFile destination, int action) {
+        if (action == MOVE) {
+            var progress = new ProgressDialog(mainFrame, Translator.get("move_dialog.moving"));
+            progress.start(new MoveJob(progress, mainFrame, files, destination,
+                    null, FileCollisionDialog.FileCollisionAction.ASK, false));
+        } else {
+            var progress = new ProgressDialog(mainFrame, Translator.get("copy_dialog.copying"));
+            progress.start(new CopyJob(progress, mainFrame, files, destination,
+                    null, TransferMode.COPY, FileCollisionDialog.FileCollisionAction.ASK));
+        }
     }
 
     @Override

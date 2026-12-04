@@ -73,15 +73,7 @@ public class ChangeFileAttributesJob extends FileJob {
         if(recurseOnDirectories && file.isDirectory()) {
             do {		// Loop for retries
                 try {
-                    AbstractFile children[] = file.ls();
-                    int nbChildren = children.length;
-
-                    for(int i=0; i<nbChildren && getState() != FileJobState.INTERRUPTED; i++) {
-                        // Notify job that we're starting to process this file (needed for recursive calls to processFile)
-                        nextFile(children[i]);
-                        processFile(children[i], null);
-                    }
-
+                    processChildren(file.ls(), null);
                     break;
                 }
                 catch(IOException e) {

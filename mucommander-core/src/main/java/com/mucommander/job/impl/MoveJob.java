@@ -179,17 +179,9 @@ public class MoveJob extends AbstractCopyJob {
             // move each file in this folder recursively
             do {		// Loop for retry
                 try {
-                    boolean isFolderEmpty = true;
-                    for (AbstractFile child : file.ls()) {
-                        // Return now if the job was interrupted, so that we do not attempt to delete this folder
-                        if (getState() == FileJobState.INTERRUPTED)
-                            return false;
-
-                        // Notify job that we're starting to process this file (needed for recursive calls to processFile)
-                        nextFile(child);
-                        if (!processFile(child, destFile))
-                            isFolderEmpty = false;
-                    }
+                    boolean isFolderEmpty = processChildren(file.ls(), destFile);
+                    if (getState() == FileJobState.INTERRUPTED)
+                        return false;
 
                     // Only when finished with folder, set destination folder's date to match the original folder one
                     if (destFile.isFileOperationSupported(FileOperation.CHANGE_DATE)) {

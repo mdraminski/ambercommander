@@ -258,15 +258,7 @@ public class CopyJob extends AbstractCopyJob {
             // and copy each file in this folder recursively
             do {		// Loop for retry
                 try {
-                    // for each file in folder...
-                    for (AbstractFile subFile : file.ls()) {
-                        if (getState() == FileJobState.INTERRUPTED)
-                            break;
-
-                        // Notify job that we're starting to process this file (needed for recursive calls to processFile)
-                        nextFile(subFile);
-                        processFile(subFile, destFile);
-                    }
+                    processChildren(file.ls(), destFile);
 
                     // Set currentDestFile back to the enclosing folder in case an overridden processFile method
                     // needs to work with the folder after calling super.processFile.
