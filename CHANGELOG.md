@@ -4,11 +4,17 @@
 
 ### Added
 
+- **Filter Files.** Use **View → Filter Files…** to narrow the file list or **Thumbnails view** by partial names or comma-separated wildcard patterns. Press **Option+Command+F** on macOS or **Ctrl+Alt+F** on Windows and Linux to open the filter in the active pane. Each pane keeps its own filter as you navigate folders. Folders remain visible, and files hidden by the filter are unmarked.
+
 - **Folder tab reordering.** Drag a tab within its panel to change the order. A translucent preview follows the pointer, the original tab is dimmed, and an amber marker shows where the tab will land. Each panel restores its tab order after restart.
 
 ### Changed
 
 - **FlatLaf.** Updated the look and feel library from 2.6 to 3.8.
+
+### Fixed
+
+- **File panes.** The active folder tab shows its file list or thumbnails when restoring a multi-tab session or switching tabs.
 
 ### Build and CI
 

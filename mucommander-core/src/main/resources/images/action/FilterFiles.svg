@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"
+     fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <mask id="funnel-space" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+      <rect width="32" height="32" fill="#fff"/>
+      <path d="M13.5 14.5H29L23.4 21.3V27L19.6 29V21.3Z" fill="#000" stroke="#000" stroke-width="5.6"/>
+    </mask>
+  </defs>
+  <g mask="url(#funnel-space)">
+    <path d="M6.5 3.5H14.5L21.5 10.5V24.5A2 2 0 0 1 19.5 26.5H6.5A2 2 0 0 1 4.5 24.5V5.5A2 2 0 0 1 6.5 3.5Z" fill="none" stroke="currentColor" stroke-width="2.2"/>
+    <path d="M14.5 3.7V9A1.5 1.5 0 0 0 16 10.5H21.3" fill="none" stroke="currentColor" stroke-width="1.9"/>
+    <path d="M8.5 17H11.4M8.5 21.5H12.5" stroke="currentColor" stroke-width="1.9"/>
+  </g>
+  <path d="M13.5 14.5H29L23.4 21.3V27L19.6 29V21.3Z" fill="none" stroke="currentColor" stroke-width="2.2"/>
+</svg>

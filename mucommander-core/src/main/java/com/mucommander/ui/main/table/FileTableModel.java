@@ -18,6 +18,7 @@
 package com.mucommander.ui.main.table;
 
 import java.awt.Cursor;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -65,8 +66,11 @@ public class FileTableModel extends AbstractTableModel {
     /** Cached file instances */
     private AbstractFile cachedFiles[];
 
-    /** Index array */
+    /** Visible file indices in display order, excluding the parent row. */
     private int fileArrayIndex[];
+    private FilenameFilterExpression filenameFilter = new FilenameFilterExpression("");
+    private int matchingFiles;
+    private int totalFiles;
 
     /** Cell values cache */
     private Object cellValuesCache[][];
@@ -187,7 +191,7 @@ public class FileTableModel extends AbstractTableModel {
         return currentFolder;
     }
 
-    /** Changes whenever the table receives a new listing, including a refresh of the same folder. */
+    /** Changes when the listing is replaced, refreshed or filtered. */
     public synchronized long getListingVersion() {
         return listingVersion;
     }
@@ -249,9 +253,8 @@ public class FileTableModel extends AbstractTableModel {
         }
         stopSizeCalculation();
 
-        // Initialize file indexes and create CachedFile instances to speed up table display and navigation
+        // Create CachedFile instances to speed up table display and navigation
         this.cachedFiles = children;
-        this.fileArrayIndex = new int[nbFiles];
         AbstractFile file;
         for(int i=0; i<nbFiles; i++) {
             file = new CachedFile(children[i], true);
@@ -260,19 +263,53 @@ public class FileTableModel extends AbstractTableModel {
             prefetchCachedFileAttributes(file);
 
             cachedFiles[i] = file;
-            fileArrayIndex[i] = i;
         }
 
         // Reset marked files
-        int nbRows = getRowCount();
-        this.rowMarked = new boolean[nbRows];
+        this.rowMarked = new boolean[nbFiles];
         this.markedTotalSize = 0;
         this.nbRowsMarked = 0;
 
         // Init and fill cell cache to speed up table even more
-        this.cellValuesCache = new Object[nbRows][Column.values().length-1];
+        this.cellValuesCache = new Object[nbFiles + getFirstMarkableRow()][Column.values().length-1];
 
         fillCellCache();
+        updateVisibleFiles();
+    }
+
+    synchronized void setFilenameFilter(FilenameFilterExpression filter) {
+        filenameFilter = filter;
+        listingVersion++;
+        updateVisibleFiles();
+    }
+
+    private void updateVisibleFiles() {
+        int[] visible = new int[cachedFiles.length];
+        int visibleCount = 0;
+        matchingFiles = 0;
+        totalFiles = 0;
+        for (int i = 0; i < cachedFiles.length; i++) {
+            AbstractFile file = cachedFiles[i];
+            boolean directory = file.isDirectory();
+            if (!directory)
+                totalFiles++;
+            if (directory || filenameFilter.matches(file.getName())) {
+                visible[visibleCount++] = i;
+                if (!directory)
+                    matchingFiles++;
+            } else if (rowMarked[i]) {
+                setFileIndexMarked(i, false);
+            }
+        }
+        fileArrayIndex = visibleCount == visible.length ? visible : Arrays.copyOf(visible, visibleCount);
+    }
+
+    synchronized int getMatchingFiles() {
+        return matchingFiles;
+    }
+
+    synchronized int getTotalFiles() {
+        return totalFiles;
     }
 
     /**
@@ -299,8 +336,7 @@ public class FileTableModel extends AbstractTableModel {
      * Retrieves all cell values and stores them in an array for fast access.
      */
     synchronized void fillCellCache() {
-        int len = cellValuesCache.length;
-        if (len == 0)
+        if (cellValuesCache.length == 0)
             return;
 
         Boolean canGetGroup = null, canGetOwner = null;
@@ -320,17 +356,14 @@ public class FileTableModel extends AbstractTableModel {
         }
 
         var nameFunc = getNameFunc();
-        int fileIndex = 0;
         final int indexOffset = parent == null ? 0 : 1;
-        for (int i = indexOffset; i < len; i++) {
-            var file = getCachedFileAtRow(i);
-            if (i == indexOffset) {
-                if (canGetGroup == null || canGetOwner == null) {
-                    canGetGroup = file.canGetGroup();
-                    canGetOwner = file.canGetOwner();
-		}
+        for (int i = 0; i < cachedFiles.length; i++) {
+            var file = cachedFiles[i];
+            if (i == 0 && (canGetGroup == null || canGetOwner == null)) {
+                canGetGroup = file.canGetGroup();
+                canGetOwner = file.canGetOwner();
             }
-            int cellIndex = fileArrayIndex[fileIndex] + indexOffset;
+            int cellIndex = i + indexOffset;
             String sizeValue = file.isDirectory() ? DIRECTORY_SIZE_STRING : SizeFormat.format(file.getSize(), sizeFormat);
 
             cellValuesCache[cellIndex][Column.NAME.ordinal()-1] = nameFunc.apply(file);
@@ -339,8 +372,6 @@ public class FileTableModel extends AbstractTableModel {
             cellValuesCache[cellIndex][Column.PERMISSIONS.ordinal()-1] = file.getPermissionsString();
             cellValuesCache[cellIndex][Column.OWNER.ordinal()-1] = canGetOwner ? file.getOwner() : null;
             cellValuesCache[cellIndex][Column.GROUP.ordinal()-1] = canGetGroup ? file.getGroup() : null;
-
-            fileIndex++;
         }
     }
 
@@ -382,18 +413,13 @@ public class FileTableModel extends AbstractTableModel {
     }
 
     /**
-     * Returns the current folder's children. The returned array contains {@link CachedFile} instances, where
-     * most attributes have already been fetched and cached.
-     *
-     * @return the current folder's children, as an array of CachedFile instances
-     * @see #getFiles()
+     * Returns the visible children as CachedFile instances, excluding the parent navigation row.
      */
     public synchronized AbstractFile[] getCachedFiles() {
-        // Clone the array to make sure it can't be modified outside of this class
-        AbstractFile[] cachedFilesCopy = new AbstractFile[cachedFiles.length];
-        System.arraycopy(cachedFiles, 0, cachedFilesCopy, 0, cachedFiles.length);
-
-        return cachedFilesCopy;
+        AbstractFile[] visibleFiles = new AbstractFile[fileArrayIndex.length];
+        for (int i = 0; i < fileArrayIndex.length; i++)
+            visibleFiles[i] = cachedFiles[fileArrayIndex[i]];
+        return visibleFiles;
     }
 
 
@@ -419,7 +445,7 @@ public class FileTableModel extends AbstractTableModel {
 
     /**
      * Returns the current folder's children. The returned array contains {@link AbstractFile} instances, and not
-     * CachedFile instances contrary to {@link #getCachedFiles()}.
+     * CachedFile instances. This includes children hidden by the filename filter.
      *
      * @return the current folder's children
      * @see #getCachedFiles()
@@ -470,7 +496,7 @@ public class FileTableModel extends AbstractTableModel {
 
 
     /**
-     * Returns the file located at the given index, not including the parent file.
+     * Returns the visible file at the given index, excluding the parent navigation row.
      * Returns <code>null</code> if fileIndex is lower than 0 or is greater than or equals {@link #getFileCount() getFileCount()}.
      *
      * @param fileIndex index of a file, comprised between 0 and #getFileCount()
@@ -488,12 +514,12 @@ public class FileTableModel extends AbstractTableModel {
 
 
     /**
-     * Returns the actual number of files the current folder contains, excluding the parent '..' file (if any).
+     * Returns the number of visible files and folders, excluding the parent '..' file (if any).
      *
      * @return the actual number of files the current folder contains, excluding the parent '..' file (if any)
      */
     public synchronized int getFileCount() {
-        return cachedFiles.length;
+        return fileArrayIndex.length;
     }
 
 
@@ -505,7 +531,7 @@ public class FileTableModel extends AbstractTableModel {
      * @return <code>true</code> if the given row is marked
      */
     public synchronized boolean isRowMarked(int row) {
-        if(row==0 && parent!=null)
+        if (row < getFirstMarkableRow())
             return false;
 
         return row<getRowCount() && rowMarked[fileArrayIndex[parent==null?row:row-1]];
@@ -520,17 +546,19 @@ public class FileTableModel extends AbstractTableModel {
      * @param marked <code>true</code> to mark the row, <code>false</code> to unmark it
      */
     public synchronized void setRowMarked(int row, boolean marked) {
-        if(row==0 && parent!=null)
+        if (row < getFirstMarkableRow() || row >= getRowCount())
             return;
 
         int rowIndex = parent==null?row:row-1;
+        setFileIndexMarked(fileArrayIndex[rowIndex], marked);
+    }
 
-        // Return if the row is already marked/unmarked
-        final int fileIndex = fileArrayIndex[rowIndex];
+    private void setFileIndexMarked(int fileIndex, boolean marked) {
+        // Return if the file is already marked/unmarked
         if (marked == rowMarked[fileIndex])
             return;
 
-        AbstractFile file = getCachedFileAtRow(row);
+        AbstractFile file = cachedFiles[fileIndex];
 
         // Do not call getSize() on directories, it's unnecessary and the value is most likely not cached by CachedFile yet
         long fileSize;

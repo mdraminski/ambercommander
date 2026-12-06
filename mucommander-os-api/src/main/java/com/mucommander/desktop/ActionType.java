@@ -192,6 +192,7 @@ public enum ActionType {
     ToggleUseSinglePanel("ToggleSinglePanel"),
     ToggleOppositePanePreview("ToggleOppositePanePreview"),
     ToggleThumbnails("ToggleThumbnails"),
+    FilterFiles("FilterFiles"),
     UnmarkAll("UnmarkAll"),
     UnmarkGroup("UnmarkGroup"),
     Unpack("Unpack"),

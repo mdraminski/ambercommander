@@ -234,6 +234,7 @@ public class MainMenuBar extends JMenuBar implements ActionListener, MenuListene
         toggleUseSinglePanel = MenuToolkit.addCheckBoxMenuItemWithIcon(viewMenu, ActionManager.getActionInstance(ActionType.ToggleUseSinglePanel, mainFrame), menuItemMnemonicHelper);
         toggleThumbnails = MenuToolkit.addCheckBoxMenuItemWithIcon(viewMenu, ActionManager.getActionInstance(ActionType.ToggleThumbnails, mainFrame), menuItemMnemonicHelper);
         MenuToolkit.addCheckBoxMenuItemWithIcon(viewMenu, ActionManager.getActionInstance(ActionType.ToggleOppositePanePreview, mainFrame), menuItemMnemonicHelper);
+        MenuToolkit.addMenuItem(viewMenu, ActionManager.getActionInstance(ActionType.FilterFiles, mainFrame), menuItemMnemonicHelper);
         /* TODO branch toggleBranchView = MenuToolkit.addCheckBoxMenuItem(viewMenu, ActionManager.getActionInstance(ToggleBranchViewAction.class, mainFrame), menuItemMnemonicHelper); */
 
         viewMenu.add(new JSeparator());

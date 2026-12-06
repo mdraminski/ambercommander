@@ -29,7 +29,6 @@ import com.mucommander.ui.theme.UiScale;
 
 import javax.swing.AbstractButton;
 import javax.swing.JComponent;
-import javax.swing.JLabel;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
@@ -312,16 +311,33 @@ public class FileTableTabbedPane extends TabbedPane<FileTableTab> implements Foc
 
 	@Override
 	public boolean requestFocusInWindow() {
-		return fileTableComponent.requestFocusInWindow();
+		return folderPanel.getFileTable().requestFocusInWindow();
 	}
 
-	@Override
-	public void removeTabAt(int index) {
-		super.removeTabAt(index);
+    @Override
+    public void removeTabAt(int index) {
+        // Detach the shared view before Swing removes the page and fires a selection change.
+        if (getComponentAt(index) == fileTableComponent) {
+            setComponentAt(index, null);
+        }
+        super.removeTabAt(index);
+    }
 
-		if (index == 0 && getTabCount() > 0)
-			setComponentAt(0, fileTableComponent); 
-	}
+    @Override
+    protected void fireStateChanged() {
+        int selected = super.getSelectedIndex();
+        // Keep the shared file view on the selected page before Swing updates page visibility.
+        // The superclass can invoke this method during construction.
+        if (fileTableComponent != null && selected >= 0 && selected < getTabCount()
+                && getComponentAt(selected) != fileTableComponent) {
+            int previous = indexOfComponent(fileTableComponent);
+            if (previous != -1) {
+                setComponentAt(previous, null);
+            }
+            setComponentAt(selected, fileTableComponent);
+        }
+        super.fireStateChanged();
+    }
 
 	/**
 	 * Not in use yet
@@ -340,7 +356,7 @@ public class FileTableTabbedPane extends TabbedPane<FileTableTab> implements Foc
 
 	@Override
 	public void add(FileTableTab tab, int index) {
-		add(getTabCount() == 0 ? fileTableComponent : new JLabel(), index);
+		insertTab("", null, null, null, index);
 
 		update(tab, index);
 	}

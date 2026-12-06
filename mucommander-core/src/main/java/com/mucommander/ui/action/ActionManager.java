@@ -223,6 +223,7 @@ public class ActionManager {
         registerAction(new SplitVerticallyAction.Descriptor(),              SplitVerticallyAction::new);
         registerAction(new ToggleUseSinglePanelAction.Descriptor(),         ToggleUseSinglePanelAction::new);
         registerAction(new ToggleOppositePanePreviewAction.Descriptor(),    ToggleOppositePanePreviewAction::new);
+        registerAction(new FilterFilesAction.Descriptor(),                  FilterFilesAction::new);
         registerAction(new ToggleThumbnailsAction.Descriptor(),             ToggleThumbnailsAction::new);
         registerAction(new StopAction.Descriptor(),                         StopAction::new);
         registerAction(new SwapFoldersAction.Descriptor(),                  SwapFoldersAction::new);

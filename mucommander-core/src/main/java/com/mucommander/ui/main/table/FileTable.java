@@ -193,6 +193,8 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
 
     /** Table that shows the user to refresh if the location doesn't exist */
     private DefaultOverlayable overlayTable;
+    private final JPanel fileView;
+    private FileFilterBar fileFilterBar;
 
     /** Whether or not to proceed with renaming the next file after renaming the selected file */
     private boolean consecutiveRename;
@@ -249,6 +251,8 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
         scrollpaneWrapper = new FileTableWrapperForDisplay(this, folderPanel, mainFrame);
 
         overlayTable = createOverlayableTable();
+        fileView = new JPanel(new BorderLayout());
+        fileView.add(overlayTable, BorderLayout.CENTER);
         addFocusListener(new FocusAdapter() {
 			@Override
 			public void focusGained(FocusEvent e) {
@@ -296,13 +300,52 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
 
     /**
      * Returns the FileTable as a UI component for display purpose.
-     * The UI component is actually a JScrollPane that allows the FileTable to scroll and
-     * responsible to set its viewing properties as needed.
+     * The UI component contains the scrollable file view and the optional filter bar.
      *
      * @return the FileTable as a UI component for display purpose
      */
     public JComponent getAsUIComponent() {
-        return overlayTable;
+        return fileView;
+    }
+
+    public void showFileFilter() {
+        if (fileFilterBar == null) {
+            fileFilterBar = new FileFilterBar(this::applyFilenameFilter, this::requestFocusInWindow, folderPanel);
+            fileView.add(fileFilterBar, BorderLayout.NORTH);
+        }
+        updateFilterResults();
+        fileFilterBar.open();
+        fileView.revalidate();
+    }
+
+    private void applyFilenameFilter(FilenameFilterExpression filter) {
+        if (isEditing())
+            getCellEditor().cancelCellEditing();
+        quickSearch.stop();
+
+        AbstractFile selectedFile = getSelectedFile(true, true);
+        tableModel.setFilenameFilter(filter);
+        tableModel.sortRows();
+
+        int row = selectedFile == null ? -1 : tableModel.getFileRow(selectedFile);
+        if (row == -1 && (tableModel.hasParentFolder() || (selectedFile == null && tableModel.getRowCount() > 0)))
+            row = 0;
+        if (row >= 0) {
+            selectRow(row);
+        } else {
+            currentRow = -1;
+            lastRow = -1;
+            clearSelection();
+        }
+        fireSelectedFileChangedEvent();
+        fireMarkedFilesChangedEvent();
+        updateFilterResults();
+        resizeAndRepaint();
+    }
+
+    private void updateFilterResults() {
+        if (fileFilterBar != null)
+            fileFilterBar.showResults(tableModel.getMatchingFiles(), tableModel.getTotalFiles());
     }
 
     public boolean isThumbnailsVisible() {
@@ -878,7 +921,7 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
     public void markSelectedFile() {
         // Avoids repeated mark/unmark on last row: return if last row has already been marked/unmarked
         // by repeated mark key strokes
-        if(markKeyRepeated && lastRowMarked)
+        if (currentRow < 0 || currentRow >= tableModel.getRowCount() || (markKeyRepeated && lastRowMarked))
             return;
 
         // Don't mark '..' file but select next row
@@ -2152,6 +2195,7 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
                     // Notify registered listeners that currently marked files have changed on this FileTable
                     fireMarkedFilesChangedEvent();
                 }
+                updateFilterResults();
                 if (consecutiveRename) {
                     editCurrentFilename();
                     consecutiveRename = false;
