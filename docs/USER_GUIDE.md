@@ -19,10 +19,12 @@ AmberCommander is a dual-pane file manager for macOS, Windows, and Linux. Each p
 
 Choose the package for your operating system and processor on the [AmberCommander Releases](https://github.com/mdraminski/ambercommander/releases) page.
 
+The macOS DMG, Windows MSI and ARM64 ZIP, and Linux DEB and RPM packages include Java 21.
+
 - **macOS:** Choose the **DMG** for Apple Silicon (`aarch64`, also called `arm64`) or Intel (`x86_64`). Open the DMG, drag **AmberCommander.app** to **Applications**, and launch it from there.
 - **Windows x86_64:** Run the **MSI** installer and start AmberCommander from the Start menu.
 - **Windows ARM64:** Extract the entire **ZIP** to a folder, then run **AmberCommander.exe** from that folder.
-- **Linux:** Install the **DEB** or **RPM** for your distribution and processor. If you choose the **TGZ**, extract it and run the `ambercommander` launcher from the extracted directory.
+- **Linux:** Install the **DEB** or **RPM** for your distribution and processor. The **TGZ** requires a separate Java 21 runtime. After extracting it, run the `ambercommander` launcher. It uses Java from `JAVA_HOME` when set and available, or from `PATH` otherwise.
 
 AmberCommander stores its preferences separately from muCommander.
 

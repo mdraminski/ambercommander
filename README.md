@@ -28,9 +28,11 @@ The name **AmberCommander** comes from Baltic amber, often called *the gold of t
 
 Download the package for your operating system and processor architecture from the [latest AmberCommander release](https://github.com/mdraminski/ambercommander/releases/latest).
 
+The macOS DMG, Windows MSI and ARM64 ZIP, and Linux DEB and RPM packages include Java 21.
+
 - **macOS.** Open the disk image and drag AmberCommander to **Applications**. If you have a ZIP package, extract it first.
 - **Windows.** Run the MSI installer and open AmberCommander from the Start menu.
-- **Linux.** Install a DEB or RPM package with your package manager, or extract the TGZ and run the `ambercommander` launcher.
+- **Linux.** Install a DEB or RPM package with your package manager. The TGZ requires a separate Java 21 runtime. After extracting it, run the `ambercommander` launcher.
 
 AmberCommander stores settings separately from muCommander. See the [User Guide](docs/USER_GUIDE.md) for installation details and keyboard shortcuts.
 

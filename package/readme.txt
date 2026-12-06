@@ -26,14 +26,11 @@ Project website: https://github.com/mdraminski/ambercommander
 Requirements
 ------------
 
-It is recommended to install AmberCommander from a package that comes with Java Runtime
-Environment (JRE). The version of JRE that is included for macOS (dmg), Windows (msi) and
-Linux  (rpm / deb), in this version of AmberCommander is 25.
+The macOS DMG, Windows MSI and ARM64 ZIP, and Linux DEB and RPM packages include a
+Java 21 runtime.
 
-However, in case the included JRE is not supported on your machine, you can check the
-noarch-dmg, portable, or tgz packages that require Java 11+ to be installed separately.
-If you are having problems launching AmberCommander from these packages, make sure the JAVA_HOME
-environment variable points to the directory where your Java runtime is installed.
+The Linux TGZ requires a separate Java 21 runtime. The ambercommander launcher
+uses Java from JAVA_HOME when set and available, or from PATH otherwise.
 
 
 What's new since v1.6.2 ?
