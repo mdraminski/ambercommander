@@ -139,6 +139,11 @@ public class TabsCollection<T extends Tab> implements java.lang.Iterable<T> {
 		return collection.indexOf(tab);
 	}
 	
+    /** Changes the order without adding or removing tabs from the viewer. */
+    public void move(int from, int to) {
+        collection.add(to, collection.remove(from));
+    }
+
 	/********************
 	 * Listeners support
 	 ********************/

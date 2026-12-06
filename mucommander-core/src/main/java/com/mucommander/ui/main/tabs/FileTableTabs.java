@@ -27,6 +27,7 @@ import com.mucommander.ui.tabs.HideableTabbedPane;
 import com.mucommander.ui.tabs.TabFactory;
 import com.mucommander.ui.tabs.TabsViewerFactory;
 
+import javax.swing.event.ChangeEvent;
 import java.util.Arrays;
 
 /**
@@ -44,6 +45,35 @@ public class FileTableTabs extends HideableTabbedPane<FileTableTab> implements L
 
 	/** Factory of instances of FileTableTab */
 	private TabFactory<FileTableTab, FileTableTab> clonedTabsFactory;
+
+    private boolean reorderingTabs;
+
+    void moveTab(FileTableTabbedPane pane, int from, int to) {
+        int selected = pane.getSelectedIndex();
+        if (selected == from) {
+            selected = to;
+        } else if (from < selected && selected <= to) {
+            selected--;
+        } else if (to <= selected && selected < from) {
+            selected++;
+        }
+        reorderingTabs = true;
+        try {
+            getTabs().move(from, to);
+            pane.moveTabHeader(from, to);
+            pane.setSelectedIndex(selected);
+        } finally {
+            reorderingTabs = false;
+        }
+    }
+
+    @Override
+    public void stateChanged(ChangeEvent event) {
+        // Moving the selected tab changes its index while the same folder remains active.
+        if (!reorderingTabs) {
+            super.stateChanged(event);
+        }
+    }
 
 	public FileTableTabs(MainFrame mainFrame, FolderPanel folderPanel, ConfFileTableTab[] initialTabs) {
 		super(new FileTableTabsWithoutHeadersViewerFactory(folderPanel), new FileTableTabsWithHeadersViewerFactory(mainFrame, folderPanel));
