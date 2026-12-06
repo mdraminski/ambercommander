@@ -6,6 +6,10 @@
 
 - **Folder tab reordering.** Drag a tab within its panel to change the order. A translucent preview follows the pointer, the original tab is dimmed, and an amber marker shows where the tab will land. Each panel restores its tab order after restart.
 
+### Changed
+
+- **FlatLaf.** Updated the look and feel library from 2.6 to 3.8.
+
 ### Build and CI
 
 - **TestNG.** Gradle now runs previously skipped TestNG suites in several modules.
