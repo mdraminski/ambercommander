@@ -12,7 +12,7 @@
   <link rel="canonical" href="https://ambercommander.eu/">
   <link rel="icon" href="assets/ambercommander.png" type="image/png">
   <link rel="stylesheet" href="assets/site.css">
-  <script src="assets/site.js" defer></script>
+  <script src="assets/site.js?v=2" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -84,6 +84,9 @@
             <button type="button" aria-pressed="false" data-view="light-color">Light · Color</button>
             <button type="button" aria-pressed="false" data-view="light-flat">Light · Flat</button>
           </div>
+          <div class="showcase-controls showcase-actions">
+            <button type="button" id="showcase-play" hidden>Play Tab Drag</button>
+          </div>
         </div>
         <figure class="showcase-frame">
           <button type="button" class="screenshot-button" id="showcase-enlarge" data-full-image="assets/screenshots/quick-view.png" data-caption="Quick View · Markdown preview" aria-label="Enlarge selected screenshot"><img id="showcase-image" src="assets/screenshots/quick-view.png" alt="Formatted Markdown in Quick View beside the file list." width="2880" height="1464" loading="lazy"></button>
@@ -94,11 +97,10 @@
             </div>
             <div class="showcase-controls showcase-actions">
               <button type="button" id="showcase-syntax" aria-pressed="false">Viewer Syntax Colors</button>
-              <button type="button" id="showcase-play" aria-label="Play folder tab reordering animation" hidden>Play Tab Drag</button>
             </div>
           </figcaption>
         </figure>
-        <noscript><p>Open a capture directly:</p><p><a href="assets/screenshots/quick-view.png">Quick View</a> · <a href="assets/screenshots/syntax-colors.png">Viewer Syntax Colors</a> · <a href="assets/screenshots/thumbnails-gallery.png">Thumbnails</a> · <a href="assets/screenshots/folder-sizes.png">Folder Sizes</a> · <a href="assets/screenshots/properties.png">Properties</a> · <a href="assets/screenshots/filter-files.png">Filter Files</a> · <a href="assets/screenshots/folder-tabs-motion.png">Folder Tab Drag</a> · <a href="assets/screenshots/background-tasks.png">Background Tasks</a> · <a href="assets/screenshots/calculator.png">Calculator</a> · <a href="assets/screenshots/dark-color.png">Dark / Color</a> · <a href="assets/screenshots/dark-flat.png">Dark / Flat</a> · <a href="assets/screenshots/light-color.png">Light / Color</a> · <a href="assets/screenshots/light-flat.png">Light / Flat</a></p></noscript>
+        <noscript><p>Open a capture directly:</p><p><a href="assets/screenshots/quick-view.png">Quick View</a> · <a href="assets/screenshots/syntax-colors.png">Viewer Syntax Colors</a> · <a href="assets/screenshots/thumbnails-gallery.png">Thumbnails</a> · <a href="assets/screenshots/folder-sizes.png">Folder Sizes</a> · <a href="assets/screenshots/properties.png">Properties</a> · <a href="assets/screenshots/filter-files.png">Filter Files</a> · <a href="assets/screenshots/folder-tabs-motion.png?v=2">Folder Tab Drag</a> · <a href="assets/screenshots/background-tasks.png">Background Tasks</a> · <a href="assets/screenshots/calculator.png">Calculator</a> · <a href="assets/screenshots/dark-color.png">Dark / Color</a> · <a href="assets/screenshots/dark-flat.png">Dark / Flat</a> · <a href="assets/screenshots/light-color.png">Light / Color</a> · <a href="assets/screenshots/light-flat.png">Light / Flat</a></p></noscript>
       </div>
     </section>
     <section id="download" class="download section-space"><div class="section-wrap"><div class="download-heading"><p class="eyebrow">Make room for a better workflow</p><h2>Your files.<br>Your next move.</h2><p>Get the latest release of AmberCommander. Free, open source, and built for macOS, Windows and Linux, with development focused on macOS.</p></div><div class="download-grid"><a href="https://github.com/mdraminski/ambercommander/releases/latest"><span class="os-mark" aria-hidden="true">⌘</span><h3>macOS <span>↗</span></h3><p>Choose your processor architecture.<br>Open the DMG and drag to Applications.</p><span class="download-link">View macOS packages</span></a><a href="https://github.com/mdraminski/ambercommander/releases/latest"><span class="os-mark" aria-hidden="true">⊞</span><h3>Windows <span>↗</span></h3><p>Run the MSI installer.<br>Launch from the Start menu.</p><span class="download-link">View Windows packages</span></a><a href="https://github.com/mdraminski/ambercommander/releases/latest"><span class="os-mark" aria-hidden="true">$</span><h3>Linux <span>↗</span></h3><p>Install a DEB or RPM package.<br>The TGZ requires a separate Java 21 runtime.</p><span class="download-link">View Linux packages</span></a></div><p class="download-note">The macOS DMG, Windows MSI and ARM64 ZIP, and Linux DEB and RPM packages include Java 21. Choose your OS and architecture on the release page. Prefer to build? Use <code>./gradlew run</code> with JDK 21. <a href="https://github.com/mdraminski/ambercommander#build-from-source">Build instructions ↗</a></p></div></section>

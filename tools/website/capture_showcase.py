@@ -122,7 +122,7 @@ def write_animation(frames, output):
             frame_chunks = chunks(frame)
             if next(frame_chunks)[1] != header:
                 raise ValueError(f'Drag frame format changed at {frame}')
-            milliseconds = 600 if index in (0, len(frame_files) - 1) else 95
+            milliseconds = 800 if index == 0 else 1100 if index == len(frame_files) - 1 else 170
             controls = struct.pack('>IIIIIHHBB', sequence, width, height, 0, 0, milliseconds, 1000, 0, 0)
             file.write(chunk(b'fcTL', controls))
             sequence += 1

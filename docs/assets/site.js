@@ -23,7 +23,8 @@
   const play = document.querySelector('#showcase-play');
   let feature = 'quick-view';
   let gallery = null;
-  let playing = 0;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let playback = 0;
   let currentView = feature;
 
   function selectView(key) {
@@ -43,6 +44,10 @@
     syntax.hidden = key !== 'quick-view' && key !== 'syntax-colors';
     syntax.setAttribute('aria-pressed', String(key === 'syntax-colors'));
     play.hidden = key !== 'folder-tabs';
+    play.textContent = 'Play Tab Drag';
+    if (key === 'folder-tabs' && !reducedMotion.matches) {
+      playTabDrag(image);
+    }
   }
 
   function showGallery(name) {
@@ -70,11 +75,14 @@
   }));
 
   syntax.addEventListener('click', () => selectView(currentView === 'syntax-colors' ? 'quick-view' : 'syntax-colors'));
-  play.addEventListener('click', () => {
-    playing += 1;
-    image.src = `assets/screenshots/folder-tabs-motion.png?play=${playing}`;
-    image.alt = 'The Photography tab moves to the right of Documents.';
-  });
+  function playTabDrag(target) {
+    playback += 1;
+    target.src = `assets/screenshots/folder-tabs-motion.png?v=2&play=${playback}`;
+    target.alt = 'The Photography tab moves to the right of Documents.';
+    play.textContent = 'Replay Tab Drag';
+  }
+
+  play.addEventListener('click', () => playTabDrag(image));
 
   const dialog = document.querySelector('#image-dialog');
   document.querySelectorAll('[data-full-image]').forEach(button => button.addEventListener('click', () => {
@@ -83,6 +91,9 @@
     fullImage.alt = button.dataset.caption;
     document.querySelector('#image-dialog-caption').textContent = button.dataset.caption;
     dialog.showModal();
+    if (button === enlarge && currentView === 'folder-tabs' && !reducedMotion.matches) {
+      playTabDrag(fullImage);
+    }
     document.body.classList.add('modal-open');
   }));
   document.querySelector('#close-dialog').addEventListener('click', () => dialog.close());
