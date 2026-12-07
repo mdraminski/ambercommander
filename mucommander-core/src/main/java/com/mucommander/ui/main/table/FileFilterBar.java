@@ -10,7 +10,9 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import javax.swing.event.DocumentEvent;
@@ -20,8 +22,10 @@ import com.mucommander.translator.Translator;
 
 final class FileFilterBar extends JPanel {
     private final JTextField input = new JTextField();
+    private final JButton savedFilters = new JButton(Translator.get("file_filter.saved"));
     private final JLabel results = new JLabel();
     private final JButton clear = new JButton("×");
+    private boolean replacingInput;
     private FilenameFilterExpression expression = new FilenameFilterExpression("");
 
     FileFilterBar(Consumer<FilenameFilterExpression> onFilterChange, Runnable onReturnToFiles,
@@ -37,7 +41,8 @@ final class FileFilterBar extends JPanel {
 
         JPanel trailing = new JPanel(new BorderLayout(8, 0));
         trailing.setOpaque(false);
-        trailing.add(results, BorderLayout.CENTER);
+        trailing.add(results, BorderLayout.LINE_START);
+        trailing.add(savedFilters, BorderLayout.CENTER);
         trailing.add(clear, BorderLayout.LINE_END);
         add(trailing, BorderLayout.LINE_END);
 
@@ -45,6 +50,8 @@ final class FileFilterBar extends JPanel {
         clear.setToolTipText(clearLabel);
         clear.getAccessibleContext().setAccessibleName(clearLabel);
         clear.addActionListener(event -> dismiss(onReturnToFiles));
+        savedFilters.addFocusListener(panelFocusListener);
+        savedFilters.addActionListener(event -> showSavedFilters(onFilterChange, onReturnToFiles));
         input.addActionListener(event -> onReturnToFiles.run());
         getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
                 .put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "closeFileFilter");
@@ -72,10 +79,52 @@ final class FileFilterBar extends JPanel {
             }
 
             private void filterChanged() {
-                expression = new FilenameFilterExpression(input.getText());
-                onFilterChange.accept(expression);
+                if (!replacingInput) {
+                    applyInput(onFilterChange);
+                }
             }
         });
+    }
+
+    private void showSavedFilters(Consumer<FilenameFilterExpression> onFilterChange, Runnable onReturnToFiles) {
+        JPopupMenu menu = new JPopupMenu();
+        var filters = SavedFileFilters.read();
+        filters.forEach((name, pattern) -> {
+            JMenuItem item = new JMenuItem();
+            item.putClientProperty("html.disable", true);
+            item.setText(name);
+            item.addActionListener(event -> {
+                replacingInput = true;
+                try {
+                    input.setText(pattern);
+                } finally {
+                    replacingInput = false;
+                }
+                applyInput(onFilterChange);
+                onReturnToFiles.run();
+            });
+            menu.add(item);
+        });
+        if (!filters.isEmpty()) {
+            menu.addSeparator();
+        }
+
+        JMenuItem save = new JMenuItem(Translator.get("file_filter.save_current"));
+        save.setEnabled(expression.isActive());
+        save.addActionListener(event -> SavedFileFiltersDialog.saveCurrent(this, filters, input.getText()));
+        menu.add(save);
+
+        JMenuItem manage = new JMenuItem(Translator.get("file_filter.manage_saved"));
+        manage.setEnabled(!filters.isEmpty());
+        manage.addActionListener(event -> SavedFileFiltersDialog.manage(this, filters));
+        menu.add(manage);
+        menu.show(savedFilters, Math.min(0, savedFilters.getWidth() - menu.getPreferredSize().width),
+                savedFilters.getHeight());
+    }
+
+    private void applyInput(Consumer<FilenameFilterExpression> onFilterChange) {
+        expression = new FilenameFilterExpression(input.getText());
+        onFilterChange.accept(expression);
     }
 
     void open() {

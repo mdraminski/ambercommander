@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Saved Filters.** Save, edit, and reuse named filename filters from the **Filter Files…** bar. **Images**, **Text & Markdown**, and **PDF Documents** are available when no saved filter list exists. Edit or remove them like any other saved filter. Saved filters are available in both panes after restart and apply only to the pane where you select them, in both the file list and **Thumbnails view**. [muCommander Discussions #926](https://github.com/mucommander/mucommander/discussions/926)
+
 - **Bookmark shortcuts.** Assign or clear a shortcut in **Bookmarks → Edit Bookmarks…**. The editor flags conflicts with other bookmarks and application actions. Saved shortcuts appear in the **Bookmarks** menu and open the location in the active pane.
 
 - **Filter Files.** Use **View → Filter Files…** to narrow the file list or **Thumbnails view** by partial names or comma-separated wildcard patterns. Press **Option+Command+F** on macOS or **Ctrl+Alt+F** on Windows and Linux to open the filter in the active pane. Each pane keeps its own filter as you navigate folders. Folders remain visible, and files hidden by the filter are unmarked.

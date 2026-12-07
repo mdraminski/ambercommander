@@ -263,6 +263,9 @@ public class MuPreferences implements MuPreferencesAPI {
     public static final String QUICK_SEARCH_TIMEOUT                = FILE_TABLE_SECTION + '.' + "quick_search_timeout";
     /** Default value for 'Quick search timeout' */
     public static final int DEFAULT_QUICK_SEARCH_TIMEOUT           = 2;
+    /** Named filename filters shared by both panels. */
+    public static final String SAVED_FILE_FILTERS = FILE_TABLE_SECTION + ".saved_filters";
+
     /** Controls whether a link to the parent folder should be displayed in file tables (".."). */
     public static final String SHOW_PARENT_FOLDER                  = FILE_TABLE_SECTION + '.' + "show_parent_folder";
     /** Default value for {@link #SHOW_PARENT_FOLDER}. */
