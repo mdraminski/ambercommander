@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate the seven website captures on macOS.
+"""Regenerate the website gallery on macOS.
 
 Requires the packaged build/AmberCommander.app (JDK 21 runtime with javac).
 Run from anywhere: python3 tools/website/capture_showcase.py
@@ -12,10 +12,16 @@ import subprocess
 import tempfile
 import os
 import argparse
+import struct
+import zlib
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--only-quick-view', action='store_true', help='Replace only the Quick View screenshot')
+parser.add_argument('--app', type=Path, help='Path to a packaged AmberCommander.app')
+parser.add_argument('--output', type=Path, help='Write captures to a separate directory for review')
 options = parser.parse_args()
+app_bundle = options.app.resolve() if options.app else None
+capture_output = options.output.resolve() if options.output else None
 
 REPO = Path(__file__).resolve().parents[2]
 os.chdir(REPO)
@@ -28,15 +34,38 @@ for name,size in [('01 Photography',1800000),('02 Design assets',1200000),('03 D
  p=work/name;p.mkdir(exist_ok=True)
  if size: (p/'sample-data.bin').write_bytes(bytes(size))
 (work/'README.md').write_text('''# A clearer view of your files\n\nAmberCommander brings your everyday file tools into one place.\n\n## Made for a two-panel workflow\n\n- Preview Markdown, images and PDFs with **Quick View**.\n- Find large folders with **Calc folder sizes**.\n- Browse artwork in **Thumbnails** view.\n- Keep an eye on disk space, JVM memory and the clock.\n\n## Your workspace, your way\n\nChoose **Amber Dark** or **Amber Light**, then pair it with the\n**AmberFlat** or **AmberColor** scalable icon set.\n\n```sh\n./gradlew run\n```\n\nBuilt on muCommander. Inspired by trolCommander.\n''')
-(work/'project.json').write_text('{\n  "name": "AmberCommander",\n  "version": "0.2.0"\n}\n')
-(work/'release-notes.txt').write_text('AmberCommander 0.2.0 — macOS, Windows and Linux\n')
+(work/'project.json').write_text('{\n  "name": "AmberCommander",\n  "version": "0.3.0"\n}\n')
+(work/'release-notes.txt').write_text('AmberCommander 0.3.0 — macOS, Windows and Linux\n')
+for name in ('invoice-january.txt', 'invoice-february.txt', 'invoice-march.txt', 'meeting-notes.txt'):
+    (work / name).write_text('Synthetic showcase document.\n')
+(work / 'WorkspaceConfig.java').write_text("""// Example workspace settings
+public record WorkspaceConfig(String name, boolean quickView) {
+    private static final int PANEL_COUNT = 2;
+
+    public static WorkspaceConfig defaults() {
+        return new WorkspaceConfig("Amber Dark", true);
+    }
+
+    public String summary() {
+        return name + " · " + PANEL_COUNT + " panels";
+    }
+}
+""")
+operations = root / 'Operations'
+operations.mkdir()
+(root / 'Destination').mkdir()
+for index in range(1, 31):
+    (operations / f'copy-{index}.bin').write_bytes(bytes(128 * 1024))
+    (operations / f'delete-{index}.bin').write_bytes(bytes(1024))
+
 colors=[('#162d44','#edb96d','#db7747'),('#e3d3b6','#b66d40','#543d3a'),('#193d41','#82b0a1','#d8be77'),('#383045','#b79cbf','#f3ac72'),('#dde6eb','#7696a2','#dfaf76'),('#182635','#517a97','#efc879'),('#e5d6c1','#b38970','#425c58'),('#2e3544','#9d8b91','#e5bba0')]
 for i,(bg,fg,sun) in enumerate(colors):
  svg=f'''<svg xmlns="http://www.w3.org/2000/svg" width="900" height="650" viewBox="0 0 900 650"><rect width="900" height="650" fill="{bg}"/><circle cx="650" cy="180" r="85" fill="{sun}"/><path d="M0 500 240 160 500 500 700 300 900 520V650H0Z" fill="{fg}"/><path d="m0 580 330-230 260 210 310-140v230H0Z" fill="{bg}" opacity=".55"/><text x="45" y="70" fill="{sun}" font-family="sans-serif" font-size="25" letter-spacing="7">BALTIC / {i+1:02}</text></svg>'''
  (art/f'Baltic landscape {i+1:02}.svg').write_text(svg)
 shutil.copy('branding/ambercommander.png',art/'AmberCommander.png')
-app = REPO / 'build/AmberCommander.app/Contents/app'
-runtime = REPO / 'build/AmberCommander.app/Contents/runtime/Contents/Home/bin'
+app_bundle = app_bundle or REPO / 'build/AmberCommander.app'
+app = app_bundle / 'Contents/app'
+runtime = app_bundle / 'Contents/runtime/Contents/Home/bin'
 if not (runtime / 'javac').is_file():
     raise SystemExit('Build the macOS app with a full JDK 21 runtime first; see README.md.')
 classes = session_root / 'classes'
@@ -48,7 +77,9 @@ manifest.write_text('Manifest-Version: 1.0\nPremain-Class: CaptureShowcase\n\n')
 agent = session_root/'capture.jar'
 subprocess.run([str(runtime/'jar'), 'cfm', str(agent), str(manifest),
                 '-C', str(classes), '.'], check=True)
-output = REPO/'docs/assets/screenshots'
+output = capture_output or REPO / 'docs/assets/screenshots'
+frames = session_root / 'frames'
+frames.mkdir()
 output.mkdir(parents=True, exist_ok=True)
 preferences = session_root/'preferences'
 preferences.mkdir()
@@ -57,14 +88,59 @@ preferences.mkdir()
     '<check_for_updates_on_startup>false</check_for_updates_on_startup></prefs>')
 args = [str(runtime/'java'), f'-javaagent:{agent}={output}',
         f'-Damber.showcase.root={root}',
+        f'-Damber.showcase.frames={frames}',
         f'-Damber.showcase.quickViewOnly={str(options.only_quick_view).lower()}']
 for line in (app/'AmberCommander.cfg').read_text().splitlines():
     if line.startswith('java-options='):
         args.append(line.split('=',1)[1].replace('$APPDIR', str(app)))
 args += ['-m', 'org.mucommander/com.mucommander.main.muCommander',
          '--preferences', str(session_root/'preferences')]
+def write_animation(frames, output):
+    """Combine the true-color capture frames into a single, one-shot APNG."""
+    def chunks(frame):
+        png = frame.read_bytes()
+        offset = 8
+        while offset < len(png):
+            length, kind = struct.unpack_from('>I4s', png, offset)
+            yield kind, png[offset + 8:offset + 8 + length]
+            offset += length + 12
+
+    def chunk(kind, data):
+        return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
+
+    frame_files = sorted(frames.glob('*.png'))
+    if len(frame_files) != 12:
+        raise ValueError(f'Expected 12 drag capture frames, got {len(frame_files)}')
+    header = next(chunks(frame_files[0]))[1]
+    width, height = struct.unpack_from('>II', header)
+    sequence = 0
+    with output.open('wb') as file:
+        file.write(b'\x89PNG\r\n\x1a\n')
+        file.write(chunk(b'IHDR', header))
+        file.write(chunk(b'acTL', struct.pack('>II', len(frame_files), 1)))
+        for index, frame in enumerate(frame_files):
+            frame_chunks = chunks(frame)
+            if next(frame_chunks)[1] != header:
+                raise ValueError(f'Drag frame format changed at {frame}')
+            milliseconds = 600 if index in (0, len(frame_files) - 1) else 95
+            controls = struct.pack('>IIIIIHHBB', sequence, width, height, 0, 0, milliseconds, 1000, 0, 0)
+            file.write(chunk(b'fcTL', controls))
+            sequence += 1
+            for kind, data in frame_chunks:
+                if kind != b'IDAT':
+                    continue
+                if index == 0:
+                    file.write(chunk(b'IDAT', data))
+                else:
+                    file.write(chunk(b'fdAT', struct.pack('>I', sequence) + data))
+                    sequence += 1
+        file.write(chunk(b'IEND', b''))
+
+
 try:
     subprocess.run(args, check=True, timeout=90)
+    if not options.only_quick_view:
+        write_animation(frames, output / 'folder-tabs-motion.png')
 finally:
     session.cleanup()
-print(f'Captured {"Quick View" if options.only_quick_view else "seven views"} in {output}')
+print(f'Captured {"Quick View" if options.only_quick_view else "the gallery"} in {output}')

@@ -41,10 +41,11 @@ for link in page.links:
     elif url.fragment and unquote(url.fragment) not in page.ids:
         page.errors.append(f'Missing section: {link}')
 script = (DOCS / 'assets/site.js').read_text()
-for key in re.findall(r"^    '([a-z-]+)': \[", script, re.MULTILINE):
+views = re.findall(r"^    '([a-z-]+)': \[", script, re.MULTILINE)
+for key in views:
     image = DOCS / 'assets/screenshots' / f'{key}.png'
     if not image.is_file() or image.read_bytes()[:8] != b'\x89PNG\r\n\x1a\n':
         page.errors.append(f'Missing or invalid gallery PNG: {key}')
 if page.errors:
     sys.exit('\n'.join(page.errors))
-print(f'Website OK: {len(page.ids)} unique IDs, {len(page.links)} references, 7 gallery views.')
+print(f'Website OK: {len(page.ids)} unique IDs, {len(page.links)} references, {len(views)} gallery views.')

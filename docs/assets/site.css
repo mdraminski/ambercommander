@@ -366,22 +366,40 @@ h1 em {
 .showcase p {
   color:#65665f
 }
+.showcase-nav {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:10px 20px;
+  border-bottom:1px solid #d5d0c5;
+  padding-bottom:14px;
+  margin-bottom:22px
+}
 .showcase-controls {
   display:flex;
   gap:6px;
-  flex-wrap:wrap;
-  border-bottom:1px solid #d5d0c5;
-  padding-bottom:18px;
-  margin-bottom:28px
+  flex-wrap:wrap
+}
+.showcase-controls[hidden],.showcase-controls button[hidden] {
+  display:none
 }
 .showcase-controls button {
-  border:1px solid transparent;
+  border:1px solid #d5d0c5;
   background:transparent;
-  color:#5a5e58;
-  padding:9px 15px;
+  color:#4c5049;
+  padding:8px 12px;
   border-radius:4px;
-  font-size:11px;
+  font-size:12px;
   font-weight:600
+}
+.showcase-options {
+  flex-basis:100%
+}
+.showcase-secondary button[aria-expanded="true"],.showcase-actions button[aria-pressed="true"] {
+  border-color:#ac7439;
+  color:#794b16;
+  background:#f5e5cc
 }
 .showcase-controls button:hover {
   border-color:#b6b2a7
@@ -396,24 +414,25 @@ h1 em {
   border:1px solid #b6b2a7
 }
 .showcase-frame figcaption {
-  display:grid;
-  grid-template-columns:1fr 1.15fr;
-  gap:60px;
-  margin-top:32px;
-  align-items:start;
-  min-height:100px
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:12px 24px;
+  margin-top:21px;
+  min-height:82px
 }
-.showcase-frame .eyebrow {
-  font-size:9px;
-  margin-bottom:10px;
-  display:block
+.showcase-frame figcaption > div:first-child {
+  flex:1 1 400px
 }
 .showcase-frame h3 {
-  font-size:27px
+  font-size:24px;
+  margin:0 0 7px
 }
 .showcase-frame figcaption p {
+  margin:0;
   font-size:13px;
-  line-height:1.9
+  line-height:1.55
 }
 .download {
   background:#eeb665;
@@ -778,26 +797,26 @@ h1 {
 .feature-list {
   grid-template-columns:1fr
 }
-.showcase-controls {
-  gap:5px;
-  margin-bottom:20px
+.showcase-nav {
+  margin-bottom:15px
+}
+.showcase-controls[aria-label="Feature views"] {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  width:100%
 }
 .showcase-controls button {
-  font-size:10px;
-  padding:8px 11px;
-  border-color:#d5d0c5
+  font-size:11px;
+  padding:8px 5px
+}
+.showcase-secondary button,.showcase-options button,.showcase-actions button {
+  padding-inline:10px
 }
 .showcase-frame figcaption {
-  grid-template-columns:1fr;
-  gap:18px;
-  margin-top:25px;
-  min-height:190px
-}
-.showcase-frame figcaption p {
-  font-size:12px
+  margin-top:16px
 }
 .showcase-frame h3 {
-  font-size:25px
+  font-size:21px
 }
 .download-grid {
   grid-template-columns:1fr;

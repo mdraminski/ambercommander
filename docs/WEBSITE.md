@@ -65,12 +65,17 @@ Required coverage:
 - Amber Light + AmberFlat and AmberColor.
 - Calculated folder sizes with the relative color scale.
 - Thumbnails, formatted Markdown Quick View and folder Properties/Size Breakdown.
+- Color-coded folder sizes, filtering and an on-demand animation of folder tab reordering.
+- Viewer syntax colors, a calculator result and simultaneous background copy/delete.
 - Disk usage, JVM memory and date/time enabled in every capture.
 
 `tools/website/CaptureShowcase.java` is a development-only Java agent for capturing
 the application's own Swing components. It never ships in the application or
 website artifact. Regenerate with `python3 tools/website/capture_showcase.py` on macOS, with a
-packaged `build/AmberCommander.app` containing the JDK 21 tools. The helper uses
+packaged `build/AmberCommander.app` containing the JDK 21 tools. Pass
+`--app /Applications/AmberCommander.app` to use an installed package or
+`--output /tmp/amber-captures` to inspect the captures before replacing assets.
+The hero thumbnail image is kept separately from the gallery captures. The helper uses
 a temporary showcase and preferences directory, limits runtime to 90 seconds,
 and exits the capture instance when finished. To replace only Quick View, use
 `python3 tools/website/capture_showcase.py --only-quick-view`. The capture

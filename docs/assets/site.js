@@ -1,34 +1,81 @@
 'use strict';
 (() => {
   const views = {
-    'dark-color': ['AMBER DARK / AMBERCOLOR', 'Color where it counts.', 'Multicolor SVG icons and amber selections on a dark canvas. Calculated folder sizes use a relative color scale; disk usage, JVM memory and the clock stay in view.'],
-    'dark-flat': ['AMBER DARK / AMBERFLAT', 'A little less noise. The same clarity.', 'Theme-aware flat icons keep the dark workspace focused. Folder-size colors help you compare entries, with disk usage, JVM memory and the clock enabled.'],
-    'light-color': ['AMBER LIGHT / AMBERCOLOR', 'A brighter way to browse.', 'A light workspace with colorful, scalable SVG icons. Amber selections and relative folder-size colors bring the important details forward. All three status indicators are enabled.'],
-    'light-flat': ['AMBER LIGHT / AMBERFLAT', 'Light, calm and ready for work.', 'Monochrome icons adapt to Amber Light. The same two-panel workflow, folder-size analysis and complete status indicators, with a different visual rhythm.'],
-    'thumbnails': ['THUMBNAILS / AMBER DARK', 'Find it by sight.', 'Browse local artwork in a resizable grid while keeping a detailed file list beside it. Image previews and first-page PDF thumbnails share the familiar selection, marking and file actions.'],
-    'quick-view': ['QUICK VIEW / FORMATTED MARKDOWN', 'Look inside. Stay in flow.', 'Read formatted Markdown in the opposite panel without opening another application. Quick View also supports text, images and PDFs, including PDF page navigation, zoom and Fit to Width.'],
-    'properties': ['PROPERTIES / SIZE BREAKDOWN', 'Get to the size of the matter.', 'One cancellable folder scan gives you contents count, total size and a breakdown of the largest entries. Properties also exposes owner and permission details where the filesystem supports them.']
+    'quick-view': ['Markdown preview', 'Read formatted Markdown in the opposite panel while keeping the file list in view. Quick View also supports text, images and PDFs.'],
+    'syntax-colors': ['Syntax colors in the text viewer', 'Open source code in the internal Viewer (F3) to see syntax highlighting and line numbers styled for the active Amber theme.'],
+    'thumbnails-gallery': ['Resizable thumbnail grid', 'Browse images and PDF covers in one panel while keeping the file list in the other.'],
+    'folder-sizes': ['Calculate and sort folder sizes', 'Calculate sizes in the active panel, then sort by Size. Folder sizes are color-coded relative to the other folders in the list.'],
+    'properties': ['Folder size breakdown', 'Open Properties to see the total size and which subfolders take up the most space.'],
+    'filter-files': ['Filter the active panel', 'Type part of a filename to narrow the active list. The opposite panel stays available, and you can save frequently used filters.'],
+    'folder-tabs': ['Reorder folder tabs', 'Drag a folder tab left or right to change its position within the same panel.'],
+    'background-tasks': ['Copy and delete in the background', 'Hide the progress dialogs to keep browsing. Copy and delete jobs can run at the same time with separate indicators in the status bar.'],
+    'calculator': ['Calculate in multiple number bases', 'Evaluate an expression and copy its result in decimal, hexadecimal or binary.'],
+    'dark-color': ['Amber Dark · Color', 'A dark theme with multicolor, scalable SVG icons.'],
+    'dark-flat': ['Amber Dark · Flat', 'A dark theme with theme-aware monochrome icons.'],
+    'light-color': ['Amber Light · Color', 'A light theme with multicolor, scalable SVG icons.'],
+    'light-flat': ['Amber Light · Flat', 'A light theme with theme-aware monochrome icons.']
   };
   const controls = [...document.querySelectorAll('[data-view]')];
+  const galleryControls = [...document.querySelectorAll('[data-gallery]')];
   const image = document.querySelector('#showcase-image');
   const enlarge = document.querySelector('#showcase-enlarge');
+  const syntax = document.querySelector('#showcase-syntax');
+  const play = document.querySelector('#showcase-play');
+  let feature = 'quick-view';
+  let gallery = null;
+  let playing = 0;
+  let currentView = feature;
+
   function selectView(key) {
-    if (!Object.hasOwn(views, key)) return;
-    const [label, title, description] = views[key];
+    const [title, description] = views[key];
+    currentView = key;
     controls.forEach(button => {
-      const selected = button.dataset.view === key;
+      const selected = button.dataset.view === (key === 'syntax-colors' ? 'quick-view' : key);
       button.classList.toggle('selected', selected);
       button.setAttribute('aria-pressed', String(selected));
     });
     image.src = `assets/screenshots/${key}.png`;
-    image.alt = `${label}. ${description}`;
+    image.alt = title;
     enlarge.dataset.fullImage = image.getAttribute('src');
-    enlarge.dataset.caption = `${label} — ${title}`;
-    document.querySelector('#showcase-label').textContent = label;
+    enlarge.dataset.caption = title;
     document.querySelector('#showcase-title').textContent = title;
     document.querySelector('#showcase-description').textContent = description;
+    syntax.hidden = key !== 'quick-view' && key !== 'syntax-colors';
+    syntax.setAttribute('aria-pressed', String(key === 'syntax-colors'));
+    play.hidden = key !== 'folder-tabs';
   }
-  controls.forEach(button => button.addEventListener('click', () => selectView(button.dataset.view)));
+
+  function showGallery(name) {
+    gallery = name;
+    galleryControls.forEach(button => {
+      const open = button.dataset.gallery === name;
+      button.setAttribute('aria-expanded', String(open));
+      document.getElementById(button.getAttribute('aria-controls')).hidden = !open;
+    });
+  }
+
+  controls.forEach(button => button.addEventListener('click', () => {
+    const key = button.dataset.view;
+    if (button.closest('.showcase-options') === null) {
+      feature = key;
+      showGallery(null);
+    }
+    selectView(key);
+  }));
+
+  galleryControls.forEach(button => button.addEventListener('click', () => {
+    const name = button.dataset.gallery;
+    showGallery(name === gallery ? null : name);
+    selectView(gallery ? document.querySelector(`#showcase-${gallery} [data-view]`).dataset.view : feature);
+  }));
+
+  syntax.addEventListener('click', () => selectView(currentView === 'syntax-colors' ? 'quick-view' : 'syntax-colors'));
+  play.addEventListener('click', () => {
+    playing += 1;
+    image.src = `assets/screenshots/folder-tabs-motion.png?play=${playing}`;
+    image.alt = 'The Photography tab moves to the right of Documents.';
+  });
+
   const dialog = document.querySelector('#image-dialog');
   document.querySelectorAll('[data-full-image]').forEach(button => button.addEventListener('click', () => {
     const fullImage = document.querySelector('#dialog-image');
