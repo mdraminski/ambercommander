@@ -22,12 +22,15 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Insets;
 import java.awt.Point;
+import java.awt.Rectangle;
+import java.awt.Toolkit;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
 import java.util.Vector;
 
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
+import javax.swing.SwingUtilities;
 import javax.swing.border.LineBorder;
 
 import com.mucommander.ui.quicklist.item.QuickListHeaderItem;
@@ -58,29 +61,64 @@ public abstract class QuickList extends JPopupMenu implements FocusListener {
 		setFocusTraversalKeysEnabled(false);
 	}
 	
-	protected Component nextFocusableComponent() {
-		return container.nextFocusableComponent();
-	}
-	
-	/**
-	 * This function is called before showing quick-list.
-	 * If the return value is true, the quick list will be shown. Otherwise, it won't be shown.
-	 */
-	protected abstract boolean prepareForShowing(QuickListContainer container);
-	
-	public void show() {
-        
-		if (prepareForShowing(container)) {
-			// Note: the actual popup menu's size is not known at this stage so we use the component's preferred size
-	        Dimension dim = getPreferredSize();
+    protected final void restorePanelFocus() {
+        SwingUtilities.invokeLater(() -> {
+            Component target = container.nextFocusableComponent();
+            if (!isVisible() && target.isShowing()) {
+                target.requestFocusInWindow();
+            }
+        });
+    }
 
-	        Point location = container.calcQuickListPosition(dim);
-	        
-	        show(container.containerComponent(), location.x, location.y);
-	        getFocus();
-		}
-	}
-	
+    public final void dismissAndRestoreFocus() {
+        setVisible(false);
+        restorePanelFocus();
+    }
+
+    /**
+     * Prepares the items or shows an empty-list message instead.
+     */
+    protected abstract boolean prepareForShowing(QuickListContainer container);
+
+    public void show() {
+        if (!prepareForShowing(container))
+            return;
+
+        Component invoker = container.containerComponent();
+        if (!invoker.isShowing())
+            return;
+        Rectangle available = visiblePanelBounds(invoker);
+        if (available.isEmpty())
+            return;
+
+        Point anchor = container.calcQuickListPosition(new Dimension(0, invoker.getHeight()));
+        int top = Math.max(anchor.y, available.y);
+        int bottom = available.y + available.height;
+        fitToHeight(Math.max(1, bottom - top));
+
+        Dimension size = getPreferredSize();
+        Point location = container.calcQuickListPosition(size);
+        int y = Math.max(top, Math.min(location.y, bottom - size.height));
+        show(invoker, location.x, y);
+        getFocus();
+    }
+
+    private static Rectangle visiblePanelBounds(Component invoker) {
+        var config = invoker.getGraphicsConfiguration();
+        Rectangle screen = new Rectangle(config.getBounds());
+        Insets insets = Toolkit.getDefaultToolkit().getScreenInsets(config);
+        screen.x += insets.left;
+        screen.y += insets.top;
+        screen.width -= insets.left + insets.right;
+        screen.height -= insets.top + insets.bottom;
+        Point origin = invoker.getLocationOnScreen();
+        screen.translate(-origin.x, -origin.y);
+        return new Rectangle(invoker.getSize()).intersection(screen);
+    }
+
+    /** Allows scrollable popups to fit the visible part of their panel. */
+    protected void fitToHeight(int height) {}
+
 	@Override
     public Component add(Component comp) {
 		items.add(comp);

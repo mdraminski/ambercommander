@@ -87,7 +87,7 @@ public abstract class QuickListWithIcons<T> extends QuickListWithDataList<T> {
 	
 	@Override
     protected QuickListDataList<T> getList() {
-		return new QuickListDataListWithIcons<T>(nextFocusableComponent()) {
+		return new QuickListDataListWithIcons<T>() {
 			@Override
             public Icon getImageIconOfItem(T item,  final Dimension preferredSize) {
 				return getImageIconOfItemImp(item, preferredSize);

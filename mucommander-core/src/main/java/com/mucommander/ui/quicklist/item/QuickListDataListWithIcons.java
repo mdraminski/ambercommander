@@ -32,9 +32,9 @@ import com.mucommander.ui.main.table.CellLabel;
  */
 public abstract class QuickListDataListWithIcons<T> extends QuickListDataList<T> {
 	
-	public QuickListDataListWithIcons(Component nextFocusableComponent) {
-		super(nextFocusableComponent);
-	}
+	public QuickListDataListWithIcons() {
+        super();
+    }
 	
 	public QuickListDataListWithIcons(T[] data) {
 		super(data);

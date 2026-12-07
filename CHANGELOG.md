@@ -16,6 +16,8 @@
 
 ### Fixed
 
+- **Quick Lists.** Lists fit the visible space in the panel. Selecting a location or pressing Esc returns keyboard focus to the file list.
+
 - **File panes.** The active folder tab shows its file list or thumbnails when restoring a multi-tab session or switching tabs.
 
 ### Build and CI

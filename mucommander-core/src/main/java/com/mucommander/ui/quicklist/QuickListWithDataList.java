@@ -17,6 +17,8 @@
 
 package com.mucommander.ui.quicklist;
 
+import java.awt.Dimension;
+
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 
@@ -29,7 +31,8 @@ import com.mucommander.ui.quicklist.item.QuickListDataList;
  */
 
 public abstract class QuickListWithDataList<T> extends QuickList {	
-	protected QuickListDataList dataList;	
+	protected QuickListDataList<T> dataList;
+	private final JScrollPane scroll;
 	private QuickListWithEmptyMsg emptyPopup;
 	
 	public QuickListWithDataList(QuickListContainer container, String header, String emptyPopupHeader) {
@@ -39,7 +42,7 @@ public abstract class QuickListWithDataList<T> extends QuickList {
 		dataList = getList();
 
 		// add JScrollPane that contains the TablePopupDataList to the popup.
-		JScrollPane scroll = new JScrollPane(dataList,
+		scroll = new JScrollPane(dataList,
 				JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
 				JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);				
 		scroll.setBorder(null);		        
@@ -62,8 +65,12 @@ public abstract class QuickListWithDataList<T> extends QuickList {
 	 * @param item - The selected item from the data list.
 	 */
 	public void itemSelected(T item) {
-		setVisible(false);
-		acceptListItem(item);
+        setVisible(false);
+        try {
+            acceptListItem(item);
+        } finally {
+            restorePanelFocus();
+        }
 	}		
 	
 	@Override
@@ -82,11 +89,23 @@ public abstract class QuickListWithDataList<T> extends QuickList {
 		return toShow;
 	}
 
+    @Override
+    protected void fitToHeight(int height) {
+        Dimension natural = dataList.getPreferredSize();
+        int available = height - headerMenuItem.getPreferredSize().height - getInsets().top - getInsets().bottom;
+        int visibleHeight = Math.max(1, Math.min(available, natural.height));
+        int scrollbarWidth = visibleHeight < natural.height ? scroll.getVerticalScrollBar().getPreferredSize().width : 0;
+        scroll.setPreferredSize(new Dimension(natural.width + scrollbarWidth, visibleHeight));
+    }
+
 	@Override
 	protected void getFocus() {
 		// to overcome #552 (right recentQL not focused) both must be used:
 		// invokeLater and requestFocus (requestFocusInWindow is not sufficient)
-		SwingUtilities.invokeLater(() -> dataList.requestFocus());
+		SwingUtilities.invokeLater(() -> {
+            if (isVisible())
+                dataList.requestFocus();
+        });
 	}
 	
 	/**

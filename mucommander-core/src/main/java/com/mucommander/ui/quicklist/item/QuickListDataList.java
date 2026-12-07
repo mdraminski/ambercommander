@@ -26,6 +26,7 @@ import java.awt.event.MouseEvent;
 
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.JList;
+import javax.swing.SwingUtilities;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,18 +49,12 @@ import com.mucommander.ui.theme.ThemeManager;
  * @author Arik Hadas
  */
 
-public class QuickListDataList<T> extends JList {	
+public class QuickListDataList<T> extends JList<T> {
 	private static final Logger LOGGER = LoggerFactory.getLogger(QuickListDataList.class);
 	
-	private final static int VISIBLE_ROWS_COUNT = 10;
-
 	private QuickSearch<T> quickSearch = new QuickListQuickSearch();
 	
-	private Component nextFocusableComponent;
-
-	public QuickListDataList(Component nextFocusableComponent){
-		this.nextFocusableComponent = nextFocusableComponent;
-		
+	public QuickListDataList() {
 		setFocusTraversalKeysEnabled(false);
 
 		addMouseListenerToList();
@@ -70,7 +65,7 @@ public class QuickListDataList<T> extends JList {
 	}
 
 	public QuickListDataList(T[] data) {
-		this(new Component() {});
+		this();
 		setListData(data);
 	}
 
@@ -91,22 +86,22 @@ public class QuickListDataList<T> extends JList {
 	 * It does the required steps before the popup is shown.	
 	 */
 	@Override
-	public void setListData(Object[] data) {
+	public void setListData(T[] data) {
 		super.setListData(data);
 
 		int numOfRowsInList = getModel().getSize();
 		if (numOfRowsInList > 0) {
-			setVisibleRowCount(Math.min(numOfRowsInList, VISIBLE_ROWS_COUNT));
+			setVisibleRowCount(numOfRowsInList);
 			setSelectedIndex(0);
 			ensureIndexIsVisible(0);
 		}
 	}
 
 	protected T getListItem(int index) {
-		if (index > getModel().getSize() || index < 0)
+		if (index >= getModel().getSize() || index < 0)
 			return null;
 
-		return (T) getModel().getElementAt(index);
+		return getModel().getElementAt(index);
 	}
 
 	protected void addMouseListenerToList() {
@@ -118,11 +113,20 @@ public class QuickListDataList<T> extends JList {
 				if (e.getClickCount() == 2) {
 					int index = locationToIndex(e.getPoint());
 					setSelectedIndex(index);
-					((QuickListWithDataList)(getParent().getParent().getParent())).itemSelected(getSelectedValue());
+					QuickListWithDataList<T> popup = getPopup();
+					if (popup != null && getSelectedValue() != null) {
+						quickSearch.stop();
+						popup.itemSelected(getSelectedValue());
+					}
 				}
 			}
 		});
 	}
+
+    @SuppressWarnings("unchecked")
+    private QuickListWithDataList<T> getPopup() {
+        return (QuickListWithDataList<T>) SwingUtilities.getAncestorOfClass(QuickListWithDataList.class, this);
+    }
 
 	public void setForegroundColors(Color foreground, Color selectedForeground) {
 		DataListItemRenderer cellRenderer = (DataListItemRenderer) getCellRenderer();
@@ -281,25 +285,33 @@ public class QuickListDataList<T> extends JList {
 		public synchronized void keyPressed(KeyEvent e) {
 			int keyCode = e.getKeyCode();
 
-			// If quick search is not active...
-			if (!isActive()) {
-				// Return (do not start quick search) if the key is not a valid quick search input
-				if(!isValidQuickSearchInput(e)) {
-					if (keyCode == KeyEvent.VK_ESCAPE || keyCode == KeyEvent.VK_ENTER)
-						tryToTransferFocusToTheNextComponent();
-					
-					if (keyCode == KeyEvent.VK_ENTER)
-						((QuickListWithDataList)(getParent().getParent().getParent())).itemSelected(getSelectedValue());
-					
-					return;
-				}
+            boolean keyHasModifiers = (e.getModifiersEx() & (KeyEvent.SHIFT_DOWN_MASK | KeyEvent.ALT_DOWN_MASK
+                    | KeyEvent.CTRL_DOWN_MASK | KeyEvent.META_DOWN_MASK)) != 0;
+            QuickListWithDataList<T> popup = getPopup();
+            if (popup != null && !keyHasModifiers) {
+                if (keyCode == KeyEvent.VK_ESCAPE || (keyCode == KeyEvent.VK_TAB && isActive())) {
+                    e.consume();
+                    stop();
+                    popup.dismissAndRestoreFocus();
+                    return;
+                }
+                if (keyCode == KeyEvent.VK_ENTER) {
+                    e.consume();
+                    stop();
+                    T selected = getSelectedValue();
+                    if (selected != null)
+                        popup.itemSelected(selected);
+                    else
+                        popup.dismissAndRestoreFocus();
+                    return;
+                }
+            }
 
-				// Start the quick search and continue to process the current key event
-				start();
-			}
-
-			// At this point, quick search is active
-			boolean keyHasModifiers = (e.getModifiersEx()&(KeyEvent.SHIFT_DOWN_MASK|KeyEvent.ALT_DOWN_MASK|KeyEvent.CTRL_DOWN_MASK|KeyEvent.META_DOWN_MASK))!=0;
+            if (!isActive()) {
+                if (!isValidQuickSearchInput(e))
+                    return;
+                start();
+            }
 
 			// Backspace removes the last character of the search string
 			if(keyCode==KeyEvent.VK_BACK_SPACE && !keyHasModifiers) {
@@ -353,15 +365,7 @@ public class QuickListDataList<T> extends JList {
 					}						
 				}
 				break;
-				case KeyEvent.VK_ENTER:
-					tryToTransferFocusToTheNextComponent();
-					((QuickListWithDataList)(getParent().getParent().getParent())).itemSelected(getSelectedValue());
-					stop();
-					break;
-				case KeyEvent.VK_TAB:
-					tryToTransferFocusToTheNextComponent();
-					stop();
-					break;
+
 				}
 
 				// Do not update last search string's change timestamp
@@ -374,9 +378,5 @@ public class QuickListDataList<T> extends JList {
 			e.consume();
 		}
 		
-		private void tryToTransferFocusToTheNextComponent() {
-			if (nextFocusableComponent != null)
-				nextFocusableComponent.requestFocus();
-		}
 	}
 }

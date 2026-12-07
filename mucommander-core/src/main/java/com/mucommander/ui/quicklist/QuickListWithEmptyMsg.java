@@ -44,24 +44,23 @@ class QuickListWithEmptyMsg extends QuickList {
 	
 	@Override
     protected boolean prepareForShowing(QuickListContainer container) {
-		getFocus();
 		return true;
 	}
 	
 	@Override
 	public void getFocus(){
-		SwingUtilities.invokeLater(() -> requestFocus());
+		SwingUtilities.invokeLater(() -> {
+            if (isVisible())
+                requestFocus();
+        });
 	}
 	
 	private void addKeyListenerToList() {		
 		addKeyListener(new KeyAdapter() {
 
 			public void keyPressed(KeyEvent e) {
-				switch(e.getKeyCode()) {				
-				default:
-					nextFocusableComponent().requestFocus();
-					break;
-				}				
+                e.consume();
+                dismissAndRestoreFocus();
 			}
 		});
 	}
