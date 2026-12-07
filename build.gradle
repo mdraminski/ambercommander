@@ -47,7 +47,7 @@ allprojects {
     }
 
     group = 'org.mucommander'
-    version = '0.2.1'
+    version = '0.3.0'
     ext.release = providers.gradleProperty('stableRelease').isPresent() ? 'release' : 'snapshot'
     configurations {
         comprise

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.0
+
 ### Added
 
 - **Saved Filters.** Save, edit, and reuse named filename filters from the **Filter Files…** bar. **Images**, **Text & Markdown**, and **PDF Documents** are available when no saved filter list exists. Edit or remove them like any other saved filter. Saved filters are available in both panes after restart and apply only to the pane where you select them, in both the file list and **Thumbnails view**. [muCommander Discussions #926](https://github.com/mucommander/mucommander/discussions/926)
@@ -19,6 +21,11 @@
 - **Text Viewer and Editor.** Syntax highlighting follows **AmberLight** and **AmberDark**, including comments, strings, markup and PHP embedded in HTML. Line numbers in **AmberDark** use a lighter dark-gray gutter with light text. Open text windows update when the theme changes.
 
 - **FlatLaf.** Updated the look and feel library from 2.6 to 3.8.
+
+### Documentation
+
+- **User Guide.** Expanded the guide and added a clickable table of contents. The offline guide in **Help → User Guide** supports links to sections and renders the keyboard shortcuts table.
+- **Installation and project website.** Clarified which packages bundle Java 21 and how the Linux TGZ launcher finds a separate runtime. Updated the website description and canonical URL.
 
 ### Fixed
 

@@ -11,7 +11,7 @@ Original authors and third-party license notices are retained below.
 
 
 ------------------
-AmberCommander v0.2.1
+AmberCommander v0.3.0
 ------------------
 
 AmberCommander is a lightweight, cross-platform file manager with a dual-pane interface.
@@ -20,7 +20,7 @@ It runs on any operating system with Java support (macOS, Windows, Linux, *BSD, 
 Please visit the AmberCommander project page on GitHub (https://github.com/mdraminski/ambercommander) to ask questions,
 suggest features, report a bug or browse documentation. Your feedback is always welcome!
 
-Project website: https://github.com/mdraminski/ambercommander
+Project website: https://ambercommander.eu/
 
 
 Requirements
@@ -33,26 +33,17 @@ The Linux TGZ requires a separate Java 21 runtime. The ambercommander launcher
 uses Java from JAVA_HOME when set and available, or from PATH otherwise.
 
 
-What's new since v1.6.2 ?
------------------------
+What's new in 0.3.0
+-------------------
 
-New features:
-- Support extracting password-protected (AES and ZipCrypto encrypted) zip files.
-- Support creating password-protected zip files, encrypted with AES-256.
+- Filter files independently in each pane and reuse saved filters in the file list and Thumbnails view.
+- Assign keyboard shortcuts to bookmarks, with conflict detection.
+- Reorder folder tabs by dragging them and keep the order after restart.
+- View faster folder Properties and theme-aware syntax highlighting in the Viewer and Editor.
+- Use Quick Lists that fit the pane and restore focus after selection or Esc.
+- Find more help in the expanded offline User Guide with a clickable table of contents.
 
-Improvements:
-- Terminal: Font and color updates now apply instantly.
-- Support zip64 files (zip files larger than 4gb).
-- Entering a non-browsable file path into the location bar now selects the file in its parent folder instead of triggering a download.
-- S3 directories that are created by other tools and have no placeholder object can be opened.
-
-Localization:
--
-
-Bug fixes:
-- Hide the breadcrumbs component when navigating away from application window while holding down the ctrl/cmd key.
-- Dynamically update the path displayed in the breadcrumbs component in case the current path changes while its displayed.
-- S3 bookmarks can now be opened even when their AWS credentials have not been previously stored.
+Full changelog: https://github.com/mdraminski/ambercommander/blob/HEAD/CHANGELOG.md
 
 Known issues:
 - Some translations may not be up-to-date.
