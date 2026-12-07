@@ -85,6 +85,9 @@ class TextEditorImpl implements ThemeListener {
     private RSyntaxTextArea textArea;
 
     private RTextScrollPane scrollPane;
+    private TextSyntaxPalette syntaxPalette;
+    private Runnable restoreSyntaxDefaults;
+    private Runnable restoreGutterDefaults;
 
     /**
      * Indicates whether there is a line separator in the original file
@@ -175,6 +178,7 @@ class TextEditorImpl implements ThemeListener {
         // TODO by default I guess, at least on macOS in SolarizedDark theme, the editor font is not-monospaced!
         // tabs may not be shown properly in length (dots are much smaller than letters).
         textArea.setFont(ThemeManager.getCurrentFont(Theme.EDITOR_FONT));
+        themeChanged(ThemeManager.getCurrentTheme());
 
         textArea.setWrapStyleWord(true);
 
@@ -511,6 +515,74 @@ class TextEditorImpl implements ThemeListener {
     // ThemeListener implementation //
     //////////////////////////////////
 
+    @Override
+    public void themeChanged(Theme theme) {
+        TextSyntaxPalette palette = TextSyntaxPalette.forAppearance(theme.getAppearance());
+        if (syntaxPalette == palette)
+            return;
+        if (palette == null) {
+            restoreSyntaxDefaults.run();
+            restoreSyntaxDefaults = null;
+        } else {
+            if (syntaxPalette == null)
+                restoreSyntaxDefaults = captureSyntaxDefaults();
+            palette.apply(textArea);
+        }
+        syntaxPalette = palette;
+        updateGutterPalette(palette == TextSyntaxPalette.DARK);
+        textArea.setSelectedTextColor(theme.getColor(Theme.EDITOR_SELECTED_FOREGROUND_COLOR));
+        textArea.setSelectionColor(theme.getColor(Theme.EDITOR_SELECTED_BACKGROUND_COLOR));
+    }
+
+    private void updateGutterPalette(boolean dark) {
+        if (!dark) {
+            if (restoreGutterDefaults != null) {
+                restoreGutterDefaults.run();
+                restoreGutterDefaults = null;
+            }
+            return;
+        }
+
+        var gutter = scrollPane.getGutter();
+        Color background = gutter.getBackground();
+        Color lineNumber = gutter.getLineNumberColor();
+        Color currentLine = gutter.getCurrentLineNumberColor();
+        Color border = gutter.getBorderColor();
+        restoreGutterDefaults = () -> {
+            gutter.setBackground(background);
+            gutter.setLineNumberColor(lineNumber);
+            gutter.setCurrentLineNumberColor(currentLine);
+            gutter.setBorderColor(border);
+        };
+
+        gutter.setBackground(new Color(0x30363f));
+        gutter.setLineNumberColor(new Color(0xc8d1dd));
+        gutter.setCurrentLineNumberColor(new Color(0xf3f6fb));
+        gutter.setBorderColor(new Color(0x4b535f));
+    }
+
+    private Runnable captureSyntaxDefaults() {
+        Color currentLine = textArea.getCurrentLineHighlightColor();
+        Color searchMatch = textArea.getMarkAllHighlightColor();
+        Color occurrences = textArea.getMarkOccurrencesColor();
+        Color bracketBackground = textArea.getMatchedBracketBGColor();
+        Color bracketBorder = textArea.getMatchedBracketBorderColor();
+        Color hyperlink = textArea.getHyperlinkForeground();
+        boolean highlightSecondaryLanguages = textArea.getHighlightSecondaryLanguages();
+        boolean useSelectedTextColor = textArea.getUseSelectedTextColor();
+        return () -> {
+            textArea.restoreDefaultSyntaxScheme();
+            textArea.setCurrentLineHighlightColor(currentLine);
+            textArea.setMarkAllHighlightColor(searchMatch);
+            textArea.setMarkOccurrencesColor(occurrences);
+            textArea.setMatchedBracketBGColor(bracketBackground);
+            textArea.setMatchedBracketBorderColor(bracketBorder);
+            textArea.setHyperlinkForeground(hyperlink);
+            textArea.setHighlightSecondaryLanguages(highlightSecondaryLanguages);
+            textArea.setUseSelectedTextColor(useSelectedTextColor);
+        };
+    }
+
     /**
      * Receives theme color changes notifications.
      */
@@ -518,6 +590,7 @@ class TextEditorImpl implements ThemeListener {
         switch (event.getColorId()) {
             case Theme.EDITOR_FOREGROUND_COLOR:
                 textArea.setForeground(event.getColor());
+                textArea.setCaretColor(event.getColor());
                 break;
 
             case Theme.EDITOR_BACKGROUND_COLOR:

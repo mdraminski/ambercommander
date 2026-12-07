@@ -10,6 +10,8 @@
 
 ### Changed
 
+- **Text Viewer and Editor.** Syntax highlighting follows **AmberLight** and **AmberDark**, including comments, strings, markup and PHP embedded in HTML. Line numbers in **AmberDark** use a lighter dark-gray gutter with light text. Open text windows update when the theme changes.
+
 - **FlatLaf.** Updated the look and feel library from 2.6 to 3.8.
 
 ### Fixed

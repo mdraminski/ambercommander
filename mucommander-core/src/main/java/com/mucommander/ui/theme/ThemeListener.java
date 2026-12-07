@@ -22,6 +22,9 @@ package com.mucommander.ui.theme;
  * @author Nicolas Rinaudo
  */
 public interface ThemeListener {
+    /** Notifies the listener after the current theme and its colors and fonts have been applied. */
+    default void themeChanged(Theme theme) {}
+
     /**
      * Notifies the listener that a color has been changed.
      */

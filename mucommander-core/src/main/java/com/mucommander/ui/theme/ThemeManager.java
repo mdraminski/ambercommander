@@ -938,6 +938,7 @@ public class ThemeManager {
         if(currentTheme.getType() == ThemeType.USER_THEME) {
             currentTheme.importData(themeData);
             WindowManager.applyThemeAppearance(currentTheme.getAppearance());
+            notifyThemeChanged(currentTheme);
             writeTheme(currentTheme);
             return currentTheme;
         }
@@ -1042,6 +1043,15 @@ public class ThemeManager {
         for(int i = 0; i < Theme.COLOR_COUNT; i++)
             if(oldTheme.isColorDifferent(i, newTheme.getColor(i)))
                 triggerColorEvent(new ColorChangedEvent(currentTheme, i, newTheme.getColor(i)));
+
+        notifyThemeChanged(newTheme);
+    }
+
+    private static void notifyThemeChanged(Theme theme) {
+        synchronized (listeners) {
+            for (ThemeListener listener : listeners.keySet())
+                listener.themeChanged(theme);
+        }
     }
 
     /**
