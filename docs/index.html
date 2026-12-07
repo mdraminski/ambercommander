@@ -12,7 +12,7 @@
   <link rel="canonical" href="https://ambercommander.eu/">
   <link rel="icon" href="assets/ambercommander.png" type="image/png">
   <link rel="stylesheet" href="assets/site.css">
-  <script src="assets/site.js?v=2" defer></script>
+  <script src="assets/site.js?v=4" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -69,14 +69,11 @@
             <button type="button" aria-pressed="false" data-view="properties">Properties</button>
             <button type="button" aria-pressed="false" data-view="filter-files">Filter Files</button>
             <button type="button" aria-pressed="false" data-view="folder-tabs">Folder Tabs</button>
-          </div>
-          <div class="showcase-controls showcase-secondary" role="group" aria-label="More gallery views">
-            <button type="button" data-gallery="tools" aria-expanded="false" aria-controls="showcase-tools">More Tools</button>
-            <button type="button" data-gallery="themes" aria-expanded="false" aria-controls="showcase-themes">Themes &amp; Icons</button>
-          </div>
-          <div class="showcase-controls showcase-options" id="showcase-tools" role="group" aria-label="Tools" hidden>
             <button type="button" aria-pressed="false" data-view="background-tasks">Background Tasks</button>
             <button type="button" aria-pressed="false" data-view="calculator">Calculator</button>
+          </div>
+          <div class="showcase-controls showcase-secondary" role="group" aria-label="Theme gallery">
+            <button type="button" data-gallery="themes" aria-expanded="false" aria-controls="showcase-themes">Themes &amp; Icons</button>
           </div>
           <div class="showcase-controls showcase-options" id="showcase-themes" role="group" aria-label="Themes and icon sets" hidden>
             <button type="button" aria-pressed="false" data-view="dark-color">Dark · Color</button>
@@ -84,23 +81,20 @@
             <button type="button" aria-pressed="false" data-view="light-color">Light · Color</button>
             <button type="button" aria-pressed="false" data-view="light-flat">Light · Flat</button>
           </div>
-          <div class="showcase-controls showcase-actions">
-            <button type="button" id="showcase-play" hidden>Play Tab Drag</button>
-          </div>
         </div>
         <figure class="showcase-frame">
           <button type="button" class="screenshot-button" id="showcase-enlarge" data-full-image="assets/screenshots/quick-view.png" data-caption="Quick View · Markdown preview" aria-label="Enlarge selected screenshot"><img id="showcase-image" src="assets/screenshots/quick-view.png" alt="Formatted Markdown in Quick View beside the file list." width="2880" height="1464" loading="lazy"></button>
           <figcaption>
             <div aria-live="polite">
-              <h3 id="showcase-title">Markdown preview</h3>
-              <p id="showcase-description">Read formatted Markdown in the opposite panel while keeping the file list in view. Quick View also supports text, images and PDFs.</p>
+              <h3 id="showcase-title">Preview documents, code and images</h3>
+              <p id="showcase-description">Switch between formatted Markdown, plain text, Python code and an image while keeping the file list in view.</p>
             </div>
             <div class="showcase-controls showcase-actions">
               <button type="button" id="showcase-syntax" aria-pressed="false">Viewer Syntax Colors</button>
             </div>
           </figcaption>
         </figure>
-        <noscript><p>Open a capture directly:</p><p><a href="assets/screenshots/quick-view.png">Quick View</a> · <a href="assets/screenshots/syntax-colors.png">Viewer Syntax Colors</a> · <a href="assets/screenshots/thumbnails-gallery.png">Thumbnails</a> · <a href="assets/screenshots/folder-sizes.png">Folder Sizes</a> · <a href="assets/screenshots/properties.png">Properties</a> · <a href="assets/screenshots/filter-files.png">Filter Files</a> · <a href="assets/screenshots/folder-tabs-motion.png?v=2">Folder Tab Drag</a> · <a href="assets/screenshots/background-tasks.png">Background Tasks</a> · <a href="assets/screenshots/calculator.png">Calculator</a> · <a href="assets/screenshots/dark-color.png">Dark / Color</a> · <a href="assets/screenshots/dark-flat.png">Dark / Flat</a> · <a href="assets/screenshots/light-color.png">Light / Color</a> · <a href="assets/screenshots/light-flat.png">Light / Flat</a></p></noscript>
+        <noscript><p>Open a capture directly:</p><p><a href="assets/screenshots/quick-view-motion.png?v=3">Quick View</a> · <a href="assets/screenshots/syntax-colors-motion.png?v=3">Viewer Syntax Colors</a> · <a href="assets/screenshots/thumbnails-gallery-motion.png?v=3">Thumbnails</a> · <a href="assets/screenshots/folder-sizes-motion.png?v=3">Folder Sizes</a> · <a href="assets/screenshots/properties-motion.png?v=3">Properties</a> · <a href="assets/screenshots/filter-files-motion.png?v=3">Filter Files</a> · <a href="assets/screenshots/folder-tabs-motion.png?v=3">Folder Tab Drag</a> · <a href="assets/screenshots/background-tasks-motion.png?v=3">Background Tasks</a> · <a href="assets/screenshots/calculator-motion.png?v=3">Calculator</a> · <a href="assets/screenshots/dark-color-motion.png?v=3">Dark / Color</a> · <a href="assets/screenshots/dark-flat-motion.png?v=3">Dark / Flat</a> · <a href="assets/screenshots/light-color-motion.png?v=3">Light / Color</a> · <a href="assets/screenshots/light-flat-motion.png?v=3">Light / Flat</a></p></noscript>
       </div>
     </section>
     <section id="download" class="download section-space"><div class="section-wrap"><div class="download-heading"><p class="eyebrow">Make room for a better workflow</p><h2>Your files.<br>Your next move.</h2><p>Get the latest release of AmberCommander. Free, open source, and built for macOS, Windows and Linux, with development focused on macOS.</p></div><div class="download-grid"><a href="https://github.com/mdraminski/ambercommander/releases/latest"><span class="os-mark" aria-hidden="true">⌘</span><h3>macOS <span>↗</span></h3><p>Choose your processor architecture.<br>Open the DMG and drag to Applications.</p><span class="download-link">View macOS packages</span></a><a href="https://github.com/mdraminski/ambercommander/releases/latest"><span class="os-mark" aria-hidden="true">⊞</span><h3>Windows <span>↗</span></h3><p>Run the MSI installer.<br>Launch from the Start menu.</p><span class="download-link">View Windows packages</span></a><a href="https://github.com/mdraminski/ambercommander/releases/latest"><span class="os-mark" aria-hidden="true">$</span><h3>Linux <span>↗</span></h3><p>Install a DEB or RPM package.<br>The TGZ requires a separate Java 21 runtime.</p><span class="download-link">View Linux packages</span></a></div><p class="download-note">The macOS DMG, Windows MSI and ARM64 ZIP, and Linux DEB and RPM packages include Java 21. Choose your OS and architecture on the release page. Prefer to build? Use <code>./gradlew run</code> with JDK 21. <a href="https://github.com/mdraminski/ambercommander#build-from-source">Build instructions ↗</a></p></div></section>

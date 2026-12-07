@@ -36,7 +36,7 @@ for name,size in [('01 Photography',1800000),('02 Design assets',1200000),('03 D
 (work/'README.md').write_text('''# A clearer view of your files\n\nAmberCommander brings your everyday file tools into one place.\n\n## Made for a two-panel workflow\n\n- Preview Markdown, images and PDFs with **Quick View**.\n- Find large folders with **Calc folder sizes**.\n- Browse artwork in **Thumbnails** view.\n- Keep an eye on disk space, JVM memory and the clock.\n\n## Your workspace, your way\n\nChoose **Amber Dark** or **Amber Light**, then pair it with the\n**AmberFlat** or **AmberColor** scalable icon set.\n\n```sh\n./gradlew run\n```\n\nBuilt on muCommander. Inspired by trolCommander.\n''')
 (work/'project.json').write_text('{\n  "name": "AmberCommander",\n  "version": "0.3.0"\n}\n')
 (work/'release-notes.txt').write_text('AmberCommander 0.3.0 — macOS, Windows and Linux\n')
-for name in ('invoice-january.txt', 'invoice-february.txt', 'invoice-march.txt', 'meeting-notes.txt'):
+for name in ('invoice-january.txt', 'invoice-february.txt', 'invoice-march.txt', 'inventory.txt', 'invite.txt', 'meeting-notes.txt'):
     (work / name).write_text('Synthetic showcase document.\n')
 (work / 'WorkspaceConfig.java').write_text("""// Example workspace settings
 public record WorkspaceConfig(String name, boolean quickView) {
@@ -51,6 +51,25 @@ public record WorkspaceConfig(String name, boolean quickView) {
     }
 }
 """)
+(work / 'sample-notes.txt').write_text("""BALTIC SHOWCASE
+Three folders to review
+  Photography    1.7 MB
+  Design assets   1.1 MB
+  Documents       683 KB
+
+Deliverables: a thumbnail gallery, a preview, and a size breakdown.
+""")
+(work / 'gallery_demo.py').write_text("""from pathlib import Path
+
+def gallery_images(folder: Path) -> list[Path]:
+    formats = {".png", ".jpg", ".svg"}
+    return sorted(item for item in folder.iterdir()
+                  if item.suffix.lower() in formats)
+
+for image in gallery_images(Path("Gallery")):
+    print(image.name)
+""")
+shutil.copy('branding/ambercommander.png', work / 'Baltic preview.png')
 operations = root / 'Operations'
 operations.mkdir()
 (root / 'Destination').mkdir()
@@ -79,7 +98,21 @@ subprocess.run([str(runtime/'jar'), 'cfm', str(agent), str(manifest),
                 '-C', str(classes), '.'], check=True)
 output = capture_output or REPO / 'docs/assets/screenshots'
 frames = session_root / 'frames'
-frames.mkdir()
+animations = {
+    'folder-tabs': [800, *([170] * 10), 1100],
+    'filter-files': [650, *([195] * 6), 1450],
+    'background-tasks': [1150, 680, 1150, *([450] * 7), 1400],
+    'thumbnails-gallery': [850, 330, 650, 330, 650, 950],
+    'quick-view': [1800, 1600, 1800, 1800],
+    'folder-sizes': [1000, 850, 2300],
+    'properties': [800, 900, 2600],
+    'calculator': [850, 950, 2100],
+    'syntax-colors': [1000, 2600],
+}
+for theme in ('dark-color', 'dark-flat', 'light-color', 'light-flat'):
+    animations[theme] = [1150, 1050, 1450]
+for view in animations:
+    (frames / view).mkdir(parents=True)
 output.mkdir(parents=True, exist_ok=True)
 preferences = session_root/'preferences'
 preferences.mkdir()
@@ -95,8 +128,8 @@ for line in (app/'AmberCommander.cfg').read_text().splitlines():
         args.append(line.split('=',1)[1].replace('$APPDIR', str(app)))
 args += ['-m', 'org.mucommander/com.mucommander.main.muCommander',
          '--preferences', str(session_root/'preferences')]
-def write_animation(frames, output):
-    """Combine the true-color capture frames into a single, one-shot APNG."""
+def write_animation(frames, output, delays):
+    """Combine the true-color capture frames into a single, looping APNG."""
     def chunks(frame):
         png = frame.read_bytes()
         offset = 8
@@ -109,20 +142,19 @@ def write_animation(frames, output):
         return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
 
     frame_files = sorted(frames.glob('*.png'))
-    if len(frame_files) != 12:
-        raise ValueError(f'Expected 12 drag capture frames, got {len(frame_files)}')
+    if len(frame_files) != len(delays):
+        raise ValueError(f'{output.name}: expected {len(delays)} frames, got {len(frame_files)}')
     header = next(chunks(frame_files[0]))[1]
     width, height = struct.unpack_from('>II', header)
     sequence = 0
     with output.open('wb') as file:
         file.write(b'\x89PNG\r\n\x1a\n')
         file.write(chunk(b'IHDR', header))
-        file.write(chunk(b'acTL', struct.pack('>II', len(frame_files), 1)))
-        for index, frame in enumerate(frame_files):
+        file.write(chunk(b'acTL', struct.pack('>II', len(frame_files), 0)))
+        for index, (frame, milliseconds) in enumerate(zip(frame_files, delays)):
             frame_chunks = chunks(frame)
             if next(frame_chunks)[1] != header:
-                raise ValueError(f'Drag frame format changed at {frame}')
-            milliseconds = 800 if index == 0 else 1100 if index == len(frame_files) - 1 else 170
+                raise ValueError(f'Frame format changed at {frame}')
             controls = struct.pack('>IIIIIHHBB', sequence, width, height, 0, 0, milliseconds, 1000, 0, 0)
             file.write(chunk(b'fcTL', controls))
             sequence += 1
@@ -140,7 +172,8 @@ def write_animation(frames, output):
 try:
     subprocess.run(args, check=True, timeout=90)
     if not options.only_quick_view:
-        write_animation(frames, output / 'folder-tabs-motion.png')
+        for view, delays in animations.items():
+            write_animation(frames / view, output / f'{view}-motion.png', delays)
 finally:
     session.cleanup()
 print(f'Captured {"Quick View" if options.only_quick_view else "the gallery"} in {output}')

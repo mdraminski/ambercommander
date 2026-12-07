@@ -4,6 +4,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 import re
+import struct
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -46,6 +47,18 @@ for key in views:
     image = DOCS / 'assets/screenshots' / f'{key}.png'
     if not image.is_file() or image.read_bytes()[:8] != b'\x89PNG\r\n\x1a\n':
         page.errors.append(f'Missing or invalid gallery PNG: {key}')
+    animation = image.with_name(f'{key}-motion.png')
+    if not animation.is_file():
+        page.errors.append(f'Missing gallery animation: {key}')
+        continue
+    with animation.open('rb') as file:
+        header = file.read(49)
+    if len(header) != 49 or header[:8] != b'\x89PNG\r\n\x1a\n' or header[37:41] != b'acTL':
+        page.errors.append(f'Invalid gallery animation: {key}')
+        continue
+    frame_count, plays = struct.unpack_from('>II', header, 41)
+    if frame_count < 2 or plays != 0:
+        page.errors.append(f'Gallery animation must have multiple frames and loop: {key}')
 if page.errors:
     sys.exit('\n'.join(page.errors))
 print(f'Website OK: {len(page.ids)} unique IDs, {len(page.links)} references, {len(views)} gallery views.')

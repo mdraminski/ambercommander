@@ -1,11 +1,11 @@
 'use strict';
 (() => {
   const views = {
-    'quick-view': ['Markdown preview', 'Read formatted Markdown in the opposite panel while keeping the file list in view. Quick View also supports text, images and PDFs.'],
+    'quick-view': ['Preview documents, code and images', 'Switch between formatted Markdown, plain text, Python code and an image while keeping the file list in view.'],
     'syntax-colors': ['Syntax colors in the text viewer', 'Open source code in the internal Viewer (F3) to see syntax highlighting and line numbers styled for the active Amber theme.'],
-    'thumbnails-gallery': ['Resizable thumbnail grid', 'Browse images and PDF covers in one panel while keeping the file list in the other.'],
+    'thumbnails-gallery': ['Resizable thumbnail grid', 'Change thumbnail size and move the selection through the grid while keeping the file list in the other panel.'],
     'folder-sizes': ['Calculate and sort folder sizes', 'Calculate sizes in the active panel, then sort by Size. Folder sizes are color-coded relative to the other folders in the list.'],
-    'properties': ['Folder size breakdown', 'Open Properties to see the total size and which subfolders take up the most space.'],
+    'properties': ['Folder size breakdown', 'Open Properties to calculate the total size and see which subfolders take up the most space.'],
     'filter-files': ['Filter the active panel', 'Type part of a filename to narrow the active list. The opposite panel stays available, and you can save frequently used filters.'],
     'folder-tabs': ['Reorder folder tabs', 'Drag a folder tab left or right to change its position within the same panel.'],
     'background-tasks': ['Copy and delete in the background', 'Hide the progress dialogs to keep browsing. Copy and delete jobs can run at the same time with separate indicators in the status bar.'],
@@ -20,11 +20,9 @@
   const image = document.querySelector('#showcase-image');
   const enlarge = document.querySelector('#showcase-enlarge');
   const syntax = document.querySelector('#showcase-syntax');
-  const play = document.querySelector('#showcase-play');
   let feature = 'quick-view';
   let gallery = null;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let playback = 0;
   let currentView = feature;
 
   function selectView(key) {
@@ -35,19 +33,15 @@
       button.classList.toggle('selected', selected);
       button.setAttribute('aria-pressed', String(selected));
     });
-    image.src = `assets/screenshots/${key}.png`;
+    const still = `assets/screenshots/${key}.png`;
+    image.src = reducedMotion.matches ? still : motionSource(key);
     image.alt = title;
-    enlarge.dataset.fullImage = image.getAttribute('src');
+    enlarge.dataset.fullImage = still;
     enlarge.dataset.caption = title;
     document.querySelector('#showcase-title').textContent = title;
     document.querySelector('#showcase-description').textContent = description;
     syntax.hidden = key !== 'quick-view' && key !== 'syntax-colors';
     syntax.setAttribute('aria-pressed', String(key === 'syntax-colors'));
-    play.hidden = key !== 'folder-tabs';
-    play.textContent = 'Play Tab Drag';
-    if (key === 'folder-tabs' && !reducedMotion.matches) {
-      playTabDrag(image);
-    }
   }
 
   function showGallery(name) {
@@ -75,14 +69,12 @@
   }));
 
   syntax.addEventListener('click', () => selectView(currentView === 'syntax-colors' ? 'quick-view' : 'syntax-colors'));
-  function playTabDrag(target) {
-    playback += 1;
-    target.src = `assets/screenshots/folder-tabs-motion.png?v=2&play=${playback}`;
-    target.alt = 'The Photography tab moves to the right of Documents.';
-    play.textContent = 'Replay Tab Drag';
+  function motionSource(key) {
+    return `assets/screenshots/${key}-motion.png?v=3`;
   }
 
-  play.addEventListener('click', () => playTabDrag(image));
+  selectView(feature);
+  reducedMotion.addEventListener('change', () => selectView(currentView));
 
   const dialog = document.querySelector('#image-dialog');
   document.querySelectorAll('[data-full-image]').forEach(button => button.addEventListener('click', () => {
@@ -91,8 +83,8 @@
     fullImage.alt = button.dataset.caption;
     document.querySelector('#image-dialog-caption').textContent = button.dataset.caption;
     dialog.showModal();
-    if (button === enlarge && currentView === 'folder-tabs' && !reducedMotion.matches) {
-      playTabDrag(fullImage);
+    if (button === enlarge && !reducedMotion.matches) {
+      fullImage.src = motionSource(currentView);
     }
     document.body.classList.add('modal-open');
   }));

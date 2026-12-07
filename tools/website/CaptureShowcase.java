@@ -7,6 +7,7 @@ import com.mucommander.ui.main.*;
 import com.mucommander.ui.main.table.*;
 import com.mucommander.ui.theme.*;
 import com.mucommander.ui.icon.IconManager;
+import com.mucommander.job.JobsManager;
 import com.mucommander.job.impl.CopyJob;
 import com.mucommander.job.impl.DeleteJob;
 import com.mucommander.ui.dialog.calculator.CalculatorDialog;
@@ -26,6 +27,8 @@ import java.lang.instrument.Instrumentation;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.function.Predicate;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import javax.imageio.ImageIO;
 import javax.swing.*;
 
@@ -33,6 +36,7 @@ import javax.swing.*;
 public class CaptureShowcase {
     static MainFrame frame;
     static boolean quickViewOnly = Boolean.getBoolean("amber.showcase.quickViewOnly");
+    static final File frames = new File(System.getProperty("amber.showcase.frames"));
     static File output;
     static String showcase = System.getProperty("amber.showcase.root");
     static String workspace = showcase + "/Workspace";
@@ -62,12 +66,26 @@ public class CaptureShowcase {
                     prefs.setVariable(MuPreference.STATUS_BAR_CLOCK_24_HOUR,true);
                     prefs.setVariable(MuPreference.COLOR_DIRECTORY_SIZES,true);
                     prefs.setVariable(MuPreference.USE_SYSTEM_FILE_ICONS,"never");
+                    prefs.setVariable(MuPreference.COLORFUL_ICONS, true);
+                    IconManager.setColorfulIcons(true);
                     frame.getLeftPanel().tryChangeCurrentFolder(workspace);
                     frame.getRightPanel().tryChangeCurrentFolder(gallery);
                 });
                 Thread.sleep(2000);
-                edt(() -> new ShowFoldersSizeAction(frame,Map.of()).performAction());
-                Thread.sleep(1500);
+                if (!quickViewOnly) {
+                    edt(() -> {
+                        writeFrame("folder-sizes", 0);
+                        new ShowFoldersSizeAction(frame, Map.of()).performAction();
+                        writeFrame("folder-sizes", 1);
+                    });
+                    Thread.sleep(1400);
+                    edt(() -> {
+                        frame.getLeftPanel().getFileTable().sortBy(Column.SIZE, true, true);
+                        writeFrame("folder-sizes", 2);
+                    });
+                    capture("folder-sizes");
+                    edt(() -> frame.getLeftPanel().getFileTable().sortBy(Column.NAME, true, true));
+                }
                 if (!quickViewOnly) {
                     for(String theme : new String[]{"Amber Dark","Amber Light"}) {
                         for(boolean color : new boolean[]{false,true}) {
@@ -77,7 +95,21 @@ public class CaptureShowcase {
                                 IconManager.setColorfulIcons(color);
                             });
                             Thread.sleep(1200);
-                            capture(theme.equals("Amber Dark") ? "dark-"+(color?"color":"flat") : "light-"+(color?"color":"flat"));
+                            String view = (theme.equals("Amber Dark") ? "dark-" : "light-")
+                                    + (color ? "color" : "flat");
+                            edt(() -> {
+                                var left = frame.getLeftPanel().getFileTable();
+                                for (int step = 0; step < 3; step++) {
+                                    String file = switch (step) {
+                                        case 0 -> "README.md";
+                                        case 1 -> "project.json";
+                                        default -> "WorkspaceConfig.java";
+                                    };
+                                    left.selectFile(FileFactory.getFile(workspace + "/" + file));
+                                    writeFrame(view, step);
+                                }
+                            });
+                            capture(view);
                         }
                     }
                 }
@@ -88,6 +120,19 @@ public class CaptureShowcase {
                 });
                 if (!quickViewOnly) {
                     Thread.sleep(2200);
+                    var right = frame.getRightPanel().getFileTable();
+                    var slider = findComponent(right.getAsUIComponent(), JSlider.class, component -> true);
+                    for (int i = 0; i < 6; i++) {
+                        int step = i;
+                        edt(() -> {
+                            slider.setValue(110 + step * 19);
+                            String file = step < 2 ? "Baltic landscape 01.svg" :
+                                    step < 4 ? "Baltic landscape 03.svg" : "Baltic landscape 05.svg";
+                            right.selectFile(FileFactory.getFile(gallery + "/" + file));
+                        });
+                        Thread.sleep(450);
+                        edt(() -> writeFrame("thumbnails-gallery", step));
+                    }
                     capture("thumbnails-gallery");
                 }
                 edt(() -> {
@@ -113,41 +158,42 @@ public class CaptureShowcase {
                     System.out.println("QUICK_VIEW_CAPTURE_COMPLETE");
                     System.exit(0);
                 }
-                edt(() -> {
-                    frame.setOppositePanePreviewVisible(false);
-                    frame.getLeftPanel().getFileTable().sortBy(Column.SIZE, true, true);
-                });
-                capture("folder-sizes");
-                edt(() -> frame.getLeftPanel().getFileTable().sortBy(Column.NAME, true, true));
+                edt(() -> writeFrame("quick-view", 0));
+                String[] previews = {"sample-notes.txt", "gallery_demo.py", "Baltic preview.png"};
+                for (int i = 0; i < previews.length; i++) {
+                    var name = previews[i];
+                    int step = i + 1;
+                    edt(() -> frame.getLeftPanel().getFileTable().selectFile(FileFactory.getFile(workspace + "/" + name)));
+                    Thread.sleep(850);
+                    edt(() -> writeFrame("quick-view", step));
+                }
+                edt(() -> frame.setOppositePanePreviewVisible(false));
 
+                var properties = new PropertiesDialog[1];
                 edt(() -> {
+                    frame.getLeftPanel().getFileTable().clearSelection();
+                    writeFrame("properties", 0);
                     var files = new FileSet(FileFactory.getFile(showcase), FileFactory.getFile(workspace));
                     var dialog = new PropertiesDialog(frame, files);
-                    SwingUtilities.invokeLater(dialog::showDialog);
+                    properties[0] = dialog;
+                    dialog.setModal(false);
+                    dialog.showDialog();
+                    writeWindowFrame("properties", 1, dialog, null);
                 });
-                Thread.sleep(2000);
+                Thread.sleep(1400);
+                edt(() -> writeWindowFrame("properties", 2, properties[0], null));
                 captureWindow("properties", window -> window instanceof PropertiesDialog);
 
-                edt(() -> {
-                    var table = frame.getLeftPanel().getFileTable();
-                    table.showFileFilter();
-                    var filter = findComponent(table.getAsUIComponent(), JPanel.class,
-                            component -> component.getClass().getSimpleName().equals("FileFilterBar"));
-                    findComponent(filter, JTextField.class, component -> true).setText("invoice");
-                });
-                Thread.sleep(500);
-                capture("filter-files");
-                edt(() -> {
-                    var filter = findComponent(frame.getLeftPanel().getFileTable().getAsUIComponent(),
-                            JPanel.class, component -> component.getClass().getSimpleName().equals("FileFilterBar"));
-                    filter.getActionMap().get("closeFileFilter").actionPerformed(null);
-                });
+                captureFileFilter();
 
                 edt(() -> {
                     var dialog = new CalculatorDialog(frame.getJFrame());
                     var input = findComponent(dialog, JTextField.class, JTextField::isEditable);
+                    dialog.setModal(false);
+                    dialog.showDialog();
+                    writeWindowFrame("calculator", 0, dialog, null);
                     input.setText("1048576 * 3 / 1024");
-                    SwingUtilities.invokeLater(dialog::showDialog);
+                    writeWindowFrame("calculator", 1, dialog, null);
                 });
                 Thread.sleep(700);
                 edt(() -> {
@@ -158,30 +204,58 @@ public class CaptureShowcase {
                     if (findComponent(dialog, JTextField.class, field -> field.getText().equals("3072")) == null) {
                         throw new IllegalStateException("Calculator result not found");
                     }
+                    writeWindowFrame("calculator", 2, dialog, null);
                 });
                 captureWindow("calculator", window -> window instanceof CalculatorDialog);
 
                 edt(() -> {
                     var sample = FileFactory.getFile(workspace + "/WorkspaceConfig.java");
                     frame.getLeftPanel().getFileTable().selectFile(sample);
+                    writeFrame("syntax-colors", 0);
                     new InternalViewAction(frame, Map.of()).performAction();
                 });
                 Thread.sleep(1400);
-                captureWindow("syntax-colors", window -> window instanceof JFrame && window != frame.getJFrame()
-                        && ((JFrame) window).getTitle().contains("WorkspaceConfig.java"));
+                Predicate<Window> viewer = window -> window instanceof JFrame && window != frame.getJFrame()
+                        && ((JFrame) window).getTitle().contains("WorkspaceConfig.java");
+                edt(() -> writeWindowFrame("syntax-colors", 1, Arrays.stream(Window.getWindows())
+                        .filter(Window::isShowing).filter(viewer).findFirst().orElseThrow(), null));
+                captureWindow("syntax-colors", viewer);
 
-                edt(CaptureShowcase::startBackgroundJobs);
-                Thread.sleep(1200);
-                capture("background-tasks");
-
-                Thread.sleep(2500);
+                captureBackgroundJobs();
+                Thread.sleep(650);
                 captureFolderTabs();
                 System.out.println("SHOWCASE_CAPTURE_COMPLETE");
                 System.exit(0);
             } catch(Throwable e) { e.printStackTrace(); System.exit(2); }
         },"website-showcase").start();
     }
-    static void startBackgroundJobs() throws Exception {
+    static void captureFileFilter() throws Exception {
+        var table = frame.getLeftPanel().getFileTable();
+        edt(table::showFileFilter);
+        var filter = findComponent(table.getAsUIComponent(), JPanel.class,
+                component -> component.getClass().getSimpleName().equals("FileFilterBar"));
+        var entry = findComponent(filter, JTextField.class, JTextField::isEditable);
+        Thread.sleep(300);
+        edt(() -> writeFrame("filter-files", 0));
+        int unfilteredRows = table.getRowCount();
+        String query = "invoice";
+        for (int i = 0; i < query.length(); i++) {
+            String character = query.substring(i, i + 1);
+            edt(() -> entry.replaceSelection(character));
+            Thread.sleep(85);
+            int step = i + 1;
+            edt(() -> writeFrame("filter-files", step));
+        }
+        edt(() -> {
+            if (!query.equals(entry.getText()) || table.getRowCount() >= unfilteredRows) {
+                throw new IllegalStateException("File filtering did not narrow the list");
+            }
+        });
+        capture("filter-files");
+        edt(() -> filter.getActionMap().get("closeFileFilter").actionPerformed(null));
+    }
+
+    static void captureBackgroundJobs() throws Exception {
         var sampleRoot = FileFactory.getFile(showcase + "/Operations");
         var copyFiles = new FileSet(sampleRoot);
         var deleteFiles = new FileSet(sampleRoot);
@@ -189,6 +263,9 @@ public class CaptureShowcase {
             copyFiles.add(FileFactory.getFile(showcase + "/Operations/copy-" + i + ".bin"));
             deleteFiles.add(FileFactory.getFile(showcase + "/Operations/delete-" + i + ".bin"));
         }
+        // Hold both completed demo jobs until their 100% meters have been captured.
+        var finished = new CountDownLatch(2);
+        var release = new CountDownLatch(1);
         var copyDialog = new ProgressDialog(frame, "Copy");
         var copy = new CopyJob(copyDialog, frame, copyFiles, FileFactory.getFile(showcase + "/Destination"),
                 null, CopyJob.TransferMode.COPY, FileCollisionAction.SKIP) {
@@ -196,6 +273,12 @@ public class CaptureShowcase {
             protected boolean processFile(AbstractFile file, Object params) {
                 slowDemoJob();
                 return super.processFile(file, params);
+            }
+
+            @Override
+            protected void jobCompleted() {
+                holdCompletion(finished, release);
+                super.jobCompleted();
             }
         };
         var deleteDialog = new ProgressDialog(frame, "Delete");
@@ -205,16 +288,98 @@ public class CaptureShowcase {
                 slowDemoJob();
                 return super.processFile(file, params);
             }
+
+            @Override
+            protected void jobCompleted() {
+                holdCompletion(finished, release);
+                super.jobCompleted();
+            }
         };
-        copy.setRunInBackground(true);
-        delete.setRunInBackground(true);
-        copyDialog.start(copy);
-        deleteDialog.start(delete);
+        edt(() -> SwingUtilities.invokeLater(() -> copyDialog.start(copy)));
+        Thread.sleep(650);
+        edt(() -> {
+            writeProgressFrame(copyDialog, 0);
+            hideProgressDialog(copyDialog);
+        });
+        Thread.sleep(330);
+        edt(() -> writeFrame("background-tasks", 1));
+        edt(() -> SwingUtilities.invokeLater(() -> deleteDialog.start(delete)));
+        Thread.sleep(650);
+        edt(() -> {
+            writeProgressFrame(deleteDialog, 2);
+            hideProgressDialog(deleteDialog);
+        });
+        try {
+            for (int i = 3; i <= 9; i++) {
+                Thread.sleep(550);
+                int step = i;
+                edt(() -> writeFrame("background-tasks", step));
+            }
+            if (!finished.await(10, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Copy and delete jobs did not finish");
+            }
+            Thread.sleep(1400);
+            edt(() -> {
+                if (copy.getJobProgress().getTotalPercentInt() != 100
+                        || delete.getJobProgress().getTotalPercentInt() != 100
+                        || !JobsManager.getInstance().getBackgroundJobs().containsAll(java.util.List.of(copy, delete))) {
+                    throw new IllegalStateException("Both progress bars should show completed work");
+                }
+                writeFrame("background-tasks", 10);
+            });
+            capture("background-tasks");
+        } finally {
+            release.countDown();
+        }
+    }
+
+    private static void holdCompletion(CountDownLatch finished, CountDownLatch release) {
+        finished.countDown();
+        try {
+            release.await(15, TimeUnit.SECONDS);
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private static JButton hideButton(ProgressDialog dialog) {
+        return findComponent(dialog, JButton.class, button -> "Hide".equals(button.getText()));
+    }
+
+    private static void hideProgressDialog(ProgressDialog dialog) {
+        hideButton(dialog).doClick(0);
+        if (dialog.isShowing()) throw new IllegalStateException("The progress dialog did not hide");
+    }
+
+    private static void writeProgressFrame(ProgressDialog dialog, int step) throws Exception {
+        if (!dialog.isShowing()) throw new IllegalStateException("Progress dialog is missing");
+        writeWindowFrame("background-tasks", step, dialog, hideButton(dialog));
+    }
+
+    private static void writeWindowFrame(String view, int step, Window window, JButton button) throws Exception {
+        var root = frame.getJFrame().getRootPane();
+        var dialogRoot = ((RootPaneContainer) window).getRootPane();
+        var image = render(root, 1);
+        var graphics = image.createGraphics();
+        var origin = root.getLocationOnScreen();
+        var position = dialogRoot.getLocationOnScreen();
+        int x = position.x - origin.x;
+        int y = position.y - origin.y;
+        graphics.drawImage(render(dialogRoot, 1), x, y, null);
+        if (button != null) {
+            var point = SwingUtilities.convertPoint(button, 0, 0, dialogRoot);
+            graphics.setColor(new Color(255, 181, 79));
+            graphics.setStroke(new BasicStroke(3));
+            graphics.drawRoundRect(x + point.x - 3, y + point.y - 3,
+                    button.getWidth() + 6, button.getHeight() + 6, 8, 8);
+        }
+        graphics.dispose();
+        saveFrame(view, step, image);
     }
 
     private static void slowDemoJob() {
         try {
-            Thread.sleep(110);
+            Thread.sleep(230);
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
         }
@@ -241,13 +406,12 @@ public class CaptureShowcase {
             int y = start.y + start.height / 2;
             int endX = end.x + end.width - 6;
             var target = SwingUtilities.getDeepestComponentAt(pane, startX, y);
-            var frames = new File(System.getProperty("amber.showcase.frames"));
-            writeFrame(frames, 0);
+            writeFrame("folder-tabs", 0);
             sendMouse(pane, target, MouseEvent.MOUSE_PRESSED, startX, y);
             for (int step = 1; step <= 10; step++) {
                 int x = startX + (endX - startX) * step / 10;
                 sendMouse(pane, target, MouseEvent.MOUSE_DRAGGED, x, y);
-                writeFrame(frames, step);
+                writeFrame("folder-tabs", step);
             }
             sendMouse(pane, target, MouseEvent.MOUSE_RELEASED, endX, y);
             if (pane.getTabComponentAt(3) != originalHeader) {
@@ -255,7 +419,7 @@ public class CaptureShowcase {
             }
         });
         Thread.sleep(350);
-        edt(() -> writeFrame(new File(System.getProperty("amber.showcase.frames")), 11));
+        edt(() -> writeFrame("folder-tabs", 11));
         capture("folder-tabs");
     }
 
@@ -267,13 +431,12 @@ public class CaptureShowcase {
                 point.x, point.y, 1, false, button));
     }
 
-    private static void writeFrame(File directory, int number) throws Exception {
-        var root = frame.getJFrame().getRootPane();
-        var image = new BufferedImage(root.getWidth(), root.getHeight(), BufferedImage.TYPE_INT_RGB);
-        var graphics = image.createGraphics();
-        root.paintAll(graphics);
-        graphics.dispose();
-        ImageIO.write(image, "png", new File(directory, "%02d.png".formatted(number)));
+    private static void writeFrame(String view, int number) throws Exception {
+        saveFrame(view, number, render(frame.getJFrame().getRootPane(), 1));
+    }
+
+    private static void saveFrame(String view, int number, BufferedImage image) throws Exception {
+        ImageIO.write(image, "png", new File(new File(frames, view), "%02d.png".formatted(number)));
     }
 
     static void captureWindow(String name, Predicate<Window> selector) throws Exception {
@@ -308,9 +471,19 @@ public class CaptureShowcase {
         return null;
     }
 
-    static BufferedImage render(JComponent c) {
-        var image=new BufferedImage(c.getWidth()*2,c.getHeight()*2,BufferedImage.TYPE_INT_RGB);
-        var g=image.createGraphics();g.scale(2,2);RepaintManager.currentManager(c).setDoubleBufferingEnabled(false);c.paintAll(g);g.dispose();return image;
+    static BufferedImage render(JComponent component) {
+        return render(component, 2);
+    }
+
+    static BufferedImage render(JComponent component, int scale) {
+        var image = new BufferedImage(component.getWidth() * scale, component.getHeight() * scale,
+                BufferedImage.TYPE_INT_RGB);
+        var graphics = image.createGraphics();
+        graphics.scale(scale, scale);
+        RepaintManager.currentManager(component).setDoubleBufferingEnabled(false);
+        component.paintAll(graphics);
+        graphics.dispose();
+        return image;
     }
     static void waitForMarkdownPreview() throws Exception {
         for (int attempt = 0; attempt < 40; attempt++) {
