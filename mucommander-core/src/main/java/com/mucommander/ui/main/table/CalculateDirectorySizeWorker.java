@@ -19,6 +19,7 @@ package com.mucommander.ui.main.table;
 
 import com.mucommander.commons.file.AbstractFile;
 import com.mucommander.commons.file.protocol.local.LocalFile;
+import com.mucommander.core.LocalFileTreeScanner;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -26,11 +27,8 @@ import javax.swing.SwingWorker;
 import java.awt.Cursor;
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.SimpleFileVisitor;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -65,27 +63,15 @@ final class CalculateDirectorySizeWorker extends SwingWorker<Long, Long> {
     }
 
     private void scanLocalDirectory(Path path) throws IOException {
-        // NIO supplies metadata during the walk and reports unreadable entries as errors.
-        Files.walkFileTree(path, new SimpleFileVisitor<Path>() {
+        new LocalFileTreeScanner(this::isCancelled) {
             @Override
-            public FileVisitResult preVisitDirectory(Path directory, BasicFileAttributes attributes) {
-                return isCancelled() ? FileVisitResult.TERMINATE : FileVisitResult.CONTINUE;
-            }
-
-            @Override
-            public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) throws IOException {
-                if (isCancelled()) {
-                    return FileVisitResult.TERMINATE;
+            protected void fileVisited(Path file, long bytes) throws IOException {
+                if (path.equals(file)) {
+                    throw new IOException("Folder is no longer a directory");
                 }
-                if (!attributes.isSymbolicLink()) {
-                    if (path.equals(file)) {
-                        throw new IOException("Folder is no longer a directory");
-                    }
-                    addSize(attributes.size());
-                }
-                return FileVisitResult.CONTINUE;
+                addSize(bytes);
             }
-        });
+        }.scan(path);
     }
 
     private void scanDirectory(AbstractFile directory) throws IOException {

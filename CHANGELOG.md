@@ -14,6 +14,8 @@
 
 ### Changed
 
+- **Local folder scans.** **Calc folder sizes** and **Properties** share a native filesystem scan. **Properties** reuses file metadata from the walk to calculate totals and **Size Breakdown**. Both count regular-file sizes without including bytes from nested symbolic links or special files.
+
 - **Text Viewer and Editor.** Syntax highlighting follows **AmberLight** and **AmberDark**, including comments, strings, markup and PHP embedded in HTML. Line numbers in **AmberDark** use a lighter dark-gray gutter with light text. Open text windows update when the theme changes.
 
 - **FlatLaf.** Updated the look and feel library from 2.6 to 3.8.

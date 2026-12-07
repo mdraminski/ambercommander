@@ -3,6 +3,8 @@ package com.mucommander.ui.main.table;
 import com.mucommander.commons.file.AbstractFile;
 import com.mucommander.commons.file.FileURL;
 import com.mucommander.commons.file.protocol.local.LocalProtocolProvider;
+import com.mucommander.job.impl.PropertiesJob;
+import org.testng.SkipException;
 import org.testng.annotations.Test;
 
 import java.awt.Color;
@@ -10,7 +12,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import static org.testng.Assert.*;
 
@@ -61,6 +66,45 @@ public class DirectorySizeTest {
             Files.deleteIfExists(file);
             Files.deleteIfExists(nested);
             Files.deleteIfExists(root);
+        }
+    }
+    @Test
+    public void localScansAgreeWithoutFollowingNestedLinks() throws IOException {
+        Path fixture = Files.createTempDirectory("amber-folder-links");
+        try {
+            Path root = Files.createDirectory(fixture.resolve("root"));
+            Path folder = Files.createDirectory(root.resolve("child"));
+            Files.write(folder.resolve("payload"), new byte[128]);
+            Path outside = Files.write(fixture.resolve("outside"), new byte[256]);
+            Path rootLink;
+            try {
+                Files.createSymbolicLink(root.resolve("linked-file"), outside);
+                Files.createSymbolicLink(root.resolve("cycle"), root);
+                Files.createSymbolicLink(root.resolve("dangling"), fixture.resolve("missing"));
+                rootLink = Files.createSymbolicLink(fixture.resolve("linked-root"), root);
+            } catch (IOException | UnsupportedOperationException e) {
+                throw new SkipException("Symbolic links are unavailable in this test environment", e);
+            }
+
+            AbstractFile local = new LocalProtocolProvider().getFile(FileURL.getFileURL(root.toString()), Map.of());
+            AbstractFile link = new LocalProtocolProvider().getFile(FileURL.getFileURL(rootLink.toString()), Map.of());
+            assertEquals(new CalculateDirectorySizeWorker(null, null, local).doInBackground(), Long.valueOf(128));
+            assertEquals(new CalculateDirectorySizeWorker(null, null, link).doInBackground(), Long.valueOf(128));
+            var summary = PropertiesJob.scan(List.of(local), true, () -> false, update -> {});
+            assertEquals(summary.bytes, 128);
+            assertEquals(summary.folders, 1);
+            assertEquals(summary.files, 4);
+            assertEquals(summary.unreadable, 0);
+            assertEquals(summary.entries, 4);
+            assertEquals(summary.largest.get(0).name, "child");
+            assertEquals(summary.largest.get(0).bytes, 128);
+            assertEquals(PropertiesJob.scan(List.of(link), false, () -> false, update -> {}).bytes, 0);
+        } finally {
+            try (var paths = Files.walk(fixture)) {
+                for (Path path : paths.sorted(Comparator.reverseOrder()).collect(Collectors.toList())) {
+                    Files.delete(path);
+                }
+            }
         }
     }
 }

@@ -21,6 +21,7 @@ package com.mucommander.job.impl;
 import com.mucommander.commons.file.AbstractFile;
 import com.mucommander.commons.file.protocol.local.LocalFile;
 import com.mucommander.commons.file.protocol.local.UNCFile;
+import com.mucommander.core.LocalFileTreeScanner;
 
 import java.io.File;
 import java.io.IOException;
@@ -108,13 +109,15 @@ public final class PropertiesJob {
     }
 
     private void scanContents(AbstractFile directory) {
+        Path path = localPath(directory);
+        if (path != null) {
+            scanLocal(path, true);
+            return;
+        }
+
         try {
             // Validate the selected directory again in case it changed after the dialog opened.
-            Path path = localPath(directory);
-            boolean realDirectory = path == null
-                    ? !directory.isSymlink() && directory.isDirectory()
-                    : Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS).isDirectory();
-            if (!realDirectory) {
+            if (directory.isSymlink() || !directory.isDirectory()) {
                 unreadable++;
                 return;
             }
@@ -128,17 +131,108 @@ public final class PropertiesJob {
                 }
                 long before = bytes;
                 scanEntry(child);
-                entries++;
-                Entry entry = new Entry(child.getName(), bytes - before);
-                if (largest.size() < DISPLAY_LIMIT) {
-                    largest.add(entry);
-                } else if (BY_SIZE.compare(entry, largest.element()) > 0) {
-                    largest.remove();
-                    largest.add(entry);
-                }
+                addUsageEntry(child.getName(), bytes - before);
             }
         } catch (IOException | SecurityException e) {
             unreadable++;
+        }
+    }
+
+    private void scanLocal(Path root, boolean analyzeFolder) {
+        try {
+            new LocalFileTreeScanner(cancelled) {
+                private int depth;
+                private long bytesBeforeChild;
+
+                @Override
+                protected void directoryStarted(Path directory) {
+                    if (!analyzeFolder || depth > 0) {
+                        folders++;
+                    }
+                    if (analyzeFolder && depth == 1) {
+                        bytesBeforeChild = bytes;
+                    }
+                    depth++;
+                    publishProgress();
+                }
+
+                @Override
+                protected void directoryFinished(Path directory) {
+                    depth--;
+                    if (analyzeFolder && depth == 1) {
+                        addUsageEntry(directory.getFileName().toString(), bytes - bytesBeforeChild);
+                    }
+                }
+
+                @Override
+                protected void fileVisited(Path file, long size) {
+                    if (analyzeFolder && depth == 0) {
+                        // The inspected path is no longer a real directory.
+                        unreadable++;
+                        return;
+                    }
+                    files++;
+                    long before = bytes;
+                    addBytes(size);
+                    if (analyzeFolder && depth == 1) {
+                        addUsageEntry(file.getFileName().toString(), bytes - before);
+                    }
+                    publishProgress();
+                }
+
+                @Override
+                protected void readFailed(Path path, IOException error) {
+                    unreadable++;
+                    publishProgress();
+                }
+
+                @Override
+                protected void failedEntry(Path path) {
+                    if (!analyzeFolder || depth > 0) {
+                        // Opening a directory can fail even when its metadata is readable.
+                        try {
+                            if (Files.readAttributes(path, BasicFileAttributes.class,
+                                    LinkOption.NOFOLLOW_LINKS).isDirectory()) {
+                                folders++;
+                            }
+                        } catch (IOException | SecurityException ignored) {
+                            // The entry was already counted as unreadable.
+                        }
+                    }
+                    if (analyzeFolder && depth == 1) {
+                        addUsageEntry(path.getFileName().toString(), 0);
+                    }
+                }
+            }.scan(root);
+        } catch (IOException | SecurityException e) {
+            unreadable++;
+        }
+    }
+
+    private void addUsageEntry(String name, long size) {
+        entries++;
+        Entry entry = new Entry(name, size);
+        if (largest.size() < DISPLAY_LIMIT) {
+            largest.add(entry);
+        } else if (BY_SIZE.compare(entry, largest.element()) > 0) {
+            largest.remove();
+            largest.add(entry);
+        }
+    }
+
+    private void addBytes(long size) {
+        if (size < 0 || size > Long.MAX_VALUE - bytes) {
+            unreadable++;
+        } else {
+            bytes += size;
+        }
+    }
+
+    private void publishProgress() {
+        long now = System.nanoTime();
+        if (now - lastRefresh >= REFRESH_INTERVAL) {
+            lastRefresh = now;
+            progress.accept(new Summary(this, List.of()));
         }
     }
 
@@ -158,33 +252,23 @@ public final class PropertiesJob {
             }
             try {
                 Path path = localPath(file);
-                BasicFileAttributes attributes = path == null ? null
-                        : Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-                boolean link = attributes == null ? file.isSymlink() : attributes.isSymbolicLink() || attributes.isOther();
-                if (link) {
+                if (path != null) {
+                    scanLocal(path, false);
+                } else if (file.isSymlink()) {
                     files++;
-                } else if (attributes == null ? file.isDirectory() : attributes.isDirectory()) {
+                } else if (file.isDirectory()) {
                     folders++;
                     if (!cancelled.getAsBoolean()) {
                         pending.push(Arrays.asList(file.ls()).iterator());
                     }
                 } else {
                     files++;
-                    long size = attributes == null ? file.getSize() : attributes.size();
-                    if (size < 0 || size > Long.MAX_VALUE - bytes) {
-                        unreadable++;
-                    } else {
-                        bytes += size;
-                    }
+                    addBytes(file.getSize());
                 }
             } catch (IOException | SecurityException e) {
                 unreadable++;
             }
-            long now = System.nanoTime();
-            if (now - lastRefresh >= REFRESH_INTERVAL) {
-                lastRefresh = now;
-                progress.accept(new Summary(this, List.of()));
-            }
+            publishProgress();
         }
     }
 
