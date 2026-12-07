@@ -38,6 +38,8 @@ interface BookmarkConstants {
     /** Bookmark location */
     static final String ELEMENT_LOCATION  = "location";
 
+    static final String ELEMENT_SHORTCUT = "shortcut";
+
     /** Bookmark URL: was used up until 0.8 beta3 nightly builds and replaced by 'location' element. Kept
      * for upward compatibility */
     static final String ELEMENT_URL       = "url";

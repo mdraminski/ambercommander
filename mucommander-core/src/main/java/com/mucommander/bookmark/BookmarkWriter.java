@@ -21,6 +21,7 @@ import com.mucommander.RuntimeConstants;
 import com.mucommander.commons.util.xml.XmlAttributes;
 import com.mucommander.commons.util.xml.XmlWriter;
 
+import javax.swing.KeyStroke;
 import java.io.IOException;
 import java.io.OutputStream;
 
@@ -55,6 +56,11 @@ class BookmarkWriter implements BookmarkConstants, BookmarkBuilder {
     }
 
     public void addBookmark(String name, String location) throws BookmarkException {
+        addBookmark(name, location, null);
+    }
+
+    @Override
+    public void addBookmark(String name, String location, KeyStroke shortcut) throws BookmarkException {
         try {
             // Start bookmark element
             out.startElement(ELEMENT_BOOKMARK);
@@ -69,6 +75,12 @@ class BookmarkWriter implements BookmarkConstants, BookmarkBuilder {
             out.startElement(ELEMENT_LOCATION);
             out.writeCData(location);
             out.endElement(ELEMENT_LOCATION);
+
+            if (shortcut != null) {
+                out.startElement(ELEMENT_SHORTCUT);
+                out.writeCData(shortcut.toString());
+                out.endElement(ELEMENT_SHORTCUT);
+            }
 
             // End bookmark element
             out.endElement(ELEMENT_BOOKMARK);

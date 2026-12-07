@@ -27,16 +27,20 @@ import com.mucommander.commons.util.ui.layout.XBoxPanel;
 import com.mucommander.commons.util.ui.layout.YBoxPanel;
 import com.mucommander.desktop.ActionType;
 import com.mucommander.translator.Translator;
+import com.mucommander.ui.action.ActionKeymap;
 import com.mucommander.ui.action.ActionProperties;
 import com.mucommander.ui.list.DynamicList;
 import com.mucommander.ui.list.SortableListPanel;
 import com.mucommander.ui.main.MainFrame;
 import com.mucommander.ui.text.FilePathField;
+import com.mucommander.ui.text.KeyStrokeUtils;
 
 import javax.swing.Box;
 import javax.swing.JButton;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
+import javax.swing.KeyStroke;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.event.ListSelectionEvent;
@@ -48,6 +52,9 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
 
 
 /**
@@ -69,6 +76,9 @@ public class EditBookmarksDialog extends FocusDialog implements ActionListener, 
 
     private JTextField nameField;
     private JTextField locationField;
+    private final JTextField shortcutField = new JTextField();
+    private final JButton clearShortcutButton = new JButton(Translator.get("edit_bookmarks_dialog.clear_shortcut"));
+    private final JLabel shortcutMessage = new JLabel(" ");
 
     private AlteredVector<Bookmark> bookmarks;
     private DynamicList<Bookmark> bookmarkList;
@@ -78,13 +88,8 @@ public class EditBookmarksDialog extends FocusDialog implements ActionListener, 
 
     private boolean ignoreDocumentListenerEvents;
 
-    // Dialog's size has to be at least 400x300
-    private final static Dimension MINIMUM_DIALOG_DIMENSION = new Dimension(440,330);	
-
-    // Dialog's size has to be at most 600x400
-    private final static Dimension MAXIMUM_DIALOG_DIMENSION = new Dimension(600,400);
-
-
+    private static final Dimension MINIMUM_DIALOG_DIMENSION = new Dimension(490, 365);
+    private static final Dimension MAXIMUM_DIALOG_DIMENSION = new Dimension(660, 460);
 
     public EditBookmarksDialog(MainFrame mainFrame) {
         super(mainFrame.getJFrame(), ActionProperties.getActionLabel(ActionType.EditBookmarks), mainFrame.getJFrame());
@@ -118,6 +123,26 @@ public class EditBookmarksDialog extends FocusDialog implements ActionListener, 
         this.locationField = new FilePathField();
         locationField.getDocument().addDocumentListener(this);
         compPanel.addRow(Translator.get("location")+":", locationField, 10);
+
+        String shortcutLabel = Translator.get("edit_bookmarks_dialog.shortcut");
+        String shortcutHint = Translator.get("edit_bookmarks_dialog.shortcut_hint");
+        shortcutField.setEditable(false);
+        shortcutField.setToolTipText(shortcutHint);
+        shortcutField.getAccessibleContext().setAccessibleName(shortcutLabel);
+        shortcutField.getAccessibleContext().setAccessibleDescription(shortcutHint);
+        shortcutField.addKeyListener(new KeyAdapter() {
+            @Override
+            public void keyPressed(KeyEvent event) {
+                recordShortcut(event);
+            }
+        });
+        clearShortcutButton.addActionListener(event -> changeShortcut(null));
+
+        JPanel shortcutPanel = new JPanel(new BorderLayout(8, 0));
+        shortcutPanel.add(shortcutField, BorderLayout.CENTER);
+        shortcutPanel.add(clearShortcutButton, BorderLayout.LINE_END);
+        compPanel.addRow(shortcutLabel + ":", shortcutPanel, 5);
+        compPanel.addRow("", shortcutMessage, 4);
 
         YBoxPanel yPanel = new YBoxPanel(10);
         yPanel.add(compPanel);
@@ -217,6 +242,7 @@ public class EditBookmarksDialog extends FocusDialog implements ActionListener, 
         locationField.setEnabled(componentsEnabled);
 
         ignoreDocumentListenerEvents = false;
+        updateShortcutField();
 
         goToButton.setEnabled(componentsEnabled);
         duplicateButton.setEnabled(componentsEnabled);
@@ -242,14 +268,7 @@ public class EditBookmarksDialog extends FocusDialog implements ActionListener, 
 
         Bookmark selectedBookmark = bookmarks.elementAt(selectedIndex);
 
-        if(currentBookmarkSave==null) {
-            // Create a clone of the current bookmark in order to cancel any modifications made to it if the dialog
-            // is cancelled.
-            try { currentBookmarkSave = (Bookmark)selectedBookmark.clone(); }
-            catch(CloneNotSupportedException ex) {}
-
-            this.currentListIndex = selectedIndex;
-        }
+        saveCurrentBookmarkForUndo(selectedBookmark, selectedIndex);
 
         // Update name
         if(sourceDocument==nameField.getDocument()) {
@@ -266,6 +285,84 @@ public class EditBookmarksDialog extends FocusDialog implements ActionListener, 
         }
     }
 
+
+    private void updateShortcutField() {
+        Bookmark bookmark = (Bookmark) bookmarkList.getSelectedValue();
+        KeyStroke shortcut = bookmark == null ? null : bookmark.getShortcut();
+        shortcutField.setText(KeyStrokeUtils.getKeyStrokeDisplayableRepresentation(shortcut));
+        shortcutField.setEnabled(bookmark != null);
+        clearShortcutButton.setEnabled(shortcut != null);
+        showShortcutMessage(bookmark == null ? " " : Translator.get("edit_bookmarks_dialog.shortcut_hint"));
+    }
+
+    private void showShortcutMessage(String message) {
+        shortcutMessage.setText(message);
+        shortcutMessage.setToolTipText(message);
+    }
+
+    private void recordShortcut(KeyEvent event) {
+        int modifiers = event.getModifiersEx();
+        switch (event.getKeyCode()) {
+            case KeyEvent.VK_SHIFT:
+            case KeyEvent.VK_CONTROL:
+            case KeyEvent.VK_ALT:
+            case KeyEvent.VK_META:
+            case KeyEvent.VK_ALT_GRAPH:
+                return;
+            case KeyEvent.VK_ESCAPE:
+            case KeyEvent.VK_ENTER:
+                if (modifiers == 0) {
+                    return;
+                }
+                break;
+            default:
+                break;
+        }
+        event.consume();
+        if ((modifiers & (InputEvent.CTRL_DOWN_MASK | InputEvent.META_DOWN_MASK | InputEvent.ALT_DOWN_MASK)) == 0) {
+            showShortcutMessage(Translator.get("edit_bookmarks_dialog.shortcut_modifier_required"));
+            return;
+        }
+
+        KeyStroke shortcut = KeyStroke.getKeyStrokeForEvent(event);
+        var action = ActionKeymap.findApplicationShortcut(shortcut);
+        if (action != null) {
+            showShortcutMessage(Translator.get("edit_bookmarks_dialog.shortcut_action_conflict",
+                    ActionProperties.getActionLabel(action)));
+            return;
+        }
+        if (ActionKeymap.isMacMenuShortcut(shortcut)) {
+            showShortcutMessage(Translator.get("edit_bookmarks_dialog.shortcut_system_conflict"));
+            return;
+        }
+        Bookmark owner = BookmarkManager.findByShortcut(shortcut);
+        if (owner != null && owner != bookmarkList.getSelectedValue()) {
+            showShortcutMessage(Translator.get("edit_bookmarks_dialog.shortcut_bookmark_conflict", owner.getName()));
+            return;
+        }
+        changeShortcut(shortcut);
+    }
+
+    private void changeShortcut(KeyStroke shortcut) {
+        int index = bookmarkList.getSelectedIndex();
+        if (bookmarkList.isIndexValid(index)) {
+            Bookmark bookmark = bookmarks.elementAt(index);
+            saveCurrentBookmarkForUndo(bookmark, index);
+            bookmark.setShortcut(shortcut);
+            updateShortcutField();
+        }
+    }
+
+    private void saveCurrentBookmarkForUndo(Bookmark bookmark, int index) {
+        if (currentBookmarkSave == null) {
+            try {
+                currentBookmarkSave = (Bookmark) bookmark.clone();
+            } catch (CloneNotSupportedException ex) {
+                throw new IllegalStateException(ex);
+            }
+            currentListIndex = index;
+        }
+    }
 
     /**
      * Returns the first variation of the given name that is not already used by another bookmark, e.g. :
@@ -360,6 +457,7 @@ public class EditBookmarksDialog extends FocusDialog implements ActionListener, 
                     Bookmark currentBookmark = (Bookmark)bookmarkList.getSelectedValue();
                     newBookmark = (Bookmark)currentBookmark.clone();
                     newBookmark.setName(getFreeNameVariation(currentBookmark.getName()));
+                    newBookmark.setShortcut(null);
                 }
                 catch(CloneNotSupportedException ex) { return; }
             }

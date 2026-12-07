@@ -64,6 +64,7 @@ import com.mucommander.ui.action.ActionId;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.mucommander.bookmark.BookmarkManager;
 import com.mucommander.commons.runtime.OsFamily;
 import com.mucommander.translator.Translator;
 import com.mucommander.ui.action.ActionDescriptor;
@@ -600,7 +601,10 @@ public class ShortcutsTable extends PrefTable implements KeyListener, ListSelect
                                     a == ActionId.ActionType.TERMINAL : a != ActionId.ActionType.TERMINAL)
                         .collect(Collectors.toSet());
 
-                if ((actionId = shortcutsTableData.contains(pressedKeyStroke, scope)) != null) {
+                if (descriptionData.getActionId().getType() != ActionId.ActionType.TERMINAL
+                        && showBookmarkShortcutConflict(pressedKeyStroke)) {
+                    createCancelEditingStateThread(getCellEditor());
+                } else if ((actionId = shortcutsTableData.contains(pressedKeyStroke, scope)) != null) {
                     tooltipBar.showErrorMessage(Translator.get("shortcuts_panel.already_assigned",
                             KeyStrokeUtils.getKeyStrokeDisplayableRepresentation(pressedKeyStroke),
                             ActionProperties.getActionLabel(actionId)));
@@ -624,6 +628,17 @@ public class ShortcutsTable extends PrefTable implements KeyListener, ListSelect
         public void keyTyped(KeyEvent e) {
             e.consume();
         }
+    }
+
+    private boolean showBookmarkShortcutConflict(KeyStroke shortcut) {
+        var bookmark = BookmarkManager.findByShortcut(shortcut);
+        if (bookmark == null) {
+            return false;
+        }
+        String message = Translator.get("edit_bookmarks_dialog.shortcut_bookmark_conflict", bookmark.getName());
+        tooltipBar.showErrorMessage(message);
+        tooltipBar.setToolTipText(message);
+        return true;
     }
 
     public enum TableDataColumnEnum {
@@ -758,11 +773,15 @@ public class ShortcutsTable extends PrefTable implements KeyListener, ListSelect
 
         public void restoreDefaultAccelerators() {
             for (Map.Entry<ActionId, Map<TableDataColumnEnum, Object>> entry : editedActionMap.entrySet()) {
-                entry.getValue()
-                        .put(TableDataColumnEnum.ACCELERATOR, ActionProperties.getDefaultAccelerator(entry.getKey()));
-                entry.getValue()
-                        .put(TableDataColumnEnum.ALT_ACCELERATOR,
-                                ActionProperties.getDefaultAlternativeAccelerator(entry.getKey()));
+                ActionId actionId = entry.getKey();
+                KeyStroke primary = ActionProperties.getDefaultAccelerator(actionId);
+                KeyStroke alternate = ActionProperties.getDefaultAlternativeAccelerator(actionId);
+                if (actionId.getType() != ActionId.ActionType.TERMINAL
+                        && (showBookmarkShortcutConflict(primary) || showBookmarkShortcutConflict(alternate))) {
+                    continue;
+                }
+                entry.getValue().put(TableDataColumnEnum.ACCELERATOR, primary);
+                entry.getValue().put(TableDataColumnEnum.ALT_ACCELERATOR, alternate);
             }
             for (Map.Entry<ActionId, Map<TableDataColumnEnum, Object>> entry : filteredEditedActionMap.entrySet()) {
                 entry.setValue(editedActionMap.get(entry.getKey()));

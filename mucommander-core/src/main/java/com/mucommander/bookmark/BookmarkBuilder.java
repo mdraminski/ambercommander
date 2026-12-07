@@ -17,6 +17,8 @@
 
 package com.mucommander.bookmark;
 
+import javax.swing.KeyStroke;
+
 /**
  * Implementations of this interface are used to build bookmark sets.
  * @author Nicolas Rinaudo
@@ -35,6 +37,10 @@ public interface BookmarkBuilder {
      * @throws BookmarkException if an error occurs.
      */
     public void addBookmark(String name, String location) throws BookmarkException;
+
+    default void addBookmark(String name, String location, KeyStroke shortcut) throws BookmarkException {
+        addBookmark(name, location);
+    }
 
     /**
      * Notifies the builder that the bookmark list is finished.

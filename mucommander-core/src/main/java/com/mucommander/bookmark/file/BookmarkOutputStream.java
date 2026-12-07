@@ -73,8 +73,10 @@ class BookmarkOutputStream extends ByteArrayOutputStream implements BookmarkBuil
 
         // Creates the new bookmark and checks for conflicts.
         newBookmark = new Bookmark(name, location);
-        if((oldBookmark = BookmarkManager.getBookmark(name)) != null)
+        if((oldBookmark = BookmarkManager.getBookmark(name)) != null) {
+            newBookmark.setShortcut(oldBookmark.getShortcut());
             BookmarkManager.removeBookmark(oldBookmark);
+        }
 
         // Adds the new bookmark.
         BookmarkManager.addBookmark(newBookmark);

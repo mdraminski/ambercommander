@@ -27,6 +27,7 @@ import org.xml.sax.Attributes;
 import org.xml.sax.SAXException;
 import org.xml.sax.helpers.DefaultHandler;
 
+import javax.swing.KeyStroke;
 import javax.xml.parsers.SAXParserFactory;
 import java.io.InputStream;
 import java.net.MalformedURLException;
@@ -44,6 +45,7 @@ class BookmarkParser extends DefaultHandler implements BookmarkConstants {
     private String bookmarkName;
     /** Variable used for XML parsing */
     private String bookmarkLocation;
+    private KeyStroke bookmarkShortcut;
     /** Variable used for XML parsing */
     private StringBuilder characters;
     /** Receives bookmarks events. */
@@ -115,6 +117,7 @@ class BookmarkParser extends DefaultHandler implements BookmarkConstants {
             // Reset parsing variables
             bookmarkName = null;
             bookmarkLocation = null;
+            bookmarkShortcut = null;
         }
     }
 
@@ -129,7 +132,7 @@ class BookmarkParser extends DefaultHandler implements BookmarkConstants {
                 return;
             }
 
-            try {builder.addBookmark(bookmarkName, bookmarkLocation);}
+            try {builder.addBookmark(bookmarkName, bookmarkLocation, bookmarkShortcut);}
             catch(BookmarkException e) {throw new SAXException(e);}
         }
         else if(qName.equals(ELEMENT_NAME)) {
@@ -137,6 +140,9 @@ class BookmarkParser extends DefaultHandler implements BookmarkConstants {
         }
         else if(qName.equals(ELEMENT_LOCATION)) {
             bookmarkLocation = characters.toString().trim();
+        }
+        else if(qName.equals(ELEMENT_SHORTCUT)) {
+            bookmarkShortcut = KeyStroke.getKeyStroke(characters.toString().trim());
         }
         // Note: url element has been deprecated in 0.8 beta3 but is still checked against for upward compatibility.
         else if(qName.equals(ELEMENT_URL)) {

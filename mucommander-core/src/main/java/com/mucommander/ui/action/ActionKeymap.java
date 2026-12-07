@@ -17,6 +17,8 @@
 
 package com.mucommander.ui.action;
 
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -28,6 +30,7 @@ import javax.swing.InputMap;
 import javax.swing.JComponent;
 import javax.swing.KeyStroke;
 
+import com.mucommander.commons.runtime.OsFamily;
 import com.mucommander.desktop.ActionType;
 import com.mucommander.ui.main.MainFrame;
 
@@ -235,6 +238,37 @@ public class ActionKeymap {
      *            - accelerator.
      * @return accelerator type.
      */
+    /** Returns the application action that would compete with a bookmark shortcut. */
+    public static ActionId findApplicationShortcut(KeyStroke shortcut) {
+        for (ActionId actionId : ActionManager.getActionIds()) {
+            if (actionId.getType() != ActionId.ActionType.TERMINAL
+                    && (shortcut.equals(getAccelerator(actionId))
+                    || shortcut.equals(getAlternateAccelerator(actionId)))) {
+                return actionId;
+            }
+        }
+        return null;
+    }
+
+    /** macOS menu commands provided by the system rather than the application keymap. */
+    public static boolean isMacMenuShortcut(KeyStroke shortcut) {
+        if (!OsFamily.MAC_OS.isCurrent()) {
+            return false;
+        }
+        switch (shortcut.getKeyCode()) {
+            case KeyEvent.VK_COMMA:
+            case KeyEvent.VK_Q:
+                return shortcut.equals(KeyStroke.getKeyStroke(shortcut.getKeyCode(), InputEvent.META_DOWN_MASK));
+            case KeyEvent.VK_H:
+            case KeyEvent.VK_M:
+                return shortcut.equals(KeyStroke.getKeyStroke(shortcut.getKeyCode(), InputEvent.META_DOWN_MASK))
+                        || shortcut.equals(KeyStroke.getKeyStroke(shortcut.getKeyCode(),
+                        InputEvent.META_DOWN_MASK | InputEvent.ALT_DOWN_MASK));
+            default:
+                return false;
+        }
+    }
+
     private static AcceleratorMap.AcceleratorType getAcceleratorType(KeyStroke ks) {
         AcceleratorMap.AcceleratorType type = acceleratorMap.getAcceleratorType(ks);
         return type != null ? type : ActionProperties.getDefaultAcceleratorType(ks);

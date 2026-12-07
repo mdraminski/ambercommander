@@ -27,6 +27,7 @@ import com.mucommander.conf.PlatformManager;
 import com.mucommander.io.backup.BackupInputStream;
 import com.mucommander.io.backup.BackupOutputStream;
 
+import javax.swing.KeyStroke;
 import java.io.*;
 import java.util.WeakHashMap;
 
@@ -96,7 +97,7 @@ public class BookmarkManager implements VectorChangeListener {
     public static synchronized void buildBookmarks(BookmarkBuilder builder) throws BookmarkException {
         builder.startBookmarks();
         for(Bookmark bookmark : bookmarks) {
-            builder.addBookmark(bookmark.getName(), bookmark.getLocation());
+            builder.addBookmark(bookmark.getName(), bookmark.getLocation(), bookmark.getShortcut());
         }
         builder.endBookmarks();
     }
@@ -288,6 +289,20 @@ public class BookmarkManager implements VectorChangeListener {
      */
     public static synchronized void addBookmark(Bookmark b) {bookmarks.add(b);}
 
+    public static Bookmark findByShortcut(KeyStroke shortcut) {
+        if (shortcut == null) {
+            return null;
+        }
+        synchronized (bookmarks) {
+            for (Bookmark bookmark : bookmarks) {
+                if (shortcut.equals(bookmark.getShortcut())) {
+                    return bookmark;
+                }
+            }
+        }
+        return null;
+    }
+
 
     /**
      * Check if a given URL represents a bookmark. 
@@ -357,9 +372,11 @@ public class BookmarkManager implements VectorChangeListener {
     public static synchronized void setFireEvents(boolean b) {
         if(b) {
             // Fire a bookmarks changed event if bookmarks were modified during event pause
-            if(!fireEvents && lastBookmarkChangeTime >= lastEventPauseTime) {
+            if (!fireEvents) {
                 fireEvents = true;
-                fireBookmarksChanged();
+                if (lastBookmarkChangeTime >= lastEventPauseTime) {
+                    fireBookmarksChanged();
+                }
             }
         }
         else {
@@ -394,6 +411,14 @@ public class BookmarkManager implements VectorChangeListener {
     private static class Loader implements BookmarkBuilder {
         public void startBookmarks() {}
         public void endBookmarks() {}
-        public void addBookmark(String name, String location) {BookmarkManager.addBookmark(new Bookmark(name, location));}
+        public void addBookmark(String name, String location) {
+            addBookmark(name, location, null);
+        }
+
+        @Override
+        public void addBookmark(String name, String location, KeyStroke shortcut) {
+            BookmarkManager.addBookmark(new Bookmark(name, location,
+                    findByShortcut(shortcut) == null ? shortcut : null));
+        }
     }
 }

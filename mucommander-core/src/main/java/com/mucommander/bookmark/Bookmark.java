@@ -18,6 +18,9 @@
 
 package com.mucommander.bookmark;
 
+import javax.swing.KeyStroke;
+import java.util.Objects;
+
 /**
  * Represents a bookmark.
  * <p>Bookmarks are simple name/location pairs:
@@ -34,6 +37,7 @@ package com.mucommander.bookmark;
 public class Bookmark implements Cloneable {
     private String name;
     private String location;
+    private KeyStroke shortcut;
 
 
     /**
@@ -43,6 +47,11 @@ public class Bookmark implements Cloneable {
      * @param location location (path or URL) this bookmark points to
      */
     public Bookmark(String name, String location) {
+        this(name, location, null);
+    }
+
+    Bookmark(String name, String location, KeyStroke shortcut) {
+        this.shortcut = shortcut;
         // Use setters to checks for null values
         setName(name);
         setLocation(location);
@@ -109,6 +118,17 @@ public class Bookmark implements Cloneable {
         }
     }
 
+
+    public KeyStroke getShortcut() {
+        return shortcut;
+    }
+
+    public void setShortcut(KeyStroke shortcut) {
+        if (!Objects.equals(this.shortcut, shortcut)) {
+            this.shortcut = shortcut;
+            BookmarkManager.fireBookmarksChanged();
+        }
+    }
 
     /**
      * Returns a clone of this bookmark.

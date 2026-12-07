@@ -217,6 +217,7 @@ public class BookmarkFile extends ProtocolFile {
 
         // Creates the new bookmark and checks for conflicts.
         newBookmark = new Bookmark(destination.getName(), bookmark.getLocation());
+        newBookmark.setShortcut(bookmark.getShortcut());
         if((oldBookmark = BookmarkManager.getBookmark(newBookmark.getName())) != null)
             BookmarkManager.removeBookmark(oldBookmark);
 

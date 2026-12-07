@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Bookmark shortcuts.** Assign or clear a shortcut in **Bookmarks → Edit Bookmarks…**. The editor flags conflicts with other bookmarks and application actions. Saved shortcuts appear in the **Bookmarks** menu and open the location in the active pane.
+
 - **Filter Files.** Use **View → Filter Files…** to narrow the file list or **Thumbnails view** by partial names or comma-separated wildcard patterns. Press **Option+Command+F** on macOS or **Ctrl+Alt+F** on Windows and Linux to open the filter in the active pane. Each pane keeps its own filter as you navigate folders. Folders remain visible, and files hidden by the filter are unmarked.
 
 - **Folder tab reordering.** Drag a tab within its panel to change the order. A translucent preview follows the pointer, the original tab is dimmed, and an amber marker shows where the tab will land. Each panel restores its tab order after restart.

@@ -20,22 +20,28 @@ package com.mucommander.ui.main.menu;
 import java.awt.Frame;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.util.HashMap;
 import java.util.Hashtable;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
 import javax.swing.AbstractAction;
 import javax.swing.ButtonGroup;
 import javax.swing.JCheckBoxMenuItem;
+import javax.swing.JComponent;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.JSeparator;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 import javax.swing.event.MenuEvent;
 import javax.swing.event.MenuListener;
 
 import com.mucommander.RuntimeConstants;
+import com.mucommander.bookmark.BookmarkListener;
 import com.mucommander.bookmark.BookmarkManager;
 import com.mucommander.commons.file.AbstractFile;
 import com.mucommander.commons.file.protocol.local.LocalFile;
@@ -50,6 +56,7 @@ import com.mucommander.desktop.ActionType;
 import com.mucommander.module.BrowsableMenuItemsLoader;
 import com.mucommander.translator.Translator;
 import com.mucommander.ui.action.ActionId;
+import com.mucommander.ui.action.ActionKeymap;
 import com.mucommander.ui.action.ActionManager;
 import com.mucommander.ui.action.ActionParameters;
 import com.mucommander.ui.action.MuAction;
@@ -109,6 +116,8 @@ public class MainMenuBar extends JMenuBar implements ActionListener, MenuListene
 
     // Bookmark menu
     private JMenu bookmarksMenu;
+    private final Map<KeyStroke, OpenLocationAction> bookmarkBindings = new HashMap<>();
+    private final BookmarkListener bookmarkListener = () -> SwingUtilities.invokeLater(this::refreshBookmarksMenu);
     private int bookmarksOffset;  // Index of the first bookmark menu item
 
     // Window menu
@@ -332,7 +341,7 @@ public class MainMenuBar extends JMenuBar implements ActionListener, MenuListene
 
         add(goMenu);
 
-        // Bookmark menu, menu items will be added when the menu gets selected
+        // Bookmark menu, with accelerators available before it is opened
         menuItemMnemonicHelper.clear();
         bookmarksMenu = MenuToolkit.addMenu(Translator.get("bookmarks_menu"), menuMnemonicHelper, this);
         MenuToolkit.addMenuItem(bookmarksMenu, ActionManager.getActionInstance(ActionType.AddBookmark, mainFrame), menuItemMnemonicHelper);
@@ -342,10 +351,12 @@ public class MainMenuBar extends JMenuBar implements ActionListener, MenuListene
         MenuToolkit.addMenuItem(bookmarksMenu, ActionManager.getActionInstance(ActionType.EditCredentials, mainFrame), menuItemMnemonicHelper);
         bookmarksMenu.add(new JSeparator());
 
-        // Save the first bookmark menu item's offset for later (bookmarks will be added when menu becomes visible)
+        // Save the index where the dynamic bookmark items begin
         this.bookmarksOffset = bookmarksMenu.getItemCount();
 
         add(bookmarksMenu);
+        BookmarkManager.addBookmarkListener(bookmarkListener);
+        bookmarkListener.bookmarksChanged();
         
         // Tools menu
         menuItemMnemonicHelper.clear();
@@ -456,6 +467,45 @@ public class MainMenuBar extends JMenuBar implements ActionListener, MenuListene
     // MenuListener methods //
     //////////////////////////
 
+    private void refreshBookmarksMenu() {
+        var rootPane = mainFrame.getJFrame().getRootPane();
+        var inputMap = rootPane.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
+        var actionMap = rootPane.getActionMap();
+        bookmarkBindings.forEach((shortcut, action) -> {
+            if (inputMap.get(shortcut) == action) {
+                inputMap.remove(shortcut);
+            }
+            actionMap.remove(action);
+        });
+        bookmarkBindings.clear();
+
+        while (bookmarksMenu.getItemCount() > bookmarksOffset) {
+            bookmarksMenu.remove(bookmarksOffset);
+        }
+
+        var bookmarks = List.copyOf(BookmarkManager.getBookmarks());
+        if (bookmarks.isEmpty()) {
+            JMenuItem empty = MenuToolkit.addMenuItem(bookmarksMenu, Translator.get("bookmarks_menu.no_bookmark"),
+                    null, null, null);
+            empty.setEnabled(false);
+            return;
+        }
+
+        bookmarks.forEach(bookmark -> {
+            var action = new OpenLocationAction(mainFrame, new Hashtable<>(), bookmark);
+            JMenuItem item = MenuToolkit.addMenuItem(bookmarksMenu, action, null);
+            var shortcut = bookmark.getShortcut();
+            if (shortcut != null && ActionKeymap.findApplicationShortcut(shortcut) == null
+                    && !ActionKeymap.isMacMenuShortcut(shortcut) && inputMap.get(shortcut) == null) {
+                // Aqua's screen menu may only register its accelerators after the menu is opened.
+                inputMap.put(shortcut, action);
+                actionMap.put(action, action);
+                bookmarkBindings.put(shortcut, action);
+                item.setAccelerator(shortcut);
+            }
+        });
+    }
+
     public void menuSelected(MenuEvent e) {
         Object source = e.getSource();
 
@@ -506,21 +556,7 @@ public class MainMenuBar extends JMenuBar implements ActionListener, MenuListene
                 goMenu.add(new OpenLocationAction(mainFrame, new Hashtable<>(), volumes[i]));
             }
         } else if (source == bookmarksMenu) {
-            // Remove any previous bookmarks menu items from menu
-            // as bookmarks might have changed since menu was last selected
-            for (int i = bookmarksMenu.getItemCount(); i > bookmarksOffset; i--) {
-                bookmarksMenu.remove(bookmarksOffset);
-            }
-
-            // Add bookmarks menu items
-            var bookmarks = BookmarkManager.getBookmarks();
-            if (bookmarks.isEmpty()) {
-                // Show 'No bookmark' as a disabled menu item instead showing nothing
-                JMenuItem noBookmarkItem = MenuToolkit.addMenuItem(bookmarksMenu, Translator.get("bookmarks_menu.no_bookmark"), null, null, null);
-                noBookmarkItem.setEnabled(false);
-            } else {
-                bookmarks.forEach(bookmark -> MenuToolkit.addMenuItem(bookmarksMenu, new OpenLocationAction(mainFrame, new Hashtable<>(), bookmark), null));
-            }
+            refreshBookmarksMenu();
         } else if (source == windowMenu) {
             // Select the split orientation currently in use
             if (mainFrame.getSplitPaneOrientation()) {
