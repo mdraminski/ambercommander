@@ -125,6 +125,16 @@ public class DefaultDesktopAdapter implements DesktopAdapter {
      */
     public boolean isMiddleMouseButton(MouseEvent e) {return (e.getModifiers() & MouseEvent.BUTTON2_MASK) != 0;}
 
+    @Override
+    public boolean isForwardMouseButton(MouseEvent e) {
+        return e.getButton() == 5;
+    }
+
+    @Override
+    public boolean isBackMouseButton(MouseEvent e) {
+        return e.getButton() == 4;
+    }
+
     /**
      * Returns the value of the <code>"awt.multiClickInterval"</code> desktop property that AWT/Swing uses internally
      * for generating the {@link MouseEvent#getClickCount() click count} returned by <code>MouseListener</code>

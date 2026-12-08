@@ -28,6 +28,8 @@ import com.mucommander.desktop.DefaultDesktopAdapter;
 import com.mucommander.desktop.DesktopInitialisationException;
 import com.mucommander.desktop.TrashProvider;
 
+import java.awt.event.MouseEvent;
+
 /**
  * @author Nicolas Rinaudo, Maxence Bernard
  */
@@ -119,4 +121,14 @@ abstract class KdeDesktopAdapter extends DefaultDesktopAdapter {
      * @return the base command that is used for interacting with KDE.
      */
     protected abstract String getBaseCommand();
+
+    @Override
+    public boolean isForwardMouseButton(MouseEvent e) {
+        return e.getButton() == 7;
+    }
+
+    @Override
+    public boolean isBackMouseButton(MouseEvent e) {
+        return e.getButton() == 6;
+    }
 }

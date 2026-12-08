@@ -88,6 +88,13 @@ public class FileTableWrapperForDisplay extends JScrollPane implements FocusList
         // Set scroll pane's background color to match the one of this panel and FileTable
         getViewport().setBackground(unfocusedBackgroundColor);
         fileTable.setBackground(unfocusedBackgroundColor);
+        getViewport().addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent event) {
+                folderPanel.handleHistoryMouseButton(event);
+            }
+        });
+
 
         // Remove default action mappings that conflict with corresponding mu actions
         InputMap inputMap = getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);

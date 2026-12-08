@@ -30,6 +30,7 @@ import java.awt.Point;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
 import java.util.HashSet;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Future;
@@ -49,6 +50,7 @@ import com.mucommander.commons.file.MonitoredFile;
 import com.mucommander.core.ChangeFolderThread;
 import com.mucommander.core.LocalLocationHistory;
 import com.mucommander.core.LocationChanger;
+import com.mucommander.core.desktop.DesktopManager;
 import com.mucommander.desktop.ActionType;
 import com.mucommander.preload.PreloadedJFrame;
 import com.mucommander.ui.action.ActionKeymap;
@@ -537,6 +539,27 @@ public class FolderPanel implements FocusListener, QuickListContainer, ActiveTab
     @Override
     public String toString() {
         return getClass().getName()+"@"+hashCode() +" currentFolder="+getCurrentFolder()+" hasFocus="+panel.hasFocus();
+    }
+
+    /** Handles history buttons over the file view or its empty viewport. */
+    public boolean handleHistoryMouseButton(MouseEvent event) {
+        ActionType direction;
+        if (DesktopManager.isBackMouseButton(event))
+            direction = ActionType.GoBack;
+        else if (DesktopManager.isForwardMouseButton(event))
+            direction = ActionType.GoForward;
+        else
+            return false;
+
+        event.consume();
+        if (event.getID() == MouseEvent.MOUSE_PRESSED && !mainFrame.getNoEventsMode()) {
+            mainFrame.setActiveTable(fileTable);
+            fileTable.requestFocusInWindow();
+            var action = ActionManager.getActionInstance(direction, mainFrame);
+            if (action.isEnabled())
+                action.performAction();
+        }
+        return true;
     }
 
     ///////////////////////////

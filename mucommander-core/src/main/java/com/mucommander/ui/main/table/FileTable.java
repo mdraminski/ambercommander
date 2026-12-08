@@ -1514,6 +1514,12 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
         return getClass().getName()+"@"+hashCode() +" currentFolder="+folderPanel.getCurrentFolder()+" hasFocus="+hasFocus()+" currentRow="+currentRow;
     }
 
+    @Override
+    protected void processMouseEvent(MouseEvent event) {
+        if (!folderPanel.handleHistoryMouseButton(event))
+            super.processMouseEvent(event);
+    }
+
     ///////////////////////////
     // MouseListener methods //
     ///////////////////////////
