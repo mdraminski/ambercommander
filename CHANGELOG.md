@@ -16,6 +16,10 @@
 
 - **Notification popups.** Apply opacity only to a popup's own window. Lightweight shortcut notifications no longer try to change the opacity of the main window. [muCommander PR #1541](https://github.com/mucommander/mucommander/pull/1541)
 
+### Build and CI
+
+- **Linux desktop integration.** Package the Linux desktop adapters as an explicit Java module with a declared service provider. [muCommander PR #1540](https://github.com/mucommander/mucommander/pull/1540)
+
 ## 0.3.0
 
 ### Added
