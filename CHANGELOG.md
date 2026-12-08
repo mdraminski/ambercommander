@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- **Notification popups.** Apply opacity only to a popup's own window. Lightweight shortcut notifications no longer try to change the opacity of the main window. [muCommander PR #1541](https://github.com/mucommander/mucommander/pull/1541)
+
 ## 0.3.0
 
 ### Added
