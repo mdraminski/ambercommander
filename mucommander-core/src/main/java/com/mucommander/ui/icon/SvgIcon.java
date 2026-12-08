@@ -26,6 +26,7 @@ import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.Insets;
 import java.awt.RenderingHints;
+import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Rectangle2D;
@@ -144,13 +145,30 @@ final class SvgIcon extends ImageIcon {
             colorDocument.render(component, g, view);
             return;
         }
-        var faded = (Graphics2D) g.create();
+        // Flatten the SVG at the device resolution before fading it. Otherwise each
+        // translucent layer changes the opacity where it overlaps the layer beneath it.
+        var transform = g.getTransform();
+        int width = Math.max(1, (int) Math.ceil(side * Math.hypot(transform.getScaleX(), transform.getShearY())));
+        int height = Math.max(1, (int) Math.ceil(side * Math.hypot(transform.getShearX(), transform.getScaleY())));
+        var image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB_PRE);
+        var layer = image.createGraphics();
         try {
-            var composite = (AlphaComposite) faded.getComposite();
-            faded.setComposite(composite.derive(composite.getAlpha() * (navigationColor == null ? 0.45f : 0.68f)));
-            colorDocument.render(component, faded, view);
+            layer.setRenderingHints(g.getRenderingHints());
+            layer.setColor(g.getColor());
+            layer.scale(width / (double) side, height / (double) side);
+            colorDocument.render(component, layer, new ViewBox(0, 0, side, side));
         } finally {
-            faded.dispose();
+            layer.dispose();
+        }
+
+        var composite = (AlphaComposite) g.getComposite();
+        try {
+            g.setComposite(composite.derive(composite.getAlpha() * (navigationColor == null ? 0.45f : 0.68f)));
+            var placement = AffineTransform.getTranslateInstance(x, y);
+            placement.scale(side / (double) width, side / (double) height);
+            g.drawImage(image, placement, null);
+        } finally {
+            g.setComposite(composite);
         }
     }
 
