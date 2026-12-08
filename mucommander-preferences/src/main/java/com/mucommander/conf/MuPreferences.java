@@ -81,6 +81,9 @@ public class MuPreferences implements MuPreferencesAPI {
     public static final boolean DEFAULT_SHOW_KEYBOARD_HINTS       = true;
     /** Look and feel used by muCommander. */
     public static final String  LOOK_AND_FEEL                     = "lookAndFeel";
+    /** Native macOS window appearance. */
+    public static final String  APPEARANCE_MODE                   = "appearance_mode";
+    public static final String  DEFAULT_APPEARANCE_MODE           = AppearanceMode.LIGHT.toString();
     public static final String  UI_SCALE                          = "uiScale";
     public static final int     DEFAULT_UI_SCALE                  = 100;
     /** Stored selection for the look and feel provided by the current theme. */

@@ -22,6 +22,11 @@ import com.beust.jcommander.JCommander;
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.joran.JoranConfigurator;
 import ch.qos.logback.core.joran.spi.JoranException;
+import com.mucommander.commons.runtime.OsFamily;
+import com.mucommander.conf.AppearanceMode;
+import com.mucommander.conf.MuConfigurations;
+import com.mucommander.conf.MuPreference;
+import com.mucommander.conf.MuPreferences;
 import com.mucommander.preload.PreloadedJFrame;
 import org.slf4j.LoggerFactory;
 
@@ -145,7 +150,9 @@ public class muCommander {
             return;
         }
 
-        new Thread(() -> {
+        // AWT reads the macOS window appearance when it initializes.
+        boolean macOs = OsFamily.MAC_OS.isCurrent();
+        Thread preloadFonts = new Thread(() -> {
             PreloadedJFrame.init();
             /** Pre-load into JVM available fonts (as it is very slow to initialize):
              * https://www.mail-archive.com/java2d-interest@capra.eng.sun.com/msg02877.html,
@@ -159,7 +166,10 @@ public class muCommander {
                 e.printStackTrace();
             }
             System.out.println("Preloading fonts completed in: " + (System.currentTimeMillis() - pre) + "ms");
-        }, "Preload-Fonts").start();
+        }, "Preload-Fonts");
+        if (!macOs) {
+            preloadFonts.start();
+        }
 
         Path codeLocation = Paths.get(muCommander.class.getProtectionDomain().getCodeSource().getLocation().toURI());
         if (codeLocation == null) {
@@ -254,6 +264,11 @@ public class muCommander {
         logTimeSinceStart("Configuration applied");
         com.mucommander.conf.Activator.initialize(configuration.preferences);
 
+        if (macOs) {
+            applyMacOsAppearance();
+            preloadFonts.start();
+        }
+
         try {
             // Trigger static initialization of muCommander core
             // This loads all services via ServiceLoader
@@ -270,6 +285,20 @@ public class muCommander {
         }
     }
 
+
+    /** Sets the startup appearance unless a JVM or system.properties override already supplied it. */
+    private static void applyMacOsAppearance() {
+        if (System.getProperty(AppearanceMode.APPLE_APPEARANCE_PROPERTY) != null) {
+            return;
+        }
+
+        AppearanceMode mode = AppearanceMode.fromString(MuConfigurations.getPreferences()
+                .getVariable(MuPreference.APPEARANCE_MODE, MuPreferences.DEFAULT_APPEARANCE_MODE));
+        String appleAppearance = mode.toAppleAppearance();
+        if (appleAppearance != null) {
+            System.setProperty(AppearanceMode.APPLE_APPEARANCE_PROPERTY, appleAppearance);
+        }
+    }
 
     /**
      * <p>

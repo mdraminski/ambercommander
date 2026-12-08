@@ -43,6 +43,7 @@ import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JSpinner;
+import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -55,14 +56,17 @@ import org.slf4j.LoggerFactory;
 
 import com.mucommander.commons.file.AbstractFile;
 import com.mucommander.commons.file.FileFactory;
+import com.mucommander.commons.runtime.OsFamily;
 import com.mucommander.commons.util.ui.layout.ProportionalGridPanel;
 import com.mucommander.commons.util.ui.layout.YBoxPanel;
 import com.mucommander.commons.conf.ConfigurationException;
+import com.mucommander.conf.AppearanceMode;
 import com.mucommander.conf.MuConfigurations;
 import com.mucommander.conf.MuPreference;
 import com.mucommander.conf.MuPreferences;
 import com.mucommander.conf.StatusBarClockMode;
 import com.mucommander.conf.SystemIconsPolicy;
+import com.mucommander.core.desktop.DesktopManager;
 import com.mucommander.extension.ClassFinder;
 import com.mucommander.extension.ExtensionManager;
 import com.mucommander.extension.LookAndFeelFilter;
@@ -126,6 +130,7 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
     private PrefComboBox<Boolean> statusBarTimeFormatComboBox;
     private PrefComboBox<String> lookAndFeelComboBox;
     private PrefSpinner uiScaleSpinner;
+    private PrefComboBox<AppearanceMode> windowAppearanceComboBox;
     /**
      * All available look&feels.
      */
@@ -461,7 +466,46 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
         scaleRow.add(new JLabel("%"));
         lnfPanel.add(scaleRow);
 
+        if (OsFamily.MAC_OS.isCurrent()) {
+            lnfPanel.add(createWindowAppearanceRow());
+        }
+
         return lnfPanel;
+    }
+
+    private JPanel createWindowAppearanceRow() {
+        windowAppearanceComboBox = new PrefComboBox<AppearanceMode>() {
+            @Override
+            public boolean hasChanged() {
+                return getSelectedItem() != getWindowAppearance();
+            }
+        };
+        for (AppearanceMode mode : AppearanceMode.values()) {
+            windowAppearanceComboBox.addItem(mode);
+        }
+        windowAppearanceComboBox.setSelectedItem(getWindowAppearance());
+        windowAppearanceComboBox.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index,
+                                                          boolean isSelected, boolean cellHasFocus) {
+                String label = value instanceof AppearanceMode
+                        ? Translator.get("prefs_dialog.window_appearance." + value) : "";
+                return super.getListCellRendererComponent(list, label, index, isSelected, cellHasFocus);
+            }
+        });
+        windowAppearanceComboBox.addDialogListener(parent);
+
+        var row = new JPanel(new FlowLayout(FlowLayout.LEADING));
+        var label = new JLabel(Translator.get("prefs_dialog.window_appearance"));
+        label.setLabelFor(windowAppearanceComboBox);
+        row.add(label);
+        row.add(windowAppearanceComboBox);
+        return row;
+    }
+
+    private static AppearanceMode getWindowAppearance() {
+        return AppearanceMode.fromString(MuConfigurations.getPreferences()
+                .getVariable(MuPreference.APPEARANCE_MODE, MuPreferences.DEFAULT_APPEARANCE_MODE));
     }
 
     private PrefSpinner createUiScaleSpinner() {
@@ -829,17 +873,43 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
         FileIcons.setSystemIconsPolicy(systemIconsPolicy);
         MuConfigurations.getPreferences().setVariable(MuPreference.USE_SYSTEM_FILE_ICONS, systemIconsPolicy.toString());
 
-        if (!uiScaleSpinner.getValue().equals(UiScale.getConfiguredPercentage())) {
+        boolean scaleChanged = !uiScaleSpinner.getValue().equals(UiScale.getConfiguredPercentage());
+        boolean appearanceChanged = windowAppearanceComboBox != null && windowAppearanceComboBox.hasChanged();
+        if (scaleChanged || appearanceChanged) {
             String previousScale = preferences.getVariable(MuPreference.UI_SCALE);
-            preferences.setVariable(MuPreference.UI_SCALE, (Integer) uiScaleSpinner.getValue());
+            String previousAppearance = preferences.getVariable(MuPreference.APPEARANCE_MODE);
+            if (scaleChanged) {
+                preferences.setVariable(MuPreference.UI_SCALE, (Integer) uiScaleSpinner.getValue());
+            }
+            if (appearanceChanged) {
+                preferences.setVariable(MuPreference.APPEARANCE_MODE, windowAppearanceComboBox.getSelectedItem().toString());
+            }
             try {
                 MuConfigurations.savePreferences();
             } catch (IOException | ConfigurationException e) {
-                preferences.setVariable(MuPreference.UI_SCALE, previousScale);
-                uiScaleSpinner.setValue(UiScale.getConfiguredPercentage());
-                LOGGER.warn("Could not save UI scale", e);
+                if (scaleChanged) {
+                    preferences.setVariable(MuPreference.UI_SCALE, previousScale);
+                    uiScaleSpinner.setValue(UiScale.getConfiguredPercentage());
+                }
+                if (appearanceChanged) {
+                    preferences.setVariable(MuPreference.APPEARANCE_MODE, previousAppearance);
+                    windowAppearanceComboBox.setSelectedItem(getWindowAppearance());
+                }
+                LOGGER.warn("Could not save appearance preferences", e);
                 InformationDialog.showErrorDialog(this, Translator.get("write_error"),
                         Translator.get("cannot_write_file", "preferences.xml"));
+                return;
+            }
+
+            if (appearanceChanged) {
+                DesktopManager.setWindowAppearance(windowAppearanceComboBox.getSelectedItem().toNativeAppearance())
+                        .whenComplete((unused, failure) -> {
+                            if (failure != null) {
+                                LOGGER.warn("Could not apply the macOS window appearance", failure);
+                                SwingUtilities.invokeLater(() -> InformationDialog.showWarningDialog(
+                                        parent.getOwner(), Translator.get("prefs_dialog.window_appearance.apply_failed")));
+                            }
+                        });
             }
         }
     }
@@ -859,12 +929,7 @@ class AppearancePanel extends PreferencesPanel implements ActionListener, Runnab
      * Initialises the list of available look&feels.
      */
     private void initializeAvailableLookAndFeels() {
-        while (!WindowManager.getInstance().isAdditionalLafsLoaded()) {
-            try {
-                Thread.sleep(100);
-            } catch (InterruptedException e) {}
-        }
-        UIManager.LookAndFeelInfo[] installed = UIManager.getInstalledLookAndFeels();
+        UIManager.LookAndFeelInfo[] installed = WindowManager.getInstance().getInstalledLookAndFeels();
         Arrays.sort(installed, Comparator.comparing(UIManager.LookAndFeelInfo::getName));
         lookAndFeels = new UIManager.LookAndFeelInfo[installed.length + 1];
         lookAndFeels[0] = new UIManager.LookAndFeelInfo(Translator.get("prefs_dialog.theme_default_look_and_feel"),

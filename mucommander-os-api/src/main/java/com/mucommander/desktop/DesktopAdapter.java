@@ -28,6 +28,8 @@ import java.awt.Window;
 import java.awt.event.MouseEvent;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 import java.util.function.Consumer;
 
 import javax.swing.JComponent;
@@ -158,6 +160,11 @@ public interface DesktopAdapter {
      * @return the command used to start shell in interactive mode.
      */
     public String getDefaultShell();
+
+    /** Sets the application's native window appearance. A null name follows the system setting. */
+    default CompletionStage<Void> setWindowAppearance(String appearanceName) {
+        return CompletableFuture.failedFuture(new UnsupportedOperationException("Native window appearance"));
+    }
 
     /**
      * Returns <code>true</code> if the given file is an application file. What an application file actually is

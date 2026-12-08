@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
@@ -150,6 +151,11 @@ public class OSXDesktopAdapter extends DefaultDesktopAdapter {
     @Override
     public String getDefaultShell() {
         return getMacOsUserShell() + " " + DEFAULT_SHELL_INTERACTIVE;
+    }
+
+    @Override
+    public CompletionStage<Void> setWindowAppearance(String appearanceName) {
+        return MacWindowAppearance.apply(appearanceName);
     }
 
     /**

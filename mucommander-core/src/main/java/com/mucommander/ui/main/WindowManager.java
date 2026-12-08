@@ -50,6 +50,7 @@ import javax.swing.LookAndFeel;
 import javax.swing.JDialog;
 import javax.swing.MenuSelectionManager;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
 import javax.swing.plaf.FontUIResource;
@@ -65,8 +66,6 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.List;
-import java.util.Timer;
-import java.util.TimerTask;
 import java.util.Vector;
 
 /**
@@ -93,7 +92,7 @@ public class WindowManager implements WindowListener, ConfigurationListener {
     /**
      * Whether additional LaFs are loaded.
      */
-    private volatile boolean additionalLafsLoaded;
+    private boolean additionalLafsLoaded;
     private ThemeAppearance themeAppearance = ThemeAppearance.NATIVE;
     private final String defaultLookAndFeelClass;
     private MetalTheme previousMetalTheme;
@@ -148,15 +147,10 @@ public class WindowManager implements WindowListener, ConfigurationListener {
 
         MuConfigurations.addPreferencesListener(this);
 
-        if (!additionalLafsLoaded) {    // defer loading other LAFs
-            new Timer("LAFsLoader").schedule(new TimerTask() {
-                @Override
-                public void run() {
-                    LOGGER.info("Loading additional Look and feels in background...");
-                    loadAdditionalLookAndFeels();
-                }
-            }, 5 * 1000);
-        }
+        // Defer additional Look & Feels unless Preferences needs them sooner.
+        Timer lafLoader = new Timer(5_000, event -> loadAdditionalLookAndFeels());
+        lafLoader.setRepeats(false);
+        lafLoader.start();
     }
 
     private static void applySectionTitleFont() {
@@ -171,6 +165,10 @@ public class WindowManager implements WindowListener, ConfigurationListener {
     }
 
     private void loadAdditionalLookAndFeels() {
+        if (additionalLafsLoaded) {
+            return;
+        }
+
         com.formdev.flatlaf.FlatDarculaLaf.installLafInfo();
         com.formdev.flatlaf.FlatDarkLaf.installLafInfo();
         com.formdev.flatlaf.FlatLightLaf.installLafInfo();
@@ -564,7 +562,9 @@ public class WindowManager implements WindowListener, ConfigurationListener {
         }
     }
 
-    public boolean isAdditionalLafsLoaded() {
-        return additionalLafsLoaded;
+    /** Returns the complete list for Preferences. Call on the Swing event dispatch thread. */
+    public UIManager.LookAndFeelInfo[] getInstalledLookAndFeels() {
+        loadAdditionalLookAndFeels();
+        return UIManager.getInstalledLookAndFeels();
     }
 }
