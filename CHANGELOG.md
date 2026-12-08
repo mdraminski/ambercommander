@@ -8,6 +8,10 @@
 
 - **Mouse history navigation.** Use the mouse Back and Forward buttons to navigate the folder history of the pane under the pointer in the file list and **Thumbnails view**. [muCommander PR #1538](https://github.com/mucommander/mucommander/pull/1538)
 
+### Changed
+
+- **Interface icons.** Refined several icons in AmberFlat and AmberColor and corrected how disabled color icons are drawn so overlapping parts stay clear.
+
 ### Fixed
 
 - **Notification popups.** Apply opacity only to a popup's own window. Lightweight shortcut notifications no longer try to change the opacity of the main window. [muCommander PR #1541](https://github.com/mucommander/mucommander/pull/1541)
