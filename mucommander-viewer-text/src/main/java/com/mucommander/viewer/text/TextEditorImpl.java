@@ -37,6 +37,7 @@ import java.io.Writer;
 import java.lang.reflect.Field;
 import java.net.URL;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -452,13 +453,19 @@ class TextEditorImpl implements ThemeListener {
     }
 
     public void setSyntaxStyle(AbstractFile file) {
-        String mimeType = FileTypeUtil.get().guessContentType(
-                new File(file.getCanonicalPath()), true);
+        String mimeType = syntaxStyleFor(file.getCanonicalPath());
 
         textArea.setSyntaxEditingStyle(mimeType);
         if (syntaxChangeListener != null) {
             syntaxChangeListener.accept(mimeType);
         }
+    }
+
+    static String syntaxStyleFor(String fileName) {
+        if (fileName.toLowerCase(Locale.ROOT).endsWith(".markdown")) {
+            return SyntaxConstants.SYNTAX_STYLE_MARKDOWN;
+        }
+        return FileTypeUtil.get().guessContentType(new File(fileName), true);
     }
 
     public void setSyntaxStyleChangeListener(Consumer<String> syntaxChangeListener) {
@@ -525,7 +532,7 @@ class TextEditorImpl implements ThemeListener {
             restoreSyntaxDefaults = null;
         } else {
             if (syntaxPalette == null)
-                restoreSyntaxDefaults = captureSyntaxDefaults();
+                restoreSyntaxDefaults = TextSyntaxPalette.captureDefaults(textArea);
             palette.apply(textArea);
         }
         syntaxPalette = palette;
@@ -559,28 +566,6 @@ class TextEditorImpl implements ThemeListener {
         gutter.setLineNumberColor(new Color(0xc8d1dd));
         gutter.setCurrentLineNumberColor(new Color(0xf3f6fb));
         gutter.setBorderColor(new Color(0x4b535f));
-    }
-
-    private Runnable captureSyntaxDefaults() {
-        Color currentLine = textArea.getCurrentLineHighlightColor();
-        Color searchMatch = textArea.getMarkAllHighlightColor();
-        Color occurrences = textArea.getMarkOccurrencesColor();
-        Color bracketBackground = textArea.getMatchedBracketBGColor();
-        Color bracketBorder = textArea.getMatchedBracketBorderColor();
-        Color hyperlink = textArea.getHyperlinkForeground();
-        boolean highlightSecondaryLanguages = textArea.getHighlightSecondaryLanguages();
-        boolean useSelectedTextColor = textArea.getUseSelectedTextColor();
-        return () -> {
-            textArea.restoreDefaultSyntaxScheme();
-            textArea.setCurrentLineHighlightColor(currentLine);
-            textArea.setMarkAllHighlightColor(searchMatch);
-            textArea.setMarkOccurrencesColor(occurrences);
-            textArea.setMatchedBracketBGColor(bracketBackground);
-            textArea.setMatchedBracketBorderColor(bracketBorder);
-            textArea.setHyperlinkForeground(hyperlink);
-            textArea.setHighlightSecondaryLanguages(highlightSecondaryLanguages);
-            textArea.setUseSelectedTextColor(useSelectedTextColor);
-        };
     }
 
     /**

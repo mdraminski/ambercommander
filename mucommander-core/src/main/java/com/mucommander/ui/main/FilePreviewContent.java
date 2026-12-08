@@ -54,6 +54,7 @@ final class FilePreviewContent {
 
     final Kind kind;
     final String text;
+    final String renderedMarkdown;
     final BufferedImage image;
     final boolean truncated;
     final PdfPage pdfPage;
@@ -65,6 +66,7 @@ final class FilePreviewContent {
     private FilePreviewContent(Kind kind, String text, BufferedImage image, boolean truncated, PdfPage pdfPage) {
         this.kind = kind;
         this.text = text;
+        this.renderedMarkdown = kind == Kind.MARKDOWN ? ProjectDocument.toPreviewHtml(text) : null;
         this.image = image;
         this.truncated = truncated;
         this.pdfPage = pdfPage;
@@ -219,9 +221,7 @@ final class FilePreviewContent {
         if (text.chars().anyMatch(ch -> Character.isISOControl(ch) && ch != '\n' && ch != '\r' && ch != '\t' && ch != '\f')) {
             return message(Kind.UNSUPPORTED);
         }
-        return markdown
-                ? new FilePreviewContent(Kind.MARKDOWN, ProjectDocument.toPreviewHtml(text), null, truncated)
-                : new FilePreviewContent(Kind.TEXT, text, null, truncated);
+        return new FilePreviewContent(markdown ? Kind.MARKDOWN : Kind.TEXT, text, null, truncated);
     }
 
     private static String decode(byte[] bytes, Charset charset, boolean truncated) throws CharacterCodingException {

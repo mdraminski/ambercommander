@@ -18,19 +18,25 @@ package com.mucommander.viewer.text;
 
 import com.mucommander.snapshot.MuSnapshot;
 import com.mucommander.viewer.FileViewerService;
+import com.mucommander.viewer.TextPreviewRenderer;
 
 /**
  * Service provider for text file viewer.
  *
  * @author Arik Hadas
  */
-public class TextFileViewerServiceProvider implements FileViewerService {
+public class TextFileViewerServiceProvider implements FileViewerService, TextPreviewRenderer {
 
     private final TextFileViewerService service;
 
     public TextFileViewerServiceProvider() {
         MuSnapshot.registerHandler(new TextViewerSnapshot());
         this.service = new TextFileViewerService();
+    }
+
+    @Override
+    public Preview createTextPreview() {
+        return new SyntaxTextPreview();
     }
 
     @Override

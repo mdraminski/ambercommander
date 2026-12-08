@@ -38,7 +38,7 @@ public class FilePreviewContentTest {
     public void formatsMarkdownAndKeepsUntrustedMarkupInert() throws Exception {
         Path file = Files.createTempFile("amber-preview", ".MD");
         try {
-            Files.writeString(file, String.join("\n",
+            String source = String.join("\n",
                     "# Heading",
                     "- **Bold**",
                     "1. [Example](https://example.com/)",
@@ -46,15 +46,17 @@ public class FilePreviewContentTest {
                     "echo <file>",
                     "```",
                     "<img src=\"https://example.com/tracker\">",
-                    "[local](file:///tmp/other.md)"));
+                    "[local](file:///tmp/other.md)");
+            Files.writeString(file, source);
             var preview = FilePreviewContent.read(FileFactory.getFile(file.toString()));
             assertEquals(preview.kind, FilePreviewContent.Kind.MARKDOWN);
-            assertTrue(preview.text.contains("<h1>Heading</h1>"));
-            assertTrue(preview.text.contains("<ul><li><b>Bold</b></li></ul>"));
-            assertTrue(preview.text.contains("<ol><li><a href=\"https://example.com/\">Example</a></li></ol>"));
-            assertTrue(preview.text.contains("<pre>echo &lt;file&gt;\n</pre>"));
-            assertFalse(preview.text.contains("<img"));
-            assertFalse(preview.text.contains("href=\"file:"));
+            assertEquals(preview.text, source);
+            assertTrue(preview.renderedMarkdown.contains("<h1>Heading</h1>"));
+            assertTrue(preview.renderedMarkdown.contains("<ul><li><b>Bold</b></li></ul>"));
+            assertTrue(preview.renderedMarkdown.contains("<ol><li><a href=\"https://example.com/\">Example</a></li></ol>"));
+            assertTrue(preview.renderedMarkdown.contains("<pre>echo &lt;file&gt;\n</pre>"));
+            assertFalse(preview.renderedMarkdown.contains("<img"));
+            assertFalse(preview.renderedMarkdown.contains("href=\"file:"));
         } finally {
             Files.deleteIfExists(file);
         }

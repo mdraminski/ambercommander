@@ -9,7 +9,7 @@ import com.mucommander.ui.theme.ThemeAppearance;
 
 import static org.fife.ui.rsyntaxtextarea.TokenTypes.*;
 
-/** Syntax colors shared by the read-only text viewer and the editor. */
+/** Syntax colors shared by the text viewer, editor, and Quick View. */
 enum TextSyntaxPalette {
     LIGHT(0x15499e, 0x256238, 0x52616e, 0x663d99, 0x874009, 0x166363, 0xa02331,
             0xeff4fa, 0xfee4a4, 0xe4edf7),
@@ -79,6 +79,28 @@ enum TextSyntaxPalette {
         // Embedded languages such as PHP use the same background as the enclosing document.
         textArea.setHighlightSecondaryLanguages(false);
         textArea.setUseSelectedTextColor(true);
+    }
+
+    static Runnable captureDefaults(RSyntaxTextArea textArea) {
+        Color currentLine = textArea.getCurrentLineHighlightColor();
+        Color searchMatch = textArea.getMarkAllHighlightColor();
+        Color occurrences = textArea.getMarkOccurrencesColor();
+        Color bracketBackground = textArea.getMatchedBracketBGColor();
+        Color bracketBorder = textArea.getMatchedBracketBorderColor();
+        Color hyperlink = textArea.getHyperlinkForeground();
+        boolean highlightSecondaryLanguages = textArea.getHighlightSecondaryLanguages();
+        boolean useSelectedTextColor = textArea.getUseSelectedTextColor();
+        return () -> {
+            textArea.restoreDefaultSyntaxScheme();
+            textArea.setCurrentLineHighlightColor(currentLine);
+            textArea.setMarkAllHighlightColor(searchMatch);
+            textArea.setMarkOccurrencesColor(occurrences);
+            textArea.setMatchedBracketBGColor(bracketBackground);
+            textArea.setMatchedBracketBorderColor(bracketBorder);
+            textArea.setHyperlinkForeground(hyperlink);
+            textArea.setHighlightSecondaryLanguages(highlightSecondaryLanguages);
+            textArea.setUseSelectedTextColor(useSelectedTextColor);
+        };
     }
 
     private static void setForeground(SyntaxScheme scheme, Color color, int... tokens) {

@@ -20,6 +20,7 @@ package com.mucommander.ui.main;
 import com.mucommander.commons.file.AbstractFile;
 import com.mucommander.core.desktop.DesktopManager;
 import com.mucommander.desktop.ActionType;
+import com.mucommander.module.FileViewersLoader;
 import com.mucommander.translator.Translator;
 import com.mucommander.ui.action.ActionProperties;
 import com.mucommander.ui.dialog.InformationDialog;
@@ -32,9 +33,11 @@ import com.mucommander.ui.theme.Theme;
 import com.mucommander.ui.theme.ThemeAppearance;
 import com.mucommander.ui.theme.ThemeListener;
 import com.mucommander.ui.theme.ThemeManager;
+import com.mucommander.viewer.TextPreviewRenderer;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
+import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JEditorPane;
@@ -79,6 +82,9 @@ final class OppositePanePreview extends JPanel implements TableSelectionListener
     private final JButton close = new JButton(Translator.get("close"));
     private final JLabel message = new JLabel("", SwingConstants.CENTER);
     private final JLabel note = new JLabel();
+    private final JPanel markdownControls = new JPanel(new FlowLayout(FlowLayout.TRAILING, 3, 0));
+    private final JToggleButton rendered = new JToggleButton(Translator.get("preview.markdown_rendered"), true);
+    private final JToggleButton markdownSource = new JToggleButton(Translator.get("preview.markdown_source"));
     private final JPanel pdfNavigation = new JPanel();
     private final JButton previous = new JButton(Translator.get("preview.pdf_previous"));
     private final JLabel pageNumber = new JLabel();
@@ -87,7 +93,12 @@ final class OppositePanePreview extends JPanel implements TableSelectionListener
     private final JButton zoomIn = new JButton(Translator.get("preview.pdf_zoom_in"));
     private final JToggleButton fitWidth = new JToggleButton(Translator.get("preview.pdf_fit_width"));
     private final JPanel body = new JPanel(new BorderLayout());
-    private final JTextArea text = new JTextArea();
+    private final TextPreviewRenderer.Preview syntaxPreview = FileViewersLoader.getViewerServices().stream()
+            .filter(TextPreviewRenderer.class::isInstance)
+            .map(TextPreviewRenderer.class::cast)
+            .map(TextPreviewRenderer::createTextPreview)
+            .findFirst().orElse(null);
+    private final JTextArea text = syntaxPreview == null ? new JTextArea() : syntaxPreview.getTextArea();
     private final JScrollPane textScroll = new JScrollPane(text);
     private final JEditorPane markdown = new JEditorPane("text/html", "");
     private final JScrollPane markdownScroll = new JScrollPane(markdown);
@@ -117,7 +128,20 @@ final class OppositePanePreview extends JPanel implements TableSelectionListener
         name.putClientProperty("html.disable", true);
         close.addActionListener(event -> frame.setOppositePanePreviewVisible(false));
         header.add(name, BorderLayout.CENTER);
-        header.add(close, BorderLayout.LINE_END);
+        JPanel headerControls = new JPanel(new BorderLayout(6, 0));
+        headerControls.setOpaque(false);
+        ButtonGroup markdownModes = new ButtonGroup();
+        markdownModes.add(rendered);
+        markdownModes.add(markdownSource);
+        rendered.addActionListener(event -> showBody(markdownScroll));
+        markdownSource.addActionListener(event -> showBody(textScroll));
+        markdownControls.setOpaque(false);
+        markdownControls.add(rendered);
+        markdownControls.add(markdownSource);
+        markdownControls.setVisible(false);
+        headerControls.add(markdownControls, BorderLayout.CENTER);
+        headerControls.add(close, BorderLayout.LINE_END);
+        header.add(headerControls, BorderLayout.LINE_END);
         add(header, BorderLayout.NORTH);
         add(body, BorderLayout.CENTER);
         JPanel footer = new JPanel(new BorderLayout());
@@ -214,7 +238,11 @@ final class OppositePanePreview extends JPanel implements TableSelectionListener
     }
 
     Component getPreviewFocusComponent(Component current, boolean forward) {
-        var order = new ArrayList<Component>(7);
+        var order = new ArrayList<Component>(8);
+        if (markdownControls.isShowing()) {
+            order.add(rendered);
+            order.add(markdownSource);
+        }
         if (text.isShowing()) {
             order.add(text);
         }
@@ -349,20 +377,8 @@ final class OppositePanePreview extends JPanel implements TableSelectionListener
     private void display(FilePreviewContent content) {
         switch (content.kind) {
             case TEXT:
-                text.setText(content.text);
-                text.setCaretPosition(0);
-                note.setText(Translator.get("preview.text_truncated"));
-                note.setVisible(content.truncated);
-                showBody(textScroll);
-                break;
             case MARKDOWN:
-                markdown.setText(content.text);
-                applyMarkdownTheme();
-                markdown.setCaretPosition(0);
-                markdownScroll.getViewport().setViewPosition(new Point());
-                note.setText(Translator.get("preview.text_truncated"));
-                note.setVisible(content.truncated);
-                showBody(markdownScroll);
+                showText(content);
                 break;
             case PDF:
                 pdfPage = content.pdfPage;
@@ -396,13 +412,37 @@ final class OppositePanePreview extends JPanel implements TableSelectionListener
         }
     }
 
+    private void showText(FilePreviewContent content) {
+        if (syntaxPreview != null) {
+            syntaxPreview.setFileName(selectedFile.getName());
+        }
+        text.setText(content.text);
+        text.setCaretPosition(0);
+        textScroll.getViewport().setViewPosition(new Point());
+        note.setText(Translator.get("preview.text_truncated"));
+        note.setVisible(content.truncated);
+        if (content.kind == FilePreviewContent.Kind.MARKDOWN) {
+            markdown.setText(content.renderedMarkdown);
+            applyMarkdownTheme();
+            markdown.setCaretPosition(0);
+            markdownScroll.getViewport().setViewPosition(new Point());
+            rendered.setSelected(true);
+            markdownControls.setVisible(true);
+            showBody(markdownScroll);
+        } else {
+            showBody(textScroll);
+        }
+    }
+
     private void showMessage(String key) {
-        if (text.isFocusOwner() || markdown.isFocusOwner()) {
+        if (text.isFocusOwner() || markdown.isFocusOwner()
+                || rendered.isFocusOwner() || markdownSource.isFocusOwner()) {
             frame.getActiveTable().requestFocusInWindow();
         }
         text.setText("");
-        if (markdownScroll.getParent() == body) {
+        if (markdownControls.isVisible()) {
             markdown.setText("");
+            markdownControls.setVisible(false);
         }
         image.content = null;
         pdfPage = null;
@@ -435,6 +475,11 @@ final class OppositePanePreview extends JPanel implements TableSelectionListener
         } catch (IOException | UnsupportedOperationException e) {
             InformationDialog.showErrorDialog(this, Translator.get("preview.link_error"));
         }
+    }
+
+    @Override
+    public void themeChanged(Theme theme) {
+        applyTheme();
     }
 
     @Override
@@ -479,6 +524,9 @@ final class OppositePanePreview extends JPanel implements TableSelectionListener
         body.setBackground(background);
         pdfScroll.getViewport().setBackground(background);
         message.setForeground(foreground);
+        if (syntaxPreview != null) {
+            syntaxPreview.applySyntaxTheme();
+        }
         text.setBackground(background);
         text.setForeground(foreground);
         text.setCaretColor(foreground);

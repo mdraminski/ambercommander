@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- **Quick View syntax highlighting.** Text previews use the same language detection and syntax colors as **View (F3)**. Markdown opens in **Rendered** mode by default. Select **Source** to see the Markdown markup with syntax highlighting.
+
 ### Fixed
 
 - **Notification popups.** Apply opacity only to a popup's own window. Lightweight shortcut notifications no longer try to change the opacity of the main window. [muCommander PR #1541](https://github.com/mucommander/mucommander/pull/1541)
