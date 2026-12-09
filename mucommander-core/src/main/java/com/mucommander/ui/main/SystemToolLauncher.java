@@ -6,6 +6,8 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
@@ -88,6 +90,55 @@ final class SystemToolLauncher {
             }
         }
         return null;
+    }
+
+    static boolean openSystemSettings() {
+        try {
+            if (OsFamily.MAC_OS.isCurrent()) {
+                var process = start("/usr/bin/open", "-b", "com.apple.systempreferences");
+                return !process.waitFor(5, TimeUnit.SECONDS) || process.exitValue() == 0;
+            }
+            if (OsFamily.WINDOWS.isCurrent() && Desktop.isDesktopSupported()) {
+                Desktop.getDesktop().browse(URI.create("ms-settings:"));
+                return true;
+            }
+            if (OsFamily.LINUX.isCurrent()) {
+                String desktop = System.getenv().getOrDefault("XDG_CURRENT_DESKTOP",
+                        System.getenv().getOrDefault("DESKTOP_SESSION", ""));
+                for (String command : linuxSettingsCommands(desktop)) {
+                    if (tryLinuxTool(command)) {
+                        return true;
+                    }
+                }
+            }
+        } catch (IOException | UnsupportedOperationException | IllegalArgumentException | SecurityException e) {
+            LOGGER.debug("Could not open system settings", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        return false;
+    }
+
+    static List<String> linuxSettingsCommands(String desktop) {
+        var commands = new LinkedHashSet<String>();
+        for (String session : desktop.toUpperCase(Locale.ROOT).split(":")) {
+            if (session.contains("KDE") || session.contains("PLASMA")) {
+                commands.addAll(List.of("systemsettings", "systemsettings5"));
+            } else if (session.contains("XFCE")) {
+                commands.add("xfce4-settings-manager");
+            } else if (session.contains("CINNAMON")) {
+                commands.add("cinnamon-settings");
+            } else if (session.contains("MATE")) {
+                commands.add("mate-control-center");
+            } else if (session.contains("LXQT")) {
+                commands.add("lxqt-config");
+            } else if (session.contains("GNOME") || session.contains("UNITY")) {
+                commands.add("gnome-control-center");
+            }
+        }
+        commands.addAll(List.of("gnome-control-center", "systemsettings", "systemsettings5", "xfce4-settings-manager",
+                "cinnamon-settings", "mate-control-center", "lxqt-config"));
+        return List.copyOf(commands);
     }
 
     static boolean openDateAndTimeSettings() {

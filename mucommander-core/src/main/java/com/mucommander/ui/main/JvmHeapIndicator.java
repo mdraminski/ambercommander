@@ -29,6 +29,7 @@ import javax.swing.Timer;
 import java.awt.Graphics;
 import java.awt.event.HierarchyEvent;
 import java.lang.management.ManagementFactory;
+import java.util.concurrent.CompletableFuture;
 
 /** A compact readout of used and committed JVM heap memory. */
 final class JvmHeapIndicator extends StatusBar.MeterLabel {
@@ -42,6 +43,9 @@ final class JvmHeapIndicator extends StatusBar.MeterLabel {
         }
     };
     private double usage;
+    private String heapDetails;
+    private SystemMemory systemMemory;
+    private boolean samplingSystemMemory;
 
     JvmHeapIndicator() {
         addHierarchyListener(event -> {
@@ -77,8 +81,30 @@ final class JvmHeapIndicator extends StatusBar.MeterLabel {
         if (maximum >= 0) {
             details += " · " + Translator.get("status_bar.jvm_heap_max", SizeFormat.format(maximum, SIZE_FORMAT));
         }
-        setToolTipText(details);
+        heapDetails = details;
+        updateTooltip();
         repaint();
+
+        if (!samplingSystemMemory) {
+            samplingSystemMemory = true;
+            CompletableFuture.supplyAsync(SystemMemory::sample).thenAccept(memory -> SwingUtilities.invokeLater(() -> {
+                samplingSystemMemory = false;
+                systemMemory = memory;
+                updateTooltip();
+            }));
+        }
+    }
+
+    private void updateTooltip() {
+        String system = Translator.get("status_bar.system_memory_unavailable");
+        if (systemMemory != null) {
+            long used = systemMemory.total - systemMemory.available;
+            system = Translator.get("status_bar.system_memory_details",
+                    SizeFormat.format(used, SIZE_FORMAT), (double) used / systemMemory.total,
+                    SizeFormat.format(systemMemory.available, SIZE_FORMAT), (double) systemMemory.available / systemMemory.total,
+                    SizeFormat.format(systemMemory.total, SIZE_FORMAT));
+        }
+        setToolTipText("<html>" + heapDetails + "<br>" + system + "</html>");
     }
 
     @Override

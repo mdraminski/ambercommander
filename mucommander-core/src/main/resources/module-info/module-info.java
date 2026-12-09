@@ -21,6 +21,7 @@ open module org.mucommander.core {
     // Java modules
     requires java.desktop;
     requires java.management;
+    requires jdk.management;
     requires java.rmi;
     requires java.security.jgss;
     requires java.sql;

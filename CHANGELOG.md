@@ -10,7 +10,13 @@
 
 - **Window Appearance on macOS.** Choose **Light**, **Dark**, or **Same as System** for native window decorations in **Preferences → Appearance**. **Apply** and **OK** update open windows immediately. [muCommander PR #1457](https://github.com/mucommander/mucommander/pull/1457)
 
+- **JVM status indicator.** Choose **Open System Settings…** from the JVM context menu on macOS, Windows, and Linux. The tooltip also shows used and available system RAM with percentages, plus total capacity.
+
+- **Clock clipboard actions.** Choose **Copy Date** for the local date in YYYY-MM-DD format or **Copy Timestamp** for a filename-friendly timestamp such as 2026-12-09_10-50-19.
+
 ### Changed
+
+- **Status bar tooltips.** The clock shows the day and week numbers and their totals for the year. JVM and Disk use consistent labels for memory and space usage.
 
 - **Interface icons.** Refined several icons in AmberFlat and AmberColor and corrected how disabled color icons are drawn so overlapping parts stay clear.
 

@@ -23,6 +23,7 @@ import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
+import java.awt.datatransfer.StringSelection;
 import java.awt.event.ActionEvent;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
@@ -35,9 +36,12 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
+import java.time.temporal.WeekFields;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
@@ -76,6 +80,7 @@ import com.mucommander.desktop.ActionType;
 import com.mucommander.text.SizeFormat;
 import com.mucommander.translator.Translator;
 import com.mucommander.ui.action.ActionManager;
+import com.mucommander.ui.dnd.ClipboardSupport;
 import com.mucommander.ui.icon.IconManager;
 import com.mucommander.ui.event.ActivePanelListener;
 import com.mucommander.ui.event.LocationEvent;
@@ -153,6 +158,7 @@ public class StatusBar extends JPanel {
     private static final int WIDGET_GAP = UiScale.scale(8);
     private static final int SELECTION_RESERVED_WIDTH = UiScale.scale(240);
     private static final int MINUTE_MILLIS = 60_000;
+    private static final DateTimeFormatter FILE_TIMESTAMP = DateTimeFormatter.ofPattern("uuuu-MM-dd_HH-mm-ss", Locale.ROOT);
 
     /** Thread which auto updates volume info */
     private Thread autoUpdateThread;
@@ -455,7 +461,12 @@ public class StatusBar extends JPanel {
         var monitor = new JMenuItem(Translator.get("status_bar.open_system_monitor_menu"), indicator.getIcon());
         monitor.addActionListener(statusBarAction(() -> openSystemMonitor(indicator)));
         popup.add(monitor);
-        popup.show(indicator, 0, -popup.getPreferredSize().height);
+
+        var settings = new JMenuItem(Translator.get("status_bar.open_system_settings"),
+                IconManager.getSvgIcon(IconManager.ACTION_ICON_SET, "OpenSystemSettings.svg", 16));
+        settings.addActionListener(statusBarAction(this::openSystemSettings));
+        popup.add(settings);
+        popup.show(indicator, indicator.getWidth() - popup.getPreferredSize().width, -popup.getPreferredSize().height);
     }
 
     private void openSystemMonitor(JvmHeapIndicator indicator) {
@@ -465,6 +476,19 @@ public class StatusBar extends JPanel {
                     if (isShowing()) {
                         JOptionPane.showMessageDialog(this, indicator.getToolTipText(),
                                 Translator.get("status_bar.jvm_details"), JOptionPane.INFORMATION_MESSAGE);
+                    }
+                });
+            }
+        });
+    }
+
+    private void openSystemSettings() {
+        CompletableFuture.supplyAsync(SystemToolLauncher::openSystemSettings).thenAccept(opened -> {
+            if (!opened) {
+                SwingUtilities.invokeLater(() -> {
+                    if (isShowing()) {
+                        JOptionPane.showMessageDialog(this, Translator.get("status_bar.system_settings_unavailable"),
+                                Translator.get("status_bar.jvm_details"), JOptionPane.WARNING_MESSAGE);
                     }
                 });
             }
@@ -600,6 +624,19 @@ public class StatusBar extends JPanel {
         var settings = new JMenuItem(Translator.get("status_bar.open_date_and_time_settings"), clockLabel.getIcon());
         settings.addActionListener(event -> openDateAndTimeSettings());
         popup.add(settings);
+        popup.addSeparator();
+
+        var copyIcon = IconManager.getSvgIcon(IconManager.ACTION_ICON_SET, "CopyFilesToClipboard.svg", 16);
+        var copyDate = new JMenuItem(Translator.get("status_bar.clock_copy_date"), copyIcon);
+        copyDate.addActionListener(event -> ClipboardSupport.setClipboardContents(
+                new StringSelection(LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE))));
+        popup.add(copyDate);
+
+        var copyTimestamp = new JMenuItem(Translator.get("status_bar.clock_copy_timestamp"), copyIcon);
+        copyTimestamp.addActionListener(event -> ClipboardSupport.setClipboardContents(
+                new StringSelection(LocalDateTime.now().format(FILE_TIMESTAMP))));
+        popup.add(copyTimestamp);
+
         var size = popup.getPreferredSize();
         popup.show(clockLabel, clockLabel.getWidth() - size.width, -size.height);
     }
@@ -623,9 +660,13 @@ public class StatusBar extends JPanel {
         var timeFormat = DateTimeFormatter.ofLocalizedTime(FormatStyle.MEDIUM).withLocale(locale);
         var dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale);
         var zoneFormat = DateTimeFormatter.ofPattern("zzzz", locale);
+        var date = now.toLocalDate();
+        var weekOfYear = WeekFields.of(locale).weekOfWeekBasedYear();
         String details = String.join("\n",
                 Translator.get("status_bar.clock_time", timeFormat.format(now)),
                 Translator.get("status_bar.clock_date", dateFormat.format(now)),
+                Translator.get("status_bar.clock_day_and_week", date.getDayOfYear(), date.lengthOfYear(),
+                        date.get(weekOfYear), date.range(weekOfYear).getMaximum()),
                 Translator.get("status_bar.clock_zone", zoneFormat.format(now), now.getZone().getId()));
         return "<html>" + details.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
                 .replace("\n", "<br>") + "</html>";
@@ -1026,11 +1067,13 @@ public class StatusBar extends JPanel {
                 details = Translator.get("status_bar.disk_usage_details", used, usedFraction, free,
                         (double) freeSpace / totalSpace, total);
             } else if (totalSpace >= 0) {
-                volumeInfo = Translator.get("status_bar.disk_capacity_only", SizeFormat.format(totalSpace, VOLUME_INFO_SIZE_FORMAT));
-                details = volumeInfo;
+                String total = SizeFormat.format(totalSpace, VOLUME_INFO_SIZE_FORMAT);
+                volumeInfo = Translator.get("status_bar.disk_capacity_only", total);
+                details = Translator.get("status_bar.volume_capacity", total);
             } else if (freeSpace >= 0) {
-                volumeInfo = Translator.get("status_bar.disk_free_only", SizeFormat.format(freeSpace, VOLUME_INFO_SIZE_FORMAT));
-                details = volumeInfo;
+                String free = SizeFormat.format(freeSpace, VOLUME_INFO_SIZE_FORMAT);
+                volumeInfo = Translator.get("status_bar.disk_free_only", free);
+                details = Translator.get("status_bar.volume_free", free);
             }
             setText(volumeInfo);
             setToolTipText(details);
