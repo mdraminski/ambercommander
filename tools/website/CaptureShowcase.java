@@ -72,6 +72,10 @@ public class CaptureShowcase {
                     frame.getRightPanel().tryChangeCurrentFolder(gallery);
                 });
                 Thread.sleep(2000);
+                if (Boolean.getBoolean("amber.showcase.syntaxColorsOnly")) {
+                    captureSyntaxColors();
+                    System.exit(0);
+                }
                 if (!quickViewOnly) {
                     edt(() -> {
                         writeFrame("folder-sizes", 0);
@@ -97,18 +101,8 @@ public class CaptureShowcase {
                             Thread.sleep(1200);
                             String view = (theme.equals("Amber Dark") ? "dark-" : "light-")
                                     + (color ? "color" : "flat");
-                            edt(() -> {
-                                var left = frame.getLeftPanel().getFileTable();
-                                for (int step = 0; step < 3; step++) {
-                                    String file = switch (step) {
-                                        case 0 -> "README.md";
-                                        case 1 -> "project.json";
-                                        default -> "WorkspaceConfig.java";
-                                    };
-                                    left.selectFile(FileFactory.getFile(workspace + "/" + file));
-                                    writeFrame(view, step);
-                                }
-                            });
+                            edt(() -> frame.getLeftPanel().getFileTable()
+                                    .selectFile(FileFactory.getFile(workspace + "/WorkspaceConfig.java")));
                             capture(view);
                         }
                     }
@@ -208,18 +202,7 @@ public class CaptureShowcase {
                 });
                 captureWindow("calculator", window -> window instanceof CalculatorDialog);
 
-                edt(() -> {
-                    var sample = FileFactory.getFile(workspace + "/WorkspaceConfig.java");
-                    frame.getLeftPanel().getFileTable().selectFile(sample);
-                    writeFrame("syntax-colors", 0);
-                    new InternalViewAction(frame, Map.of()).performAction();
-                });
-                Thread.sleep(1400);
-                Predicate<Window> viewer = window -> window instanceof JFrame && window != frame.getJFrame()
-                        && ((JFrame) window).getTitle().contains("WorkspaceConfig.java");
-                edt(() -> writeWindowFrame("syntax-colors", 1, Arrays.stream(Window.getWindows())
-                        .filter(Window::isShowing).filter(viewer).findFirst().orElseThrow(), null));
-                captureWindow("syntax-colors", viewer);
+                captureSyntaxColors();
 
                 captureBackgroundJobs();
                 Thread.sleep(650);
@@ -229,6 +212,29 @@ public class CaptureShowcase {
             } catch(Throwable e) { e.printStackTrace(); System.exit(2); }
         },"website-showcase").start();
     }
+    static void captureSyntaxColors() throws Exception {
+        String[] files = {"WorkspaceConfig.java", "gallery_demo.py", "README.md"};
+        for (int i = 0; i < files.length; i++) {
+            String name = files[i];
+            int step = i + 1;
+            edt(() -> {
+                frame.getLeftPanel().getFileTable().selectFile(FileFactory.getFile(workspace + "/" + name));
+                if (step == 1) writeFrame("syntax-colors", 0);
+                new InternalViewAction(frame, Map.of()).performAction();
+            });
+            Thread.sleep(1200);
+            Predicate<Window> viewer = window -> window instanceof JFrame viewerFrame
+                    && window != frame.getJFrame() && viewerFrame.getTitle().contains(name);
+            edt(() -> {
+                Window window = Arrays.stream(Window.getWindows())
+                        .filter(Window::isShowing).filter(viewer).findFirst().orElseThrow();
+                writeWindowFrame("syntax-colors", step, window, null);
+                if (step > 1) window.dispose();
+            });
+            if (step == 1) captureWindow("syntax-colors", viewer);
+        }
+    }
+
     static void captureFileFilter() throws Exception {
         var table = frame.getLeftPanel().getFileTable();
         edt(table::showFileFilter);

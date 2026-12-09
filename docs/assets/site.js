@@ -2,7 +2,7 @@
 (() => {
   const views = {
     'quick-view': ['Preview documents, code and images', 'Switch between formatted Markdown, plain text, Python code and an image while keeping the file list in view.'],
-    'syntax-colors': ['Syntax colors in the text viewer', 'Open source code in the internal Viewer (F3) to see syntax highlighting and line numbers styled for the active Amber theme.'],
+    'syntax-colors': ['Syntax colors in the text viewer', 'Open Java, Python and Markdown files in the internal Viewer (F3) to see syntax highlighting and line numbers styled for the active Amber theme.'],
     'thumbnails-gallery': ['Resizable thumbnail grid', 'Change thumbnail size and move the selection through the grid while keeping the file list in the other panel.'],
     'folder-sizes': ['Calculate and sort folder sizes', 'Calculate sizes in the active panel, then sort by Size. Folder sizes are color-coded relative to the other folders in the list.'],
     'properties': ['Folder size breakdown', 'Open Properties to calculate the total size and see which subfolders take up the most space.'],
@@ -16,6 +16,8 @@
     'light-flat': ['Amber Light · Flat', 'A light theme with theme-aware monochrome icons.']
   };
   const controls = [...document.querySelectorAll('[data-view]')];
+  const staticViews = new Set(controls.filter(button => button.hasAttribute('data-static'))
+    .map(button => button.dataset.view));
   const galleryControls = [...document.querySelectorAll('[data-gallery]')];
   const image = document.querySelector('#showcase-image');
   const enlarge = document.querySelector('#showcase-enlarge');
@@ -33,7 +35,7 @@
       button.setAttribute('aria-pressed', String(selected));
     });
     const still = `assets/screenshots/${key}.png`;
-    image.src = reducedMotion.matches ? still : motionSource(key);
+    image.src = reducedMotion.matches || staticViews.has(key) ? still : motionSource(key);
     image.alt = description;
     enlarge.dataset.fullImage = still;
     enlarge.dataset.caption = title;
@@ -64,7 +66,8 @@
   }));
 
   function motionSource(key) {
-    return `assets/screenshots/${key}-motion.png?v=3`;
+    const version = key === 'syntax-colors' ? 4 : 3;
+    return `assets/screenshots/${key}-motion.png?v=${version}`;
   }
 
   selectView(feature);
@@ -73,13 +76,10 @@
   const dialog = document.querySelector('#image-dialog');
   document.querySelectorAll('[data-full-image]').forEach(button => button.addEventListener('click', () => {
     const fullImage = document.querySelector('#dialog-image');
-    fullImage.src = button.dataset.fullImage;
+    fullImage.src = button === enlarge ? image.src : button.dataset.fullImage;
     fullImage.alt = button.dataset.caption;
     document.querySelector('#image-dialog-caption').textContent = button.dataset.caption;
     dialog.showModal();
-    if (button === enlarge && !reducedMotion.matches) {
-      fullImage.src = motionSource(currentView);
-    }
     document.body.classList.add('modal-open');
   }));
   document.querySelector('#close-dialog').addEventListener('click', () => dialog.close());

@@ -16,7 +16,9 @@ import struct
 import zlib
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--only-quick-view', action='store_true', help='Replace only the Quick View screenshot')
+scope = parser.add_mutually_exclusive_group()
+scope.add_argument('--only-quick-view', action='store_true', help='Replace only the Quick View screenshot')
+scope.add_argument('--only-syntax-colors', action='store_true', help='Replace only the text viewer showcase')
 parser.add_argument('--app', type=Path, help='Path to a packaged AmberCommander.app')
 parser.add_argument('--output', type=Path, help='Write captures to a separate directory for review')
 options = parser.parse_args()
@@ -107,10 +109,8 @@ animations = {
     'folder-sizes': [1000, 850, 2300],
     'properties': [800, 900, 2600],
     'calculator': [850, 950, 2100],
-    'syntax-colors': [1000, 2600],
+    'syntax-colors': [850, 2300, 2500, 2700],
 }
-for theme in ('dark-color', 'dark-flat', 'light-color', 'light-flat'):
-    animations[theme] = [1150, 1050, 1450]
 for view in animations:
     (frames / view).mkdir(parents=True)
 output.mkdir(parents=True, exist_ok=True)
@@ -122,7 +122,8 @@ preferences.mkdir()
 args = [str(runtime/'java'), f'-javaagent:{agent}={output}',
         f'-Damber.showcase.root={root}',
         f'-Damber.showcase.frames={frames}',
-        f'-Damber.showcase.quickViewOnly={str(options.only_quick_view).lower()}']
+        f'-Damber.showcase.quickViewOnly={str(options.only_quick_view).lower()}',
+        f'-Damber.showcase.syntaxColorsOnly={str(options.only_syntax_colors).lower()}']
 for line in (app/'AmberCommander.cfg').read_text().splitlines():
     if line.startswith('java-options='):
         args.append(line.split('=',1)[1].replace('$APPDIR', str(app)))
@@ -172,7 +173,9 @@ def write_animation(frames, output, delays):
 try:
     subprocess.run(args, check=True, timeout=90)
     if not options.only_quick_view:
-        for view, delays in animations.items():
+        selected = ['syntax-colors'] if options.only_syntax_colors else animations
+        for view in selected:
+            delays = animations[view]
             write_animation(frames / view, output / f'{view}-motion.png', delays)
 finally:
     session.cleanup()

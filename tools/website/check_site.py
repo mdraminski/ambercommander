@@ -15,10 +15,13 @@ class Page(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.ids = set()
         self.links = []
+        self.static_views = set()
         self.errors = []
 
     def handle_starttag(self, tag, attributes):
         attrs = dict(attributes)
+        if 'data-view' in attrs and 'data-static' in attrs:
+            self.static_views.add(attrs['data-view'])
         if 'id' in attrs:
             if attrs['id'] in self.ids:
                 self.errors.append(f"Duplicate ID: {attrs['id']}")
@@ -47,6 +50,8 @@ for key in views:
     image = DOCS / 'assets/screenshots' / f'{key}.png'
     if not image.is_file() or image.read_bytes()[:8] != b'\x89PNG\r\n\x1a\n':
         page.errors.append(f'Missing or invalid gallery PNG: {key}')
+    if key in page.static_views:
+        continue
     animation = image.with_name(f'{key}-motion.png')
     if not animation.is_file():
         page.errors.append(f'Missing gallery animation: {key}')
