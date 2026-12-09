@@ -88,7 +88,7 @@ public abstract class JobDialog extends FocusDialog {
             @Override
             public JComponent getTargetComponent() {
                 FileList fileList = new FileList(files, true);
-                fileList.setVisibleRowCount(NB_FILE_DETAILS_ROWS);
+                fileList.setVisibleRowCount(Math.max(1, Math.min(NB_FILE_DETAILS_ROWS, files.size())));
 
                 return new JScrollPane(fileList, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
             }

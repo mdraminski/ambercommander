@@ -35,6 +35,8 @@ import com.mucommander.ui.dialog.about.UserGuideDialog;
 import com.mucommander.ui.dialog.file.AbstractCopyDialog;
 import com.mucommander.ui.dialog.file.DeleteDialog;
 import com.mucommander.ui.dialog.file.PropertiesDialog;
+import com.mucommander.ui.dialog.file.ProgressDialog;
+import com.mucommander.ui.dialog.file.TransferDestinationDialog;
 import com.mucommander.ui.dialog.pref.PreferencesDialog;
 import com.mucommander.ui.dialog.pref.general.GeneralPreferencesDialog;
 import com.mucommander.ui.main.commandbar.CommandBar;
@@ -199,7 +201,9 @@ public class WindowManager implements WindowListener, ConfigurationListener {
             ThemeManager.refreshDisplayFonts();
             for (Window window : Window.getWindows()) {
                 if (window.isShowing()) {
-                    if (window instanceof GeneralPreferencesDialog || window instanceof AboutDialog || window instanceof UserGuideDialog) {
+                    if (window instanceof GeneralPreferencesDialog || window instanceof AboutDialog || window instanceof UserGuideDialog
+                            || window instanceof TransferDestinationDialog || window instanceof ProgressDialog
+                            || window instanceof PropertiesDialog) {
                         window.pack();
                     }
                     window.validate();

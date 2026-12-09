@@ -119,14 +119,12 @@ public class PropertiesDialog extends FocusDialog {
 
         JScrollPane content = new JScrollPane(sections);
         content.setBorder(BorderFactory.createEmptyBorder());
-        content.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         getContentPane().add(content, BorderLayout.CENTER);
         getContentPane().add(DialogToolkit.createOKPanel(okCancelButton, getRootPane(),
                 event -> dispose()), BorderLayout.SOUTH);
         AquaDialogControls.installOn(getContentPane());
         setInitialFocusComponent(okCancelButton);
-        setMinimumSize(new Dimension(485, 0));
-        setMaximumSize(new Dimension(675, 600));
+        constrainToUsableScreen();
 
         scan = new SwingWorker<PropertiesJob.Summary, PropertiesJob.Summary>() {
             @Override
@@ -195,7 +193,6 @@ public class PropertiesDialog extends FocusDialog {
     private void resizeToSections() {
         if (isShowing()) {
             pack();
-            DialogToolkit.fitToScreen(this);
         }
     }
 

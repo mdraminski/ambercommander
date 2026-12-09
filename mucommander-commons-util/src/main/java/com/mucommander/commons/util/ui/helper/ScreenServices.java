@@ -72,6 +72,14 @@ public class ScreenServices {
     }
 
 
+    /** Returns the window's monitor bounds, excluding system UI such as the Dock or taskbar. */
+    public static Rectangle getUsableScreenBounds(Window window) {
+        Rectangle bounds = window.getGraphicsConfiguration().getBounds();
+        Insets insets = getScreenInsets(window);
+        return new Rectangle(bounds.x + insets.left, bounds.y + insets.top,
+                bounds.width - insets.left - insets.right, bounds.height - insets.top - insets.bottom);
+    }
+
     /**
      * Returns the maximum dimensions for a full-screen window.
      *

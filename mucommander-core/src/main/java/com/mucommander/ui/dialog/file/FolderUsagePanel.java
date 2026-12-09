@@ -20,6 +20,7 @@ package com.mucommander.ui.dialog.file;
 import com.mucommander.job.impl.PropertiesJob;
 import com.mucommander.text.SizeFormat;
 import com.mucommander.translator.Translator;
+import com.mucommander.ui.theme.UiScale;
 
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
@@ -73,12 +74,16 @@ final class FolderUsagePanel extends JPanel {
     }
 
     private void addRow(int row, String name, long bytes, long total) {
-        JLabel title = new JLabel();
+        JLabel title = new JLabel() {
+            @Override
+            public Dimension getPreferredSize() {
+                Dimension preferred = super.getPreferredSize();
+                return new Dimension(Math.min(preferred.width, UiScale.scale(155)), preferred.height);
+            }
+        };
         title.putClientProperty("html.disable", true);
         title.setText(name);
         title.setToolTipText(BasicHTML.isHTMLString(name) ? " " + name : name);
-        // Keep the dialog compact even when a filename is long.
-        title.setPreferredSize(new Dimension(155, title.getPreferredSize().height));
 
         double share = total == 0 ? 0 : (double) bytes / total;
         NumberFormat percentFormat = NumberFormat.getPercentInstance();

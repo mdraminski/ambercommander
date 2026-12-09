@@ -20,6 +20,8 @@
 
 - **Preferences startup delay.** Open Preferences immediately after launch without waiting for the deferred Look & Feel list to load.
 
+- **Scaled file operation dialogs.** Copy, Move, Progress, and Properties size to their content at the current **UI Scale** and fit within the monitor’s usable area. [muCommander PR #1539](https://github.com/mucommander/mucommander/pull/1539)
+
 ### Build and CI
 
 - **Linux desktop integration.** Package the Linux desktop adapters as an explicit Java module with a declared service provider. [muCommander PR #1540](https://github.com/mucommander/mucommander/pull/1540)

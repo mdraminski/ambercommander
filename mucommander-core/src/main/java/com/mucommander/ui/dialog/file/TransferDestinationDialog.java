@@ -19,18 +19,19 @@
 package com.mucommander.ui.dialog.file;
 
 import java.awt.BorderLayout;
-import java.awt.Dimension;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.lang.reflect.InvocationTargetException;
 
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -87,11 +88,6 @@ public abstract class TransferDestinationDialog extends JobDialog implements Act
     /** Background thread that is currently being executed, <code>null</code> if there is none. */
     private Thread thread;
 
-    // Dialog size constraints
-    protected final static Dimension MINIMUM_DIALOG_DIMENSION = new Dimension(360,0);
-    // Dialog width should not exceed 360, height is not an issue (always the same)
-    protected final static Dimension MAXIMUM_DIALOG_DIMENSION = new Dimension(400,10000);
-
     private final static FileCollisionDialog.FileCollisionAction DEFAULT_ACTIONS[] = {
         FileCollisionDialog.FileCollisionAction.CANCEL,
         FileCollisionDialog.FileCollisionAction.SKIP,
@@ -112,7 +108,7 @@ public abstract class TransferDestinationDialog extends JobDialog implements Act
         mainPanel.add(new JLabel(labelText+" :"));
 
         // Create a path field with auto-completion capabilities
-        pathField = new FilePathField();
+        pathField = new FilePathField(26);
 
         JPanel borderPanel = new JPanel(new BorderLayout());
         borderPanel.add(pathField, BorderLayout.CENTER);
@@ -149,8 +145,6 @@ public abstract class TransferDestinationDialog extends JobDialog implements Act
         runInBackgroundCheckBox = new JCheckBox(Translator.get("destination_dialog.run_in_background"));
         mainPanel.add(runInBackgroundCheckBox);
 
-        getContentPane().add(mainPanel, BorderLayout.NORTH);
-
         // Create file details button and OK/cancel buttons and lay them out a single row
         JPanel fileDetailsPanel = createFileDetailsPanel();
 
@@ -159,16 +153,16 @@ public abstract class TransferDestinationDialog extends JobDialog implements Act
         okButton.setEnabled(false);
         JButton cancelButton = new JButton(Translator.get("cancel"));
 
-        YBoxPanel buttonsPanel = new YBoxPanel(10);
-        buttonsPanel.add(createButtonsPanel(createFileDetailsButton(fileDetailsPanel),
-                DialogToolkit.createOKCancelPanel(okButton, cancelButton, getRootPane(), this)));
-        buttonsPanel.add(fileDetailsPanel);
+        JPanel form = new JPanel(new BorderLayout());
+        form.add(mainPanel, BorderLayout.NORTH);
+        form.add(fileDetailsPanel, BorderLayout.CENTER);
+        JScrollPane content = new JScrollPane(form);
+        content.setBorder(BorderFactory.createEmptyBorder());
+        getContentPane().add(content, BorderLayout.CENTER);
+        getContentPane().add(createButtonsPanel(createFileDetailsButton(fileDetailsPanel),
+                DialogToolkit.createOKCancelPanel(okButton, cancelButton, getRootPane(), this)), BorderLayout.SOUTH);
 
-        getContentPane().add(buttonsPanel, BorderLayout.SOUTH);
-
-        // Set minimum/maximum dimension
-        setMinimumSize(MINIMUM_DIALOG_DIMENSION);
-        setMaximumSize(MAXIMUM_DIALOG_DIMENSION);
+        constrainToUsableScreen();
 
         // Dispose this dialog when the close window button is pressed
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);

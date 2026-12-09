@@ -35,13 +35,14 @@ import java.awt.event.WindowEvent;
 import java.util.Arrays;
 import java.util.Vector;
 
-import javax.swing.Box;
 import javax.swing.ImageIcon;
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
+import javax.swing.JScrollPane;
 import javax.swing.UIManager;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
@@ -114,19 +115,13 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
     private final static String HIDE_ICON = "hide.png";
     private final static String CURRENT_SPEED_ICON = "speed.png";
 
-    // Dialog width is constrained to 410, height is not an issue (always the same)
-    private final static Dimension MAXIMUM_DIALOG_DIMENSION = new Dimension(410,10000);
-    private final static Dimension MINIMUM_DIALOG_DIMENSION = new Dimension(410,0);
-
     /** Height allocated to the 'speed graph' */
     private final static int SPEED_GRAPH_HEIGHT = 80;
 
     public ProgressDialog(MainFrame mainFrame, String title) {
         super(mainFrame.getJFrame(), title, mainFrame.getJFrame());
 
-        // Sets maximum and minimum dimensions for this dialog
-        setMaximumSize(MAXIMUM_DIALOG_DIMENSION);
-        setMinimumSize(MINIMUM_DIALOG_DIMENSION);
+        constrainToUsableScreen();
 
         setResizable(false);
     }
@@ -235,7 +230,6 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
             YBoxPanel advancedPanel = new YBoxPanel();
 
             this.speedGraph = new SpeedGraph();
-            speedGraph.setPreferredSize(new Dimension(0, SPEED_GRAPH_HEIGHT));
             advancedPanel.add(speedGraph);
 
             advancedPanel.addSpace(5);
@@ -270,8 +264,9 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
                                                                                MuPreferences.DEFAULT_PROGRESS_DIALOG_CLOSE_WHEN_FINISHED));
         yPanel.add(closeWhenFinishedCheckBox);
 
-        yPanel.add(Box.createVerticalGlue());
-        contentPane.add(yPanel, BorderLayout.CENTER);
+        JScrollPane progressPane = new JScrollPane(yPanel);
+        progressPane.setBorder(BorderFactory.createEmptyBorder());
+        contentPane.add(progressPane, BorderLayout.CENTER);
 
         pauseResumeButton = createOperationButton("pause", PAUSE_ICON);
 
@@ -585,7 +580,9 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
         private Stroke lineStroke = new BasicStroke(STROKE_WIDTH);
 
 
-        private SpeedGraph() {
+        @Override
+        public Dimension getPreferredSize() {
+            return new Dimension(0, UiScale.scale(SPEED_GRAPH_HEIGHT));
         }
 
 

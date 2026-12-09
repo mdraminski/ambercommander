@@ -22,6 +22,8 @@ import java.awt.Component;
 import java.awt.Dialog;
 import java.awt.Dimension;
 import java.awt.Frame;
+import java.awt.Rectangle;
+import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowEvent;
@@ -42,6 +44,7 @@ import org.slf4j.LoggerFactory;
 
 import com.mucommander.commons.runtime.OsFamily;
 import com.mucommander.commons.util.ui.helper.FocusRequester;
+import com.mucommander.commons.util.ui.helper.ScreenServices;
 
 
 /**
@@ -62,6 +65,8 @@ public class FocusDialog extends JDialog implements WindowListener {
 
     /** Maximum dimensions of this dialog, may be null */
     private Dimension maximumDimension;
+
+    private boolean constrainToUsableScreen;
 
     /** Has this window been activated yet ? */
     private boolean firstTimeActivated;
@@ -164,6 +169,11 @@ public class FocusDialog extends JDialog implements WindowListener {
     }
 
 
+    /** Packs to the preferred content size, bounded by the usable area of the dialog's monitor. */
+    protected final void constrainToUsableScreen() {
+        constrainToUsableScreen = true;
+    }
+
     /**
      * Specifies whether this dialog can be automatically disposed using the 'Escape' key and 'Apple+W' under Mac OS X.
      * If enabled, {@link #dispose()} will be called when one of those keystrokes is pressed from any component
@@ -182,6 +192,14 @@ public class FocusDialog extends JDialog implements WindowListener {
     @Override
     public void pack()  {
         super.pack();
+        if (constrainToUsableScreen) {
+            Rectangle screen = getUsableBounds();
+            DialogToolkit.fitToMaxDimension(this, screen.getSize());
+            if (isShowing()) {
+                keepOnScreen(screen);
+            }
+            return;
+        }
         if(maximumDimension!=null)
             DialogToolkit.fitToMaxDimension(this, maximumDimension);
         else
@@ -189,6 +207,17 @@ public class FocusDialog extends JDialog implements WindowListener {
 
         if(minimumDimension!=null)
             DialogToolkit.fitToMinDimension(this, minimumDimension);
+    }
+
+    private Rectangle getUsableBounds() {
+        Window owner = getOwner();
+        return ScreenServices.getUsableScreenBounds(isShowing() || owner == null ? this : owner);
+    }
+
+    private void keepOnScreen(Rectangle screen) {
+        int x = Math.max(screen.x, Math.min(getX(), screen.x + screen.width - getWidth()));
+        int y = Math.max(screen.y, Math.min(getY(), screen.y + screen.height - getHeight()));
+        setLocation(x, y);
     }
 
     /**
@@ -203,6 +232,9 @@ public class FocusDialog extends JDialog implements WindowListener {
             setLocation(
                     locationRelativeComp.getX() + (locationRelativeComp.getWidth() - getWidth()) / 2,
                     locationRelativeComp.getY() + (locationRelativeComp.getHeight() - getHeight()) / 2);
+        }
+        if (constrainToUsableScreen) {
+            keepOnScreen(getUsableBounds());
         }
         setVisible(true);
     }
