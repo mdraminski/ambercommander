@@ -17,7 +17,6 @@
 
 package com.mucommander.ui.dialog.calculator;
 
-import com.formdev.flatlaf.FlatClientProperties;
 import com.mucommander.commons.util.ui.dialog.FocusDialog;
 import com.mucommander.translator.Translator;
 import com.mucommander.ui.dialog.calculator.CalculatorExpression.CalculationException;
@@ -25,6 +24,7 @@ import com.mucommander.ui.dialog.calculator.CalculatorExpression.Mode;
 import com.mucommander.ui.dnd.ClipboardSupport;
 import com.mucommander.ui.theme.Theme;
 import com.mucommander.ui.theme.ThemeManager;
+import com.mucommander.ui.theme.UiScale;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -35,17 +35,23 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
+import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.plaf.basic.BasicGraphicsUtils;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Frame;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.RenderingHints;
 import java.awt.datatransfer.StringSelection;
+import java.awt.geom.RoundRectangle2D;
 import java.math.BigDecimal;
 import java.util.EnumMap;
 import java.util.Locale;
@@ -102,10 +108,7 @@ public final class CalculatorDialog extends FocusDialog {
         modes.add(new JLabel(text("input_base")));
         ButtonGroup group = new ButtonGroup();
         for (Mode base : Mode.values()) {
-            JToggleButton button = new JToggleButton(base.name());
-            button.putClientProperty(FlatClientProperties.STYLE, Map.of(
-                    "selectedBackground", ThemeManager.getCurrentColor(Theme.FILE_TABLE_SELECTED_BACKGROUND_COLOR),
-                    "selectedForeground", ThemeManager.getCurrentColor(Theme.FILE_SELECTED_FOREGROUND_COLOR)));
+            JToggleButton button = new BaseButton(base.name());
             modeButtons.put(base, button);
             group.add(button);
             modes.add(button);
@@ -201,6 +204,91 @@ public final class CalculatorDialog extends FocusDialog {
             }
         } catch (CalculationException e) {
             status.setText(text(e.error().name().toLowerCase(Locale.ROOT)));
+        }
+    }
+
+    /** Paints the latched state with the theme's selection colors, including under Aqua. */
+    private static final class BaseButton extends JToggleButton {
+        BaseButton(String label) {
+            super(label);
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            if (!isSelected() || !isEnabled()) {
+                super.paintComponent(graphics);
+                return;
+            }
+
+            Color background = ThemeManager.getCurrentColor(Theme.FILE_TABLE_SELECTED_BACKGROUND_COLOR);
+            Color foreground = ThemeManager.getCurrentColor(Theme.FILE_SELECTED_FOREGROUND_COLOR);
+            if (contrast(foreground, background) < 4.5) {
+                if (luminance(foreground) > luminance(background)) {
+                    background = background.darker();
+                } else {
+                    foreground = foreground.darker();
+                }
+                if (contrast(foreground, background) < 4.5) {
+                    foreground = contrast(Color.BLACK, background) >= 4.5 ? Color.BLACK : Color.WHITE;
+                }
+            }
+            Graphics2D g = (Graphics2D) graphics.create();
+            try {
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int arc = UiScale.scale(9);
+                // Aqua paints its rounded button face inside the component's outer padding.
+                boolean aqua = "Aqua".equals(UIManager.getLookAndFeel().getID());
+                int xInset = aqua ? UiScale.scale(7) : 1;
+                int yInset = aqua ? UiScale.scale(4) : 1;
+                var surface = new RoundRectangle2D.Float(xInset, yInset,
+                        getWidth() - 2 * xInset - 1, getHeight() - 2 * yInset - 1, arc, arc);
+                g.setColor(background);
+                g.fill(surface);
+                // A darker top edge and a lower label give the selected button an inset appearance.
+                var clip = g.getClip();
+                g.clip(surface);
+                g.setColor(background.darker());
+                g.fillRect(xInset, yInset, getWidth() - 2 * xInset, UiScale.scale(3));
+                g.setClip(clip);
+                g.draw(surface);
+
+                g.setColor(foreground);
+                if (isFocusOwner() && isFocusPainted()) {
+                    int focusX = xInset + UiScale.scale(3);
+                    int focusY = yInset + UiScale.scale(3);
+                    g.drawRoundRect(focusX, focusY, getWidth() - 2 * focusX - 1, getHeight() - 2 * focusY - 1, arc, arc);
+                }
+                g.setFont(getFont());
+                var metrics = g.getFontMetrics();
+                String label = getText();
+                float x = (getWidth() - metrics.stringWidth(label)) / 2f;
+                float y = (getHeight() + metrics.getAscent() - metrics.getDescent()) / 2f + UiScale.scale(1);
+                BasicGraphicsUtils.drawStringUnderlineCharAt(this, g, label, getDisplayedMnemonicIndex(), x, y);
+            } finally {
+                g.dispose();
+            }
+        }
+
+        private static double contrast(Color first, Color second) {
+            double a = luminance(first);
+            double b = luminance(second);
+            return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        }
+
+        private static double luminance(Color color) {
+            return 0.2126 * linear(color.getRed()) + 0.7152 * linear(color.getGreen()) + 0.0722 * linear(color.getBlue());
+        }
+
+        private static double linear(int value) {
+            double channel = value / 255.0;
+            return channel <= 0.04045 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4);
+        }
+
+        @Override
+        protected void paintBorder(Graphics graphics) {
+            if (!isSelected() || !isEnabled()) {
+                super.paintBorder(graphics);
+            }
         }
     }
 

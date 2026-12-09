@@ -22,7 +22,7 @@
 
 ### Fixed
 
-- **Calculator contrast.** Keep decimal, hexadecimal, and binary results readable in light and dark themes.
+- **Calculator readability.** Keep decimal, hexadecimal, and binary results readable in light and dark themes, and give the selected input base a pressed appearance using the theme’s selection colors.
 
 - **Notification popups.** Apply opacity only to a popup's own window. Lightweight shortcut notifications no longer try to change the opacity of the main window. [muCommander PR #1541](https://github.com/mucommander/mucommander/pull/1541)
 
