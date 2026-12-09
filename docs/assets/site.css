@@ -137,14 +137,30 @@ h1 {
   letter-spacing:-.065em;
   line-height:1.02
 }
-h1 span {
+.hero-name {
+  color:var(--amber)
+}
+@supports (background-clip:text) {
+  @media (forced-colors:none) {
+    .hero-name {
+      background:linear-gradient(180deg,#ffe299 8%,#ffc842 40%,#f68a15 79%,#e96e0d 100%);
+      background-clip:text;
+      color:transparent;
+      filter:drop-shadow(0 2px 0 #773307)
+    }
+  }
+}
+.hero-subtitle {
   display:block;
-  margin-top:.28em;
-  color:var(--amber);
-  font-size:.55em;
+  margin-top:.55em;
+  font-size:clamp(16px,2.4vw,27px);
   font-weight:450;
-  letter-spacing:-.045em;
-  line-height:1.12
+  letter-spacing:-.025em;
+  line-height:1.2
+}
+.hero-subtitle span {
+  display:inline-block;
+  white-space:nowrap
 }
 .hero-description {
   max-width:520px;
