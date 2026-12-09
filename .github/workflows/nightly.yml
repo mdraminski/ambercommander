@@ -16,14 +16,7 @@ jobs:
   packages:
     uses: ./.github/workflows/package.yml
     with:
-      sign-macos: ${{ github.event_name == 'schedule' }}
-    secrets:
-      MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
-      MACOS_CERTIFICATE_PWD: ${{ secrets.MACOS_CERTIFICATE_PWD }}
-      MACOS_IDENTITY: ${{ secrets.MACOS_IDENTITY }}
-      MACOS_APPLE_ID: ${{ secrets.MACOS_APPLE_ID }}
-      MACOS_APP_SPECIFIC_PASSWORD: ${{ secrets.MACOS_APP_SPECIFIC_PASSWORD }}
-      MACOS_TEAM_ID: ${{ secrets.MACOS_TEAM_ID }}
+      sign-macos: false
 
   publish-nightly:
     if: github.event_name == 'schedule'
