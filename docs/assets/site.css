@@ -335,56 +335,49 @@ h1 {
   color:var(--text);
   font-weight:550
 }
-.section-heading {
-  display:flex;
-  justify-content:space-between;
-  align-items:end;
-  gap:40px;
-  margin-bottom:44px
+.showcase {
+  background:var(--paper);
+  color:var(--ink)
 }
-.section-heading>p {
-  font-size:13px;
-  max-width:300px;
-  line-height:1.8
+.showcase p {
+  color:#65665f
 }
-.features {
-  padding-bottom:64px
+.showcase-heading {
+  margin-bottom:28px
+}
+.showcase-heading .eyebrow {
+  color:#8f580f
 }
 .feature-list {
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
   column-gap:48px;
-  margin:0;
+  margin:0 0 24px;
   padding-left:20px;
-  color:var(--muted);
-  font-size:14px
+  color:#51524b;
+  font-size:14px;
+  line-height:1.55
 }
 .feature-list li {
   padding:12px 0;
-  border-top:1px solid var(--line)
+  border-top:1px solid #d5d0c5
 }
 .feature-list li::marker {
-  color:var(--amber)
+  color:#8f580f
 }
 .feature-list strong {
-  color:var(--text)
+  color:var(--ink)
+}
+.showcase-footer {
+  border-top:1px solid #d5d0c5;
+  padding-top:16px;
+  margin-top:10px
 }
 .feature-links {
   display:flex;
   flex-wrap:wrap;
   gap:12px 28px;
-  margin-top:22px;
-  color:var(--amber)
-}
-.showcase {
-  background:var(--paper);
-  color:var(--ink)
-}
-.showcase .eyebrow {
-  color:#8f580f
-}
-.showcase p {
-  color:#65665f
+  color:#794b16
 }
 .showcase-nav {
   display:flex;
@@ -464,9 +457,6 @@ h1 {
 .download-heading {
   max-width:600px
 }
-.download-heading h2 {
-  font-size:clamp(46px,6vw,76px)
-}
 .download-heading>p:last-child {
   color:#584b35;
   font-size:14px;
@@ -538,9 +528,6 @@ code {
   align-items:center;
   justify-content:space-between;
   gap:60px
-}
-.community h2 {
-  font-size:34px
 }
 .community p:last-child {
   max-width:570px;
@@ -802,17 +789,8 @@ h1 {
 .story-copy p {
   font-size:14px
 }
-.section-heading {
-  display:block;
-  margin-bottom:28px
-}
-.section-heading>p {
-  font-size:12px;
-  margin-top:22px;
-  max-width:450px
-}
-.features {
-  padding-bottom:42px
+.showcase-heading {
+  margin-bottom:20px
 }
 .feature-list {
   grid-template-columns:1fr
@@ -868,9 +846,6 @@ h1 {
 .community {
   padding-block:55px;
   display:block
-}
-.community h2 {
-  font-size:30px
 }
 .community-actions {
   align-items:start;

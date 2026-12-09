@@ -11,7 +11,7 @@
   <title>AmberCommander — Dual-pane file manager</title>
   <link rel="canonical" href="https://ambercommander.eu/">
   <link rel="icon" href="assets/ambercommander.png" type="image/png">
-  <link rel="stylesheet" href="assets/site.css?v=hero-amber">
+  <link rel="stylesheet" href="assets/site.css?v=section-headings">
   <script src="assets/site.js?v=4" defer></script>
 </head>
 <body>
@@ -44,27 +44,21 @@
       <div><p class="eyebrow">Why another commander?</p><h2>The tools you missed.<br>The details you wanted.</h2></div>
       <div class="story-copy"><p>AmberCommander began with years of daily use of muCommander and trolCommander. When trolCommander’s development largely stopped, there were useful tools worth keeping — and new ideas worth building.</p><p>This independent muCommander fork brings selected trolCommander features forward and adds richer previews, folder analysis, scalable icons and a cohesive visual identity. The focus is practical: fewer interruptions between finding a file and understanding it.</p><p class="attribution">Built and maintained by <strong>Michal Draminski</strong>, a Java developer from Poland. Named after Baltic amber, the gold of the north.</p></div>
     </section>
-    <section id="features" class="features section-wrap" aria-labelledby="features-title">
-      <div class="section-heading">
-        <h2 id="features-title">What Amber adds to muCommander</h2>
-      </div>
-      <ul class="feature-list">
-        <li><strong>File previews.</strong> Read Markdown, inspect images and page through PDFs in the opposite panel. Browse images and PDFs in a resizable thumbnail grid.</li>
-        <li><strong>Folder sizes and details.</strong> Compare folders with color-coded sizes and open Properties to see which items take up the most space.</li>
-        <li><strong>Themes, icons and scaling.</strong> Choose from three themes and two SVG icon sets. Scale interface text and controls in Appearance preferences.</li>
-        <li><strong>File tools.</strong> Compare files by content or in an external diff tool, manage symbolic links and open the terminal from the command bar.</li>
-        <li><strong>Status bar controls.</strong> Open system tools from the status bar, track background operations with separate progress meters and eject external disks.</li>
-        <li><strong>Fixes for inherited bugs.</strong> Cancelled copies preserve existing destination files, packaged builds browse and extract RAR and 7z, and slow SMB disk queries run in the background.</li>
-      </ul>
-      <div class="feature-links">
-        <a class="text-link" href="https://github.com/mdraminski/ambercommander/blob/HEAD/CHANGELOG.md">Read the changelog <span aria-hidden="true">↗</span></a>
-        <a class="text-link" href="https://github.com/mdraminski/ambercommander/blob/HEAD/docs/USER_GUIDE.md">User guide and keyboard shortcuts <span aria-hidden="true">↗</span></a>
-      </div>
-    </section>
-    <section id="showcase" class="showcase section-space">
+    <section id="features" class="showcase section-space" aria-labelledby="features-title">
       <div class="section-wrap">
-        <div class="section-heading"><div><p class="eyebrow">A closer look</p><h2>A familiar commander.<br>A workspace of your own.</h2></div><p>Choose a feature to see how it works.<br>Click the image to enlarge it.</p></div>
-        <div class="showcase-nav">
+        <header class="showcase-heading">
+          <p class="eyebrow">What Amber adds to muCommander?</p>
+          <h2 id="features-title">A familiar commander.<br> A workspace of your dreams.</h2>
+        </header>
+        <ul class="feature-list">
+          <li><strong>File previews.</strong> Read Markdown, inspect images and page through PDFs in the opposite panel. Browse images and PDFs in a resizable thumbnail grid.</li>
+          <li><strong>Folder sizes and details.</strong> Compare folders with color-coded sizes and open Properties to see which items take up the most space.</li>
+          <li><strong>Themes, icons and scaling.</strong> Choose from three themes and two SVG icon sets. Scale interface text and controls in Appearance preferences.</li>
+          <li><strong>File tools.</strong> Compare files by content or in an external diff tool, manage symbolic links and open the terminal from the command bar.</li>
+          <li><strong>Status bar controls.</strong> Open system tools from the status bar, track background operations with separate progress meters and eject external disks.</li>
+          <li><strong>Fixes for inherited bugs.</strong> Cancelled copies preserve existing destination files, packaged builds browse and extract RAR and 7z, and slow SMB disk queries run in the background.</li>
+        </ul>
+        <div id="showcase" class="showcase-nav">
           <div class="showcase-controls" role="group" aria-label="Feature views">
             <button type="button" class="selected" aria-pressed="true" data-view="quick-view">Quick View</button>
             <button type="button" aria-pressed="false" data-view="thumbnails-gallery">Thumbnails</button>
@@ -98,9 +92,15 @@
           </figcaption>
         </figure>
         <noscript><p>Open a capture directly:</p><p><a href="assets/screenshots/quick-view-motion.png?v=3">Quick View</a> · <a href="assets/screenshots/syntax-colors-motion.png?v=3">Viewer Syntax Colors</a> · <a href="assets/screenshots/thumbnails-gallery-motion.png?v=3">Thumbnails</a> · <a href="assets/screenshots/folder-sizes-motion.png?v=3">Folder Sizes</a> · <a href="assets/screenshots/properties-motion.png?v=3">Properties</a> · <a href="assets/screenshots/filter-files-motion.png?v=3">Filter Files</a> · <a href="assets/screenshots/folder-tabs-motion.png?v=3">Folder Tab Drag</a> · <a href="assets/screenshots/background-tasks-motion.png?v=3">Background Tasks</a> · <a href="assets/screenshots/calculator-motion.png?v=3">Calculator</a> · <a href="assets/screenshots/dark-color-motion.png?v=3">Dark / Color</a> · <a href="assets/screenshots/dark-flat-motion.png?v=3">Dark / Flat</a> · <a href="assets/screenshots/light-color-motion.png?v=3">Light / Color</a> · <a href="assets/screenshots/light-flat-motion.png?v=3">Light / Flat</a></p></noscript>
+        <div class="showcase-footer">
+          <div class="feature-links">
+            <a class="text-link" href="https://github.com/mdraminski/ambercommander/blob/HEAD/CHANGELOG.md">Read the changelog <span aria-hidden="true">↗</span></a>
+            <a class="text-link" href="https://github.com/mdraminski/ambercommander/blob/HEAD/docs/USER_GUIDE.md">User guide and keyboard shortcuts <span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
       </div>
     </section>
-    <section id="download" class="download section-space"><div class="section-wrap"><div class="download-heading"><p class="eyebrow">Make room for a better workflow</p><h2>Your files.<br>Your next move.</h2><p>Get the latest release of AmberCommander. Free, open source, and built for macOS, Windows and Linux, with development focused on macOS.</p></div><div class="download-grid"><a href="https://github.com/mdraminski/ambercommander/releases/latest"><span class="os-mark" aria-hidden="true">⌘</span><h3>macOS <span>↗</span></h3><p>Choose your processor architecture.<br>Open the DMG and drag to Applications.</p><span class="download-link">View macOS packages</span></a><a href="https://github.com/mdraminski/ambercommander/releases/latest"><span class="os-mark" aria-hidden="true">⊞</span><h3>Windows <span>↗</span></h3><p>Run the MSI installer.<br>Launch from the Start menu.</p><span class="download-link">View Windows packages</span></a><a href="https://github.com/mdraminski/ambercommander/releases/latest"><span class="os-mark" aria-hidden="true">$</span><h3>Linux <span>↗</span></h3><p>Install a DEB or RPM package.<br>The TGZ requires a separate Java 21 runtime.</p><span class="download-link">View Linux packages</span></a></div><p class="download-note">The macOS DMG, Windows MSI and ARM64 ZIP, and Linux DEB and RPM packages include Java 21. Choose your OS and architecture on the release page. Prefer to build? Use <code>./gradlew run</code> with JDK 21. <a href="https://github.com/mdraminski/ambercommander#build-from-source">Build instructions ↗</a></p></div></section>
+    <section id="download" class="download section-space"><div class="section-wrap"><div class="download-heading"><p class="eyebrow">Make room for a better workflow</p><h2>Your files.<br> Your next move.</h2><p>Get the latest release of AmberCommander. Free, open source, and built for macOS, Windows and Linux, with development focused on macOS.</p></div><div class="download-grid"><a href="https://github.com/mdraminski/ambercommander/releases/latest"><span class="os-mark" aria-hidden="true">⌘</span><h3>macOS <span>↗</span></h3><p>Choose your processor architecture.<br>Open the DMG and drag to Applications.</p><span class="download-link">View macOS packages</span></a><a href="https://github.com/mdraminski/ambercommander/releases/latest"><span class="os-mark" aria-hidden="true">⊞</span><h3>Windows <span>↗</span></h3><p>Run the MSI installer.<br>Launch from the Start menu.</p><span class="download-link">View Windows packages</span></a><a href="https://github.com/mdraminski/ambercommander/releases/latest"><span class="os-mark" aria-hidden="true">$</span><h3>Linux <span>↗</span></h3><p>Install a DEB or RPM package.<br>The TGZ requires a separate Java 21 runtime.</p><span class="download-link">View Linux packages</span></a></div><p class="download-note">The macOS DMG, Windows MSI and ARM64 ZIP, and Linux DEB and RPM packages include Java 21. Choose your OS and architecture on the release page. Prefer to build? Use <code>./gradlew run</code> with JDK 21. <a href="https://github.com/mdraminski/ambercommander#build-from-source">Build instructions ↗</a></p></div></section>
     <section class="community section-wrap"><div><p class="eyebrow">Built in the open</p><h2>Help shape what comes next.</h2><p>Found a bug? Missing a tool? Share a reproducible report, suggest an improvement or contribute a pull request.</p></div><div class="community-actions"><a class="button secondary" href="https://github.com/mdraminski/ambercommander/issues">Report or suggest <span aria-hidden="true">↗</span></a><a class="text-link" href="https://github.com/mdraminski/ambercommander">Explore the source ↗</a></div></section>
   </main>
   <footer class="footer section-wrap"><a class="brand" href="#"><img src="assets/ambercommander.png" width="32" height="32" alt=""><span>AmberCommander</span></a><p>By Michal Draminski. Built on muCommander, with selected features adapted from trolCommander.<br>Thanks to both communities and to Oleg Trifonov. <a href="https://github.com/mdraminski/ambercommander/blob/ambercommander/initial-release/LICENSE">GPL v3 &amp; third-party notices</a>.</p><a href="https://github.com/mdraminski/ambercommander">GitHub ↗</a></footer>
