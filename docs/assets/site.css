@@ -409,7 +409,7 @@ h1 {
 .showcase-options {
   flex-basis:100%
 }
-.showcase-secondary button[aria-expanded="true"],.showcase-actions button[aria-pressed="true"] {
+.showcase-secondary button[aria-expanded="true"] {
   border-color:#ac7439;
   color:#794b16;
   background:#f5e5cc
@@ -425,27 +425,6 @@ h1 {
   border-radius:7px;
   box-shadow:0 18px 35px #39322420;
   border:1px solid #b6b2a7
-}
-.showcase-frame figcaption {
-  display:flex;
-  align-items:flex-start;
-  justify-content:space-between;
-  flex-wrap:wrap;
-  gap:12px 24px;
-  margin-top:21px;
-  min-height:82px
-}
-.showcase-frame figcaption > div:first-child {
-  flex:1 1 400px
-}
-.showcase-frame h3 {
-  font-size:24px;
-  margin:0 0 7px
-}
-.showcase-frame figcaption p {
-  margin:0;
-  font-size:13px;
-  line-height:1.55
 }
 .download {
   background:#eeb665;
@@ -807,14 +786,8 @@ h1 {
   font-size:11px;
   padding:8px 5px
 }
-.showcase-secondary button,.showcase-options button,.showcase-actions button {
+.showcase-secondary button,.showcase-options button {
   padding-inline:10px
-}
-.showcase-frame figcaption {
-  margin-top:16px
-}
-.showcase-frame h3 {
-  font-size:21px
 }
 .download-grid {
   grid-template-columns:1fr;

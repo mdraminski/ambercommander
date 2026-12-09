@@ -19,7 +19,6 @@
   const galleryControls = [...document.querySelectorAll('[data-gallery]')];
   const image = document.querySelector('#showcase-image');
   const enlarge = document.querySelector('#showcase-enlarge');
-  const syntax = document.querySelector('#showcase-syntax');
   let feature = 'quick-view';
   let gallery = null;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -29,19 +28,15 @@
     const [title, description] = views[key];
     currentView = key;
     controls.forEach(button => {
-      const selected = button.dataset.view === (key === 'syntax-colors' ? 'quick-view' : key);
+      const selected = button.dataset.view === key;
       button.classList.toggle('selected', selected);
       button.setAttribute('aria-pressed', String(selected));
     });
     const still = `assets/screenshots/${key}.png`;
     image.src = reducedMotion.matches ? still : motionSource(key);
-    image.alt = title;
+    image.alt = description;
     enlarge.dataset.fullImage = still;
     enlarge.dataset.caption = title;
-    document.querySelector('#showcase-title').textContent = title;
-    document.querySelector('#showcase-description').textContent = description;
-    syntax.hidden = key !== 'quick-view' && key !== 'syntax-colors';
-    syntax.setAttribute('aria-pressed', String(key === 'syntax-colors'));
   }
 
   function showGallery(name) {
@@ -68,7 +63,6 @@
     selectView(gallery ? document.querySelector(`#showcase-${gallery} [data-view]`).dataset.view : feature);
   }));
 
-  syntax.addEventListener('click', () => selectView(currentView === 'syntax-colors' ? 'quick-view' : 'syntax-colors'));
   function motionSource(key) {
     return `assets/screenshots/${key}-motion.png?v=3`;
   }
