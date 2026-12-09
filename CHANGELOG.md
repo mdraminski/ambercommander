@@ -22,6 +22,8 @@
 
 ### Fixed
 
+- **Calculator contrast.** Keep decimal, hexadecimal, and binary results readable in light and dark themes.
+
 - **Notification popups.** Apply opacity only to a popup's own window. Lightweight shortcut notifications no longer try to change the opacity of the main window. [muCommander PR #1541](https://github.com/mucommander/mucommander/pull/1541)
 
 - **Preferences startup delay.** Open Preferences immediately after launch without waiting for the deferred Look & Feel list to load.

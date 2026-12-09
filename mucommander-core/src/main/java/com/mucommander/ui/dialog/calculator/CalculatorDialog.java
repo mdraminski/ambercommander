@@ -38,6 +38,7 @@ import javax.swing.JToggleButton;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Frame;
@@ -137,6 +138,10 @@ public final class CalculatorDialog extends FocusDialog {
         for (Mode base : Mode.values()) {
             JTextField result = new JTextField(28);
             result.setEditable(false);
+            // Keep the text and surface paired with the input field. Aqua can otherwise
+            // substitute its own light background for a read-only field.
+            result.setBackground(new Color(expression.getBackground().getRGB(), true));
+            result.setForeground(expression.getForeground());
             result.setFont(monospace(result.getFont()));
             results.put(base, result);
 
