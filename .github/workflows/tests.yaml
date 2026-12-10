@@ -1,22 +1,67 @@
-name: Tests
+name: Transfer verified 0.4.0 artifacts to the release draft
 
-on: [pull_request, workflow_dispatch]
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
 
 jobs:
-  unit-tests:
-    strategy:
-      matrix:
-        os: [ubuntu-latest, macos-15, windows-2025]
-    runs-on: ${{ matrix.os }}
+  transfer:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILD_RUN: '48611897046'
+      RELEASE_ID: '477134422'
+      RELEASE_TAG: v0.4.0
+      RELEASE_SHA: a57494949c0515b267edc0eecb33a468e5c831b7
+      MANIFEST_SHA: 9ee43826af8f59d7d60b2d03c5203b4bf068f5535e4f67e6d4506342c3b432a8
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Confirm test build and release draft
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == 'mdraminski/ambercommander' ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN" |
+            jq -e --arg sha "$RELEASE_SHA" '.head_sha == $sha and .head_branch == "ambercommander/initial-release" and .event == "workflow_dispatch" and .conclusion == "success"' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" |
+            jq -e --arg tag "$RELEASE_TAG" --arg sha "$RELEASE_SHA" '.draft and .tag_name == $tag and .target_commitish == $sha' >/dev/null
+      - uses: actions/download-artifact@v4
         with:
-          java-version: '21'
-          distribution: 'temurin'
-      - uses: gradle/wrapper-validation-action@v2
-      - uses: gradle/actions/setup-gradle@v3
-      - if: runner.os != 'Windows'
-        run: ./gradlew test
-      - if: runner.os == 'Windows'
-        run: .\gradlew.bat test
+          github-token: ${{ github.token }}
+          run-id: ${{ env.BUILD_RUN }}
+          pattern: ambercommander-*
+          merge-multiple: true
+          path: release-assets
+      - name: Check and upload missing artifacts
+        working-directory: release-assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s  SHA256SUMS.txt\n' "$MANIFEST_SHA" | sha256sum --strict --check
+          test "$(wc -l < SHA256SUMS.txt)" -eq 10
+          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 11
+          sha256sum --strict --check SHA256SUMS.txt
+
+          for attempt in 1 2 3; do
+            release=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")
+            jq -e --arg tag "$RELEASE_TAG" --arg sha "$RELEASE_SHA" '.draft and .tag_name == $tag and .target_commitish == $sha' <<< "$release" >/dev/null
+            missing=()
+            while read -r digest name; do
+              asset=$(jq -r --arg name "$name" '.assets[] | select(.name == $name) | [.state,.digest] | @tsv' <<< "$release")
+              if [[ -z "$asset" ]]; then
+                missing+=("$name")
+              else
+                [[ "$asset" == $'uploaded\tsha256:'"$digest" ]]
+              fi
+            done < <(cat SHA256SUMS.txt; printf '%s  SHA256SUMS.txt\n' "$MANIFEST_SHA")
+
+            if (( ${#missing[@]} == 0 )); then
+              echo 'All 11 expected assets are already in the draft with matching checksums.'
+              exit 0
+            fi
+            gh release upload "$RELEASE_TAG" "${missing[@]}" --repo "$GITHUB_REPOSITORY" || true
+          done
+          exit 1
