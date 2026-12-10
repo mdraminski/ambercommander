@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       package-run-id:
-        description: Completed manual release build run ID
+        description: Manual release build run ID
         required: true
         type: string
 
@@ -15,7 +15,7 @@ permissions:
 jobs:
   verify-input:
     runs-on: ubuntu-22.04
-    timeout-minutes: 18
+    timeout-minutes: 25
     env:
       GH_TOKEN: ${{ github.token }}
       PACKAGE_RUN_ID: ${{ inputs.package-run-id }}
@@ -25,25 +25,26 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$PACKAGE_RUN_ID" =~ ^[0-9]+$ ]]
-          for attempt in {1..100}; do
-            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PACKAGE_RUN_ID")
-            jq -e '.head_branch == "ambercommander/initial-release"
-              and .head_sha == "23b1a06ff644aca2fed5e4706f57221f6ee925b2"
-              and .event == "workflow_dispatch"
-              and .path == ".github/workflows/stable.yml"' <<< "$run" >/dev/null
-            if [[ $(jq -r '.status' <<< "$run") == completed ]]; then
-              jq -e '.conclusion == "success"' <<< "$run" >/dev/null
-              exit 0
-            fi
-            sleep 7
-          done
-          exit 1
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PACKAGE_RUN_ID")
+          jq -e '.head_branch == "ambercommander/initial-release"
+            and .head_sha == "23b1a06ff644aca2fed5e4706f57221f6ee925b2"
+            and .event == "workflow_dispatch"
+            and .path == ".github/workflows/stable.yml"' <<< "$run" >/dev/null
 
   verify-checksums:
     needs: verify-input
     runs-on: ubuntu-22.04
-    timeout-minutes: 12
+    timeout-minutes: 25
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Wait for the checksum manifest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE_RUN_ID: ${{ inputs.package-run-id }}
+        run: bash tools/qa/wait-artifact.sh ambercommander-checksums
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
@@ -69,7 +70,7 @@ jobs:
           - { system: linux, runner: ubuntu-22.04 }
           - { system: windows, runner: windows-2025 }
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 18
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -78,6 +79,12 @@ jobs:
         with:
           distribution: microsoft
           java-version: '21'
+      - name: Wait for this platform's package
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE_RUN_ID: ${{ inputs.package-run-id }}
+        run: bash tools/qa/wait-artifact.sh "ambercommander-${{ matrix.system }}-x86_64"
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
