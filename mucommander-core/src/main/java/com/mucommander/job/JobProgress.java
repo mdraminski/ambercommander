@@ -70,12 +70,17 @@ public class JobProgress {
 	public boolean calcJobProgress(boolean fullUpdate) {
 		FileJobState jobState = job.getState();
 		jobPauseStartDate = job.getPauseStartDate();
+		boolean finalizing = jobState == FileJobState.RUNNING && job.isFinalizing();
 		if (jobState == FileJobState.FINISHED || jobState == FileJobState.INTERRUPTED) {
 			jobStatusString = Translator.get("progress_dialog.job_finished");
 			// Job just finished, let's loop one more time to ensure that
 			// components (progress bar in particular)
 			// reflect job completion
 			fullUpdate = true;
+		} else if (finalizing) {
+			String status = Translator.get("progress_dialog.finalizing");
+			fullUpdate |= !status.equals(jobStatusString);
+			jobStatusString = status;
 		} else {
 			jobStatusString = job.getStatusString();
 		}
@@ -147,7 +152,11 @@ public class JobProgress {
 		// So this is very approximate.
 		float totalPercentFloat = job.getTotalPercentDone();
 		totalPercentInt = (int) (100 * totalPercentFloat);
-
+		if (finalizing) {
+			totalPercentInt = Math.min(totalPercentInt, 99);
+			totalProgressText = "";
+			return true;
+		}
 		totalProgressText = totalPercentInt + "%";
 
 		// Add a rough estimate of the total remaining time (ETA):

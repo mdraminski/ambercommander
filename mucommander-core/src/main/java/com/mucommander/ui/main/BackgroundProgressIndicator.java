@@ -83,6 +83,9 @@ final class BackgroundProgressIndicator extends StatusBar.MeterLabel {
     }
 
     private static String summary(FileJob job, int percent) {
+        if (job.isFinalizing()) {
+            return Translator.get("progress_dialog.finalizing");
+        }
         double fraction = percent / 100.0;
         if (isCopy(job))
             return Translator.get("status_bar.copy_progress_percent", fraction);
@@ -91,6 +94,9 @@ final class BackgroundProgressIndicator extends StatusBar.MeterLabel {
     }
 
     private static String details(FileJob job, int percent, String summary) {
+        if (job.isFinalizing()) {
+            return summary;
+        }
         String status = job.getJobProgress().getJobStatusString();
         if (job instanceof com.mucommander.job.impl.FileJob) {
             var fileJob = (com.mucommander.job.impl.FileJob) job;

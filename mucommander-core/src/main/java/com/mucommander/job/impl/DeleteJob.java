@@ -18,6 +18,8 @@
 
 package com.mucommander.job.impl;
 
+import javax.swing.SwingUtilities;
+
 import java.io.IOException;
 
 import org.slf4j.Logger;
@@ -95,9 +97,11 @@ public class DeleteJob extends FileJob {
      * @throws IOException if an error occurred while deleting the file
      */
     private void deleteFile(AbstractFile file) throws IOException {
-        if(moveToTrash)
-            trash.moveToTrash(file, this::showErrorToMoveToTrash);
-        else
+        if (moveToTrash) {
+            if (!trash.moveToTrash(file, () -> SwingUtilities.invokeLater(this::showErrorToMoveToTrash))) {
+                throw new IOException("Could not enqueue file for trash");
+            }
+        } else
             file.delete();
     }
 
@@ -187,10 +191,8 @@ public class DeleteJob extends FileJob {
     ////////////////////////
 
     @Override
-    protected void jobStopped() {
-        super.jobStopped();
-
-        if(moveToTrash)
+    protected void finishPendingOperations() {
+        if (moveToTrash)
             trash.waitForPendingOperations();
     }
 

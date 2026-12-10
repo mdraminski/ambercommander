@@ -59,6 +59,11 @@ public interface FileJob extends Runnable {
      */
     FileJobState getState();
 
+    /** Returns whether the job is finishing work after processing its last item. */
+    default boolean isFinalizing() {
+        return false;
+    }
+
     /**
      * Returns <code>true</code> if the given folder has or may have been modified by this job.
      * This method is called after this job has finished processing files, to determine if the current MainFrame's

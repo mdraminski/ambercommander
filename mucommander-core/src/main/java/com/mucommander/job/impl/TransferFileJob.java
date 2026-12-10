@@ -83,6 +83,7 @@ public abstract class TransferFileJob extends FileJob {
 
     /** Has the file currently being processed been skipped ? */
     private boolean currentFileSkipped;
+    private volatile long currentFileSize = -1;
 
     /** If true, all transfers will be checked for integrity: the checksum of the source and destination file will
      *  be calculated and compared to verify they match. */
@@ -148,7 +149,7 @@ public abstract class TransferFileJob extends FileJob {
         if(!copied) {
             // Copy source file stream to destination file
             try {
-                long inLength = sourceFile.getSize();
+                long inLength = sourceFile == getCurrentFile() ? getCurrentFileSize() : sourceFile.getSize();
 
                 // Try to open InputStream
                 try  {
@@ -511,7 +512,7 @@ public abstract class TransferFileJob extends FileJob {
      * @return the size of the file currently being processed, -1 if this information is not available.
      */
     public long getCurrentFileSize() {
-        return getCurrentFile()==null?-1:getCurrentFile().getSize();
+        return currentFileSize;
     }
 
 
@@ -632,7 +633,10 @@ public abstract class TransferFileJob extends FileJob {
         // Reset some fields that need it
         currentFileSkipped = false;
 
+        currentFileSize = -1;
         super.nextFile(file);
+        // Keep metadata I/O on the job thread. Progress listeners read the snapshot on the EDT.
+        currentFileSize = getState() == FileJobState.INTERRUPTED ? -1 : file.getSize();
     }
 
     /** Accounts for bytes transferred within the current file's share of the whole job. */

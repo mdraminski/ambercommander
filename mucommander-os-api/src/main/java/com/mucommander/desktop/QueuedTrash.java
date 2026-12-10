@@ -17,144 +17,114 @@
 
 package com.mucommander.desktop;
 
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Vector;
+import java.util.concurrent.TimeUnit;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.mucommander.commons.file.AbstractFile;
 
 /**
- * QueuedTrash is an {@link AbstractTrash} which moves files to the trash asynchroneously.
- *
- * <p>
- * When {@link #moveToTrash(com.mucommander.commons.file.AbstractFile)} is called, the file is added to a queue.
- * The file is not moved to the trash immediately: the trash will wait a period of {@link #QUEUE_PERIOD} milliseconds
- * for additional files to be added. If files were added during that period, the trash will wait another period and
- * so on. When no more files are added were added during the period, {@link #moveToTrash(java.util.Vector)} is called
- * with the list of queued files to move to the trash.
- * </p>
- *
- * <p>
- * This mechanism allows to group calls to the underlying trash. It is effective when the atomic operation
- * of moving a file to the trash has a high cost and {@link #moveToTrash(com.mucommander.commons.file.AbstractFile)} is called
- * repeatedly. One thing to note is since the move is performed asynchronously,
- * {@link #moveToTrash(com.mucommander.commons.file.AbstractFile)} returns immediately without waiting for the file to be moved,
- * {@link #waitForPendingOperations()} can be used to wait for the files to have effectively been moved.
- * </p>
- *
- * @author Maxence Bernard
+ * Moves files to the trash asynchronously. Requests are grouped until the queue is idle for one second
+ * or a caller requests an immediate flush with {@link #waitForPendingOperations()}.
  */
 public abstract class QueuedTrash extends AbstractTrash {
+    private static final Logger LOGGER = LoggerFactory.getLogger(QueuedTrash.class);
+    private static final long QUEUE_PERIOD = TimeUnit.SECONDS.toNanos(1);
 
-    /** Contains the files that are waiting to be moved to the trash */
-    private final static List<AbstractFile> queuedFiles = new Vector<AbstractFile>();
+    private final Object queueLock = new Object();
+    private final List<AbstractFile> queuedFiles = new ArrayList<>();
+    private Thread worker;
+    private Runnable onBatchError;
+    private long batchDeadline;
+    private boolean flushRequested;
 
-    /** Use to synchronize access to the trash */
-    protected final static Object moveToTrashLock = new Object();
-
-    /** Thread that performs the actual job of moving files to the trash */
-    protected static Thread moveToTrashThread;
-
-    /** Amount of time in millisecondes to wait for additional files before moving them to the trash */
-    protected final static int QUEUE_PERIOD = 1000;
-
-
-    /**
-     * Moves the {@link AbstractFile} instances contained in the given <code>Vector</code> to the trash.
-     * Returns <code>true</code> if all files were moved successfully.
-     *
-     * @param queuedFiles a Vector of AbstractFile to move to the trash
-     * @return true if all files were moved successfully
-     */
+    /** Moves one batch and returns whether all its files could be moved. */
     protected abstract boolean moveToTrash(List<AbstractFile> queuedFiles);
 
-
-    //////////////////////////////////
-    // AbstractTrash implementation //
-    //////////////////////////////////
-
-    /**
-     * Implementation notes: this method adds the given file to the queue of files to be moved to the trash and returns
-     * immediately, i.e. without waiting for the file to be moved. The specified file will only be added to the queue if
-     * {@link #canMoveToTrash(com.mucommander.commons.file.AbstractFile)} returned <code>true</code> for it.
-     * Since the actual move is performed asynchronously, this method has no way of
-     * knowing if the file was successfully moved to the trash. So this method will return <code>true</code> if the
-     * given file has been scheduled to be moved to the trash, but it may end up failing to be moved for whatever reason.
-     */
     @Override
     public boolean moveToTrash(AbstractFile file, Runnable showErrorDialog) {
-        if(!canMoveToTrash(file))
+        if (!canMoveToTrash(file)) {
             return false;
-
-        synchronized(moveToTrashLock) {
-            // Queue the given file
+        }
+        synchronized (queueLock) {
+            if (queuedFiles.isEmpty()) {
+                onBatchError = showErrorDialog;
+            }
             queuedFiles.add(file);
+            batchDeadline = System.nanoTime() + QUEUE_PERIOD;
 
-            // Create a new thread and start it if one isn't already running
-            if(moveToTrashThread ==null) {
-                moveToTrashThread = new MoveToTrashThread(showErrorDialog);
-                moveToTrashThread.start();
+            if (worker == null) {
+                worker = new Thread(this::processBatches, "Move to Trash");
+                worker.start();
             }
         }
-
         return true;
     }
 
     @Override
     public void waitForPendingOperations() {
-        synchronized(moveToTrashLock) {
-            if(moveToTrashThread!=null) {
+        boolean interrupted = false;
+        synchronized (queueLock) {
+            Thread pendingWorker = worker;
+            if (pendingWorker == null) {
+                return;
+            }
+            flushRequested = true;
+            queueLock.notifyAll();
+            while (worker == pendingWorker) {
                 try {
-                    // Wait until moveToTrashThread wakes this thread up
-                    moveToTrashLock.wait();
-                }
-                catch(InterruptedException e) {
+                    queueLock.wait();
+                } catch (InterruptedException e) {
+                    interrupted = true;
                 }
             }
+        }
+        if (interrupted) {
+            Thread.currentThread().interrupt();
         }
     }
 
-    ///////////////////
-    // Inner classes //
-    ///////////////////
-
-    /**
-     * Performs the actual job of moving files to the trash.
-     *
-     * <p>The thread starts by waiting {@link com.mucommander.desktop.osx.OSXTrash#QUEUE_PERIOD} milliseconds before moving them to give additional
-     * files a chance to be queued and regrouped as a single call to {@link QueuedTrash#moveToTrash(java.util.List)}.
-     * If more files were queued during that period, the thread will wait an additional {@link com.mucommander.desktop.osx.OSXTrash# QUEUE_PERIOD},
-     * and so on.<p>
-     */
-    private class MoveToTrashThread extends Thread {
-
-        private Runnable showErrorDialog;
-
-        private MoveToTrashThread(Runnable showErrorDialog) {
-            this.showErrorDialog = showErrorDialog;
-        }
-
-        @Override
-        public void run() {
-            // Loops until no files were added during the sleep period
-            int queueSize;
-            do {
-                queueSize = queuedFiles.size();
-
-                try {
-                    Thread.sleep(QUEUE_PERIOD);
+    private void processBatches() {
+        while (true) {
+            List<AbstractFile> batch;
+            Runnable onError;
+            synchronized (queueLock) {
+                if (queuedFiles.isEmpty()) {
+                    worker = null;
+                    flushRequested = false;
+                    queueLock.notifyAll();
+                    return;
                 }
-                catch(InterruptedException e) {}
-            }
-            while(queueSize!=queuedFiles.size());
-
-            synchronized(moveToTrashLock) {     // Files can't be added to queue while files are moved to trash
-                if(!moveToTrash(queuedFiles))
-                    showErrorDialog.run();
-
+                for (long remaining = batchDeadline - System.nanoTime();
+                        !flushRequested && remaining > 0;
+                        remaining = batchDeadline - System.nanoTime()) {
+                    try {
+                        TimeUnit.NANOSECONDS.timedWait(queueLock, remaining);
+                    } catch (InterruptedException e) {
+                        flushRequested = true;
+                    }
+                }
+                batch = new ArrayList<>(queuedFiles);
                 queuedFiles.clear();
-                // Wake up any thread waiting for this thread to be finished
-                moveToTrashLock.notify();
-                moveToTrashThread = null;
+                onError = onBatchError;
+                onBatchError = null;
+            }
+
+            boolean moved = false;
+            try {
+                moved = moveToTrash(batch);
+            } catch (RuntimeException e) {
+                LOGGER.warn("Could not move files to the trash", e);
+            }
+            if (!moved && onError != null) {
+                try {
+                    onError.run();
+                } catch (RuntimeException e) {
+                    LOGGER.warn("Could not report a trash operation failure", e);
+                }
             }
         }
     }

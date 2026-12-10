@@ -139,6 +139,7 @@ public abstract class FileJob implements com.mucommander.job.FileJob {
 
     /** Current state of this job */
     private volatile FileJobState jobState = FileJobState.NOT_STARTED;
+    private volatile boolean finalizing;
 
     /** List of registered FileJobListener stored as weak references */
     private WeakHashMap<FileJobListener, ?> listeners = new WeakHashMap<FileJobListener, Object>();
@@ -256,6 +257,11 @@ public abstract class FileJob implements com.mucommander.job.FileJob {
     @Override
     public FileJobState getState() {
         return jobState;
+    }
+
+    @Override
+    public boolean isFinalizing() {
+        return finalizing;
     }
 
     /**
@@ -526,6 +532,11 @@ public abstract class FileJob implements com.mucommander.job.FileJob {
             NotifierProvider.displayBackgroundNotification(NotificationType.JOB_COMPLETED,
                     getProgressDialog()==null?"":getProgressDialog().getTitle(),
                     Translator.get("progress_dialog.job_finished"));
+    }
+
+
+    /** Waits for deferred work on the job thread, including after cancellation. */
+    protected void finishPendingOperations() {
     }
 
 
@@ -802,12 +813,19 @@ public abstract class FileJob implements com.mucommander.job.FileJob {
             }
         }
 
-        // If last file was reached without any user interruption, all files have been processed with or
-        // without errors, switch to FINISHED state and notify listeners
-        if (currentFileIndex == nbFiles && getState() != FileJobState.INTERRUPTED) {
-            stop();
-            jobCompleted();
-            setState(FileJobState.FINISHED);
+        finalizing = currentFileIndex == nbFiles && getState() != FileJobState.INTERRUPTED;
+        try {
+            finishPendingOperations();
+            if (finalizing && getState() != FileJobState.INTERRUPTED) {
+                stop();
+                jobCompleted();
+                if (getState() != FileJobState.INTERRUPTED) {
+                    endDate = System.currentTimeMillis();
+                    setState(FileJobState.FINISHED);
+                }
+            }
+        } finally {
+            finalizing = false;
         }
 
         // Refresh tables's current folders, based on the job's refresh policy.

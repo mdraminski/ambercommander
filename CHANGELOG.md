@@ -24,6 +24,8 @@
 
 ### Fixed
 
+- **File operation progress.** Copy, Move, and Delete start without waiting for the progress window to open. Quick operations avoid flashing a window when automatic closing is enabled. The window shows **Finalizing…** while work is still pending and closes on the UI thread after completion. Moving items to the Trash flushes the batch as soon as the last item is queued.
+
 - **FlatLaf startup.** Initialize the file panels in sequence to avoid an intermittent failure while installing keyboard actions.
 
 - **File panel focus.** Click empty space in the file list or Thumbnails view to activate that panel and keep its current selection.

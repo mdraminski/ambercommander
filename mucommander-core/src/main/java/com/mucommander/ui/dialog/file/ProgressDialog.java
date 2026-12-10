@@ -43,12 +43,12 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.UIManager;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import com.mucommander.commons.util.ui.button.ButtonChoicePanel;
 import com.mucommander.commons.util.ui.dialog.FocusDialog;
@@ -62,6 +62,9 @@ import com.mucommander.job.FileJobState;
 import com.mucommander.job.JobProgress;
 import com.mucommander.job.JobListener;
 import com.mucommander.job.JobsManager;
+import com.mucommander.job.impl.CopyJob;
+import com.mucommander.job.impl.DeleteJob;
+import com.mucommander.job.impl.MoveJob;
 import com.mucommander.job.impl.TransferFileJob;
 import com.mucommander.text.DurationFormat;
 import com.mucommander.text.SizeFormat;
@@ -80,7 +83,6 @@ import com.mucommander.ui.theme.UiScale;
  * @author Maxence Bernard
  */
 public class ProgressDialog extends FocusDialog implements ActionListener, ItemListener, ChangeListener, FileJobListener, JobListener {
-	private static final Logger LOGGER = LoggerFactory.getLogger(ProgressDialog.class);
 	
     private JLabel currentFileLabel;
     private JLabel totalTransferredLabel;
@@ -117,6 +119,9 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
 
     /** Height allocated to the 'speed graph' */
     private final static int SPEED_GRAPH_HEIGHT = 80;
+    private static final int PROGRESS_DIALOG_DELAY_MS = 120;
+
+    private Timer initialShowTimer;
 
     public ProgressDialog(MainFrame mainFrame, String title) {
         super(mainFrame.getJFrame(), title, mainFrame.getJFrame());
@@ -306,6 +311,10 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
     }
 
     public void start(FileJob job) {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(() -> start(job));
+            return;
+        }
         this.job = job;
 
         // Listen to job state changes
@@ -319,10 +328,27 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
 		JobsManager.getInstance().addJob(job);
         JobsManager.getInstance().addJobListener(this);
 
-        if (job.isRunInBackground())
+        if (job.isRunInBackground()) {
             job.start();
-        else
+            return;
+        }
+
+        // Quick file operations can finish before a native modal window is ready.
+        if (closeWhenFinishedCheckBox.isSelected()
+                && (job instanceof CopyJob || job instanceof MoveJob || job instanceof DeleteJob)) {
+            initialShowTimer = new Timer(PROGRESS_DIALOG_DELAY_MS, event -> {
+                if (job.getState() == FileJobState.RUNNING) {
+                    initialShowTimer = null;
+                    showDialog();
+                }
+            });
+            initialShowTimer.setRepeats(false);
+            job.start();
+            initialShowTimer.start();
+        } else {
+            job.start();
             showDialog();
+        }
     }
 
 
@@ -330,7 +356,11 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
      * Stops repaint thread.
      */
     public void stop() {
-    	JobsManager.getInstance().removeJobListener(this);
+        if (initialShowTimer != null) {
+            initialShowTimer.stop();
+            initialShowTimer = null;
+        }
+        JobsManager.getInstance().removeJobListener(this);
     }
 
 
@@ -357,7 +387,13 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
 
     @Override
     public void jobStateChanged(FileJob source, FileJobState oldState, FileJobState newState) {
-        LOGGER.debug("currentThread="+Thread.currentThread()+" oldState="+oldState+" newState="+newState);
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(() -> jobStateChanged(source, oldState, newState));
+            return;
+        }
+        if (source.getState() != newState) {
+            return;
+        }
 
         switch (newState) {
         case INTERRUPTED:
@@ -375,8 +411,11 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
             // If not, disable components to indicate that the job is finished and leave the dialog open
             }
             else {
-                // Repaint thread should not be stopped now, it will die naturally after updating labels and progress
-                // bars to indicate that the job is finished
+                JobProgress progress = source.getJobProgress();
+                progress.calcJobProgress(true);
+                updateProgressLabel(progress);
+                updateProgressUI(progress);
+                stop();
 
                 // Change 'Stop' button's label to 'Close'
                 stopButton.setText(Translator.get("close"));
@@ -405,6 +444,12 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
             break;
 
         case RUNNING:
+            if (oldState == FileJobState.NOT_STARTED) {
+                break;
+            }
+            if (initialShowTimer != null && !initialShowTimer.isRunning()) {
+                initialShowTimer.start();
+            }
             pauseResumeButton.setText(Translator.get("pause"));
             updateButtonIcon(pauseResumeButton, IconManager.getInterfaceIcon(IconManager.PROGRESS_ICON_SET, PAUSE_ICON));
 
@@ -528,14 +573,6 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
     ///////////////////////////////////////
     // Overridden WindowListener methods // 
     ///////////////////////////////////////
-
-    @Override
-    public void windowOpened(WindowEvent e) {
-        super.windowOpened(e);
-        // A drop from another application can open this dialog without transferring focus.
-        if (job != null && job.getState() == FileJobState.NOT_STARTED)
-            job.start();
-    }
 
     @Override
     public void windowClosed(WindowEvent e) {
