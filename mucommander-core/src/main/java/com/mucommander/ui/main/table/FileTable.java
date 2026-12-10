@@ -1514,10 +1514,27 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
         return getClass().getName()+"@"+hashCode() +" currentFolder="+folderPanel.getCurrentFolder()+" hasFocus="+hasFocus()+" currentRow="+currentRow;
     }
 
+    void focusFromEmptyArea() {
+        if (!mainFrame.getNoEventsMode()) {
+            doubleClickTime = 0;
+            requestFocusInWindow();
+        }
+    }
+
     @Override
     protected void processMouseEvent(MouseEvent event) {
-        if (!folderPanel.handleHistoryMouseButton(event))
-            super.processMouseEvent(event);
+        if (folderPanel.handleHistoryMouseButton(event))
+            return;
+
+        int type = event.getID();
+        if ((type == MouseEvent.MOUSE_PRESSED || type == MouseEvent.MOUSE_CLICKED)
+                && DesktopManager.isLeftMouseButton(event) && rowAtPoint(event.getPoint()) < 0) {
+            if (type == MouseEvent.MOUSE_PRESSED)
+                focusFromEmptyArea();
+            return;
+        }
+
+        super.processMouseEvent(event);
     }
 
     ///////////////////////////
@@ -1630,8 +1647,11 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
         if(mainFrame.getNoEventsMode())
             return;
 
-        if(e.getSource()!=this)
+        if (e.getSource() != this) {
+            if (DesktopManager.isLeftMouseButton(e))
+                focusFromEmptyArea();
             return;
+        }
 
         if (thumbnailsVisible && rowAtPoint(e.getPoint()) < 0)
             return;

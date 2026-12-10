@@ -91,7 +91,8 @@ public class FileTableWrapperForDisplay extends JScrollPane implements FocusList
         getViewport().addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent event) {
-                folderPanel.handleHistoryMouseButton(event);
+                if (!folderPanel.handleHistoryMouseButton(event) && DesktopManager.isLeftMouseButton(event))
+                    fileTable.focusFromEmptyArea();
             }
         });
 
@@ -119,7 +120,7 @@ public class FileTableWrapperForDisplay extends JScrollPane implements FocusList
             public void mousePressed(MouseEvent e) {
                 // Left-click requests focus on the FileTable
                 if (DesktopManager.isLeftMouseButton(e)) {
-                    fileTable.requestFocus();
+                    fileTable.focusFromEmptyArea();
                 }
                 // Right-click brings a contextual popup menu
                 else if (DesktopManager.isRightMouseButton(e)) {
