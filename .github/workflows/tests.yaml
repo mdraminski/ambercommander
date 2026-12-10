@@ -176,14 +176,22 @@ jobs:
           $fixture = @($trash.Items() | Where-Object { $_.Name -in @('amber-ci-trash-fixture.txt','amber-ci-trash-fixture') })
           if ($fixture.Count -ne 1) { throw 'The test file was not found in the Recycle Bin' }
           Write-Host 'PASS confirmed fixture in Windows Recycle Bin'
+      - name: Collect QA diagnostics into the workspace
+        if: always()
+        shell: pwsh
+        run: |
+          $base = if ($env:RUNNER_OS -eq 'Windows') { $env:USERPROFILE } else { $env:RUNNER_TEMP }
+          $root = Join-Path $base 'amber-file-operations'
+          if (Test-Path $root) {
+            New-Item -ItemType Directory -Force qa-diagnostics | Out-Null
+            Get-ChildItem -LiteralPath $root -File |
+              Where-Object { $_.Extension -eq '.log' -or $_.Name -like 'failed-*.png' } |
+              Copy-Item -Destination qa-diagnostics
+          }
       - name: Retain QA diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: amber-file-operations-${{ matrix.system }}
-          path: |
-            ${{ runner.temp }}/amber-file-operations/*.log
-            ${{ runner.temp }}/amber-file-operations/failed-*.png
-            ~/amber-file-operations/*.log
-            ~/amber-file-operations/failed-*.png
+          path: qa-diagnostics/
           if-no-files-found: warn
