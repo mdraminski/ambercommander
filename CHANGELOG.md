@@ -24,7 +24,7 @@
 
 - **Calculator readability.** Keep decimal, hexadecimal, and binary results readable in light and dark themes, and give the selected input base a pressed appearance using the theme’s selection colors.
 
-- **Notification popups.** Apply opacity only to a popup's own window. Lightweight shortcut notifications no longer try to change the opacity of the main window. [muCommander PR #1541](https://github.com/mucommander/mucommander/pull/1541)
+- **Notification popups.** Keep notification and context-menu backgrounds opaque so file names behind a menu remain hidden when Swing reuses a popup window. Close timed notifications on the Swing event thread to avoid freezes when opening a menu. [muCommander PR #1541](https://github.com/mucommander/mucommander/pull/1541)
 
 - **Preferences startup delay.** Open Preferences immediately after launch without waiting for the deferred Look & Feel list to load.
 

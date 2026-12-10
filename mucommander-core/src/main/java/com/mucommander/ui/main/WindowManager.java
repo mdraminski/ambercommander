@@ -41,6 +41,7 @@ import com.mucommander.ui.dialog.pref.PreferencesDialog;
 import com.mucommander.ui.dialog.pref.general.GeneralPreferencesDialog;
 import com.mucommander.ui.main.commandbar.CommandBar;
 import com.mucommander.ui.main.frame.MainFrameBuilder;
+import com.mucommander.ui.theme.OpaqueAquaPopupMenuUI;
 import com.mucommander.ui.theme.ThemeAppearance;
 import com.mucommander.ui.theme.ThemeData;
 import com.mucommander.ui.theme.ThemeManager;
@@ -378,7 +379,7 @@ public class WindowManager implements WindowListener, ConfigurationListener {
             if (appearance != ThemeAppearance.NATIVE && !(laf instanceof FlatLaf)) {
                 appearance.applySwingPalette(laf, nimbusOverrides);
             }
-            installUiScale(laf);
+            installSwingControls(laf);
             appearance.applySectionPalette();
             applySectionTitleFont();
             themeAppearance = appearance;
@@ -406,7 +407,7 @@ public class WindowManager implements WindowListener, ConfigurationListener {
             } else {
                 UIManager.setLookAndFeel(appearance.createLookAndFeel());
             }
-            installUiScale(UIManager.getLookAndFeel());
+            installSwingControls(UIManager.getLookAndFeel());
             nimbusOverrides.forEach(UIManager::put);
             nimbusOverrides.clear();
             appearance.applySectionPalette();
@@ -419,10 +420,14 @@ public class WindowManager implements WindowListener, ConfigurationListener {
         }
     }
 
-    private static void installUiScale(LookAndFeel laf) {
+    private static void installSwingControls(LookAndFeel laf) {
         var defaults = UIManager.getLookAndFeelDefaults();
-        if (!(laf instanceof FlatLaf) && UiScale.scaleSwingDefaults(defaults) && "Aqua".equals(laf.getID())) {
-            AquaDialogControls.installScaledComboBoxes(defaults);
+        boolean scaled = !(laf instanceof FlatLaf) && UiScale.scaleSwingDefaults(defaults);
+        if ("Aqua".equals(laf.getID())) {
+            OpaqueAquaPopupMenuUI.install(defaults);
+            if (scaled) {
+                AquaDialogControls.installScaledComboBoxes(defaults);
+            }
         }
         ThemeData.refreshSystemFonts();
     }
