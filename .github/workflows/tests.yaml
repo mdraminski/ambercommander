@@ -76,7 +76,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends xvfb xauth openbox
           root="$RUNNER_TEMP/amber-file-operations"
           other=$(mktemp -d /dev/shm/amber-file-operations.XXXXXX)
-          mkdir -p "$root/app" "$root/home"
+          mkdir -p "$root/app" "$root/home/.local/share/Trash/files" "$root/home/.local/share/Trash/info"
           pkg=(packages/*-linux-x86_64.tgz)
           test "${#pkg[@]}" = 1
           tar -xf "${pkg[0]}" -C "$root/app"

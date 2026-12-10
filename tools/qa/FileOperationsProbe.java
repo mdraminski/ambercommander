@@ -225,6 +225,22 @@ public final class FileOperationsProbe {
         var dialog=await("delete confirmation", () -> edt(() -> dialog("DeleteDialog")));
         boolean isTrash=edt(() -> components(dialog,JCheckBox.class).stream().anyMatch(c -> c.isShowing() && c.isSelected()
                 && c.getText().toLowerCase(java.util.Locale.ROOT).contains("trash")));
+        if (trash && !isTrash) {
+            var desktop=export(Class.forName("com.mucommander.core.desktop.DesktopManager"));
+            var provider=desktop.getMethod("getTrash").invoke(null);
+            System.out.printf("TRASH desktop trash=%s user.home=%s title=%s%n",
+                    provider==null ? "none" : provider.getClass().getName(),System.getProperty("user.home"),dialog.getTitle());
+            if (provider!=null) {
+                var files=export(Class.forName("com.mucommander.commons.file.FileFactory"));
+                var abstractFile=export(Class.forName("com.mucommander.commons.file.AbstractFile"));
+                var file=files.getMethod("getFile",String.class).invoke(null,leftPath.toString());
+                var trashType=export(Class.forName("com.mucommander.desktop.AbstractTrash"));
+                System.out.printf("TRASH candidate volume=%s canMoveToTrash=%s folderExists=%s%n",
+                        abstractFile.getMethod("getVolume").invoke(file),
+                        trashType.getMethod("canMoveToTrash",abstractFile).invoke(provider,file),
+                        Files.isDirectory(Path.of(System.getProperty("user.home"),".local","share","Trash","files")));
+            }
+        }
         check(isTrash==trash,"Unexpected deletion mode (Trash checkbox selected="+isTrash+")");
         press(dialog,"Delete");
         await("deletion of "+name, () -> !Files.exists(leftPath.resolve(name)) ? true : null);
