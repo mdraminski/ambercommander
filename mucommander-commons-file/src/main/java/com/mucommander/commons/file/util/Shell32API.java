@@ -88,6 +88,8 @@ public interface Shell32API extends W32API {
     int FOF_NOERRORUI = 1024;
     /** Not supported. */
     int FOF_NOCOPYSECURITYATTRIBS = 2048;
+    /** Warn if an item cannot be recycled and would be deleted permanently. */
+    int FOF_WANTNUKEWARNING = 0x4000;
 
     /**
      * This structure contains information that the SHFileOperation function uses to perform file operations.
@@ -111,7 +113,7 @@ public interface Shell32API extends W32API {
         public String pTo;
         /** Flags that control the file operation (see constant fields for allowed values). */
         public short fFlags;
-        /** Not supported. */
+        /** Set by the shell if any requested operation was aborted. */
         public boolean fAnyOperationsAborted;
         /** Not supported. */
         public Pointer pNameMappings;

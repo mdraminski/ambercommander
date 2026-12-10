@@ -17,8 +17,16 @@
 
 package com.mucommander.desktop.linux.gnome;
 
+import java.io.File;
 import java.io.IOException;
-import java.io.OutputStreamWriter;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
@@ -27,6 +35,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.mucommander.commons.file.AbstractFile;
+import com.mucommander.commons.file.FileFactory;
 import com.mucommander.commons.file.protocol.local.LocalFile;
 import com.mucommander.commons.file.util.FileSet;
 import com.mucommander.desktop.QueuedTrash;
@@ -68,9 +77,6 @@ public class GnomeTrash extends QueuedTrash {
     /** "files" subfolder of the user trash folder */
     private final static AbstractFile TRASH_FILES_SUBFOLDER;
 
-    /** Volume on which the trash folder resides, used for checking whether a file can be moved to the trash or not */
-    private final static AbstractFile TRASH_VOLUME;
-
     /** Formats dates in trash info files */
     private final static SimpleDateFormat INFO_DATE_FORMAT = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss");
 
@@ -83,65 +89,46 @@ public class GnomeTrash extends QueuedTrash {
         if(TRASH_FOLDER!=null) {
             TRASH_INFO_SUBFOLDER = TRASH_FOLDER.getChildSilently("info");
             TRASH_FILES_SUBFOLDER = TRASH_FOLDER.getChildSilently("files");
-            TRASH_VOLUME = TRASH_FOLDER.getVolume();
         }
         else {
             TRASH_INFO_SUBFOLDER = null;
             TRASH_FILES_SUBFOLDER = null;
-            TRASH_VOLUME = null;
         }
     }
 
 
-    /**
-     * Tries to find an existing user Trash folder in one of the two common locations and returns it. If no existing
-     * Trash folder was found, creates the standard GNOME user Trash folder and returns it.
-     *
-     * @return the user Trash folder, <code>null</code> if no user trash folder could be found or created
-     */
-     private static AbstractFile getTrashFolder() {
-        AbstractFile userHome = LocalFile.getUserHome();
-
-        AbstractFile primaryTrashDir = userHome.getChildSilently(".local/share/Trash/");   // new distro's trash path
-        AbstractFile secondaryTrashDir;                                                    // standard path defined in specification
-        if(isTrashFolder(primaryTrashDir)) {
-            return primaryTrashDir;
-        }
-        else if(isTrashFolder(secondaryTrashDir=userHome.getChildSilently("Trash/"))) {
-            return secondaryTrashDir;
-        }
-
-        // No existing user trash was found: create the folder, only if it doesn't already exist.
-        if(!primaryTrashDir.exists()) {
-            try {
-                primaryTrashDir.mkdirs();
-                primaryTrashDir.getChild("info").mkdir();
-                primaryTrashDir.getChild("files").mkdir();
-
-                return primaryTrashDir;
-            }
-            catch(IOException e) {
-                // Will return null
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Return <code>true</code> if the specified file is a GNOME Trash folder, i.e. is a directory and has two
-     * subdirectories named "info" and "files".
-     *
-     * @param file the file to test
-     * @return <code>true</code> if the specified file is a GNOME Trash folder
-     */
-    private static boolean isTrashFolder(AbstractFile file) {
+    private static AbstractFile getTrashFolder() {
         try {
-            return file.isDirectory() && file.getChild("info").isDirectory() && file.getChild("files").isDirectory();
+            Path trash = initializeTrashFolder(System.getProperty("user.home"), System.getenv("XDG_DATA_HOME"));
+            return trash == null ? null : FileFactory.getFile(trash.toString(), true);
+        } catch (IOException | InvalidPathException e) {
+            LOGGER.debug("Could not initialize the GNOME Trash", e);
+            return null;
         }
-        catch(IOException e) {
-            return false;
+    }
+
+    static Path initializeTrashFolder(String userHome, String xdgDataHome) throws IOException {
+        Path dataHome = xdgDataHome == null ? null : Path.of(xdgDataHome);
+        Path trash;
+        if (dataHome != null && dataHome.isAbsolute()) {
+            trash = dataHome.resolve("Trash");
+        } else {
+            if (userHome == null || userHome.isEmpty()) {
+                return null;
+            }
+            Path home = Path.of(userHome);
+            trash = home.resolve(".local/share/Trash");
+            Path legacyTrash = home.resolve("Trash");
+            if (!Files.exists(trash) && Files.isDirectory(legacyTrash.resolve("info"))
+                    && Files.isDirectory(legacyTrash.resolve("files"))) {
+                trash = legacyTrash;
+            }
         }
+
+        var privatePermissions = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"));
+        Files.createDirectories(trash.resolve("info"), privatePermissions);
+        Files.createDirectories(trash.resolve("files"), privatePermissions);
+        return trash;
     }
 
     /**
@@ -245,9 +232,20 @@ public class GnomeTrash extends QueuedTrash {
      */
     @Override
     public boolean canMoveToTrash(AbstractFile file) {
-        return TRASH_FOLDER!=null
-            && file.getTopAncestor() instanceof LocalFile
-            && file.getVolume().equals(TRASH_VOLUME);
+        return TRASH_FILES_SUBFOLDER != null && file.getTopAncestor() instanceof LocalFile
+                && file.getUnderlyingFileObject() instanceof File
+                && isOnTrashFileStore(((File) file.getUnderlyingFileObject()).toPath(),
+                        Path.of(TRASH_FILES_SUBFOLDER.getAbsolutePath()));
+    }
+
+    static boolean isOnTrashFileStore(Path source, Path trashFiles) {
+        try {
+            // Moving a symbolic link moves the link itself, even when its target is on another volume.
+            Path entry = Files.isSymbolicLink(source) ? source.getParent() : source;
+            return Files.getFileStore(entry).equals(Files.getFileStore(trashFiles));
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     /**
@@ -260,67 +258,36 @@ public class GnomeTrash extends QueuedTrash {
      */
     @Override
     protected boolean moveToTrash(List<AbstractFile> queuedFiles) {
-        int nbFiles = queuedFiles.size();
-        String fileInfoContent;
-        String trashFileName;
-        boolean retVal = true;     // overall return value (if everything went OK or at least one file wasn't moved properly
-        
-        for(int i=0; i<nbFiles; i++) {
-            AbstractFile fileToDelete = queuedFiles.get(i);
-            // generate content of info file and new filename
-            try {
-                fileInfoContent = getFileInfoContent(fileToDelete);
-                trashFileName = getUniqueFilename(fileToDelete);
-            } catch (IOException ex) {
-            	LOGGER.debug("Failed to create filename for new trash item: " + fileToDelete.getName(), ex);
-                
-                // continue with other file (do not move file, because info file cannot be properly created
-                continue;
-            }
+        Path files = Path.of(TRASH_FILES_SUBFOLDER.getAbsolutePath());
+        Path info = Path.of(TRASH_INFO_SUBFOLDER.getAbsolutePath());
+        boolean allMoved = true;
 
-            AbstractFile infoFile = null;
-            OutputStreamWriter infoWriter = null;
+        for (AbstractFile fileToDelete : queuedFiles) {
+            String trashFileName = getUniqueFilename(fileToDelete, files, info);
+            Path infoFile = info.resolve(trashFileName + ".trashinfo");
             try {
-                // create info file
-                infoFile = TRASH_INFO_SUBFOLDER.getChild(trashFileName + ".trashinfo");
-                infoWriter = new OutputStreamWriter(infoFile.getOutputStream());
-                infoWriter.write(fileInfoContent);
+                Files.writeString(infoFile, getFileInfoContent(fileToDelete), StandardOpenOption.CREATE_NEW);
             } catch (IOException ex) {
-                retVal = false;
+                allMoved = false;
                 LOGGER.debug("Failed to create trash info file: " + trashFileName, ex);
-
-                // continue with other file (do not move file, because info file wasn't properly created)
                 continue;
             }
-            finally {
-                if(infoWriter!=null) {
-                    try {
-                        infoWriter.close();
-                    }
-                    catch(IOException e) {
-                        // Not much else to do
-                    }
-                }
-            }
-            
             try {
-                // rename original file
-                fileToDelete.renameTo(TRASH_FILES_SUBFOLDER.getChild(trashFileName));
+                Path source = Path.of(fileToDelete.getAbsolutePath(false));
+                Files.move(source, files.resolve(trashFileName));
             } catch (IOException ex) {
                 try {
-                    // remove info file
-                    infoFile.delete();
-
+                    Files.deleteIfExists(infoFile);
                 } catch (IOException ex1) {
-                    // simply ignore
+                    ex.addSuppressed(ex1);
                 }
                 
-                retVal = false;
+                allMoved = false;
                 LOGGER.debug("Failed to move file to trash: " + trashFileName, ex);
             }
         }
 
-        return retVal;
+        return allMoved;
     }
     
     /**
@@ -328,11 +295,17 @@ public class GnomeTrash extends QueuedTrash {
      * @param file File for which the content is built
      * @return Final content
      */
-    private String getFileInfoContent(AbstractFile file) {
+    private String getFileInfoContent(AbstractFile file) throws IOException {
+        String encodedPath;
+        try {
+            encodedPath = new URI(null, null, file.getAbsolutePath(false), null).toASCIIString();
+        } catch (URISyntaxException e) {
+            throw new IOException("Could not encode the original path for the Trash", e);
+        }
         synchronized(INFO_DATE_FORMAT) {        // SimpleDateFormat is not thread safe
             return "[Trash Info]\n" +
-                    "Path=" + file.getAbsolutePath() + "\n" +
-                    "DeletionDate=" + INFO_DATE_FORMAT.format(new Date());
+                    "Path=" + encodedPath + "\n" +
+                    "DeletionDate=" + INFO_DATE_FORMAT.format(new Date()) + "\n";
         }
     }
     
@@ -344,9 +317,9 @@ public class GnomeTrash extends QueuedTrash {
      * @param file File to be deleted
      * @return Suitable filename in trash (without .trashinfo extension)
      */
-    private String getUniqueFilename(AbstractFile file) throws IOException {
+    private String getUniqueFilename(AbstractFile file, Path files, Path info) {
         // try if no previous file in trash exists
-        if (!TRASH_FILES_SUBFOLDER.getChild(file.getName()).exists())
+        if (isUnusedTrashName(file.getName(), files, info))
             return file.getName();
 
         String rawName = file.getNameWithoutExtension();
@@ -360,8 +333,13 @@ public class GnomeTrash extends QueuedTrash {
             if(extension!=null)
                 filename += "." + extension;
 
-            if(!TRASH_FILES_SUBFOLDER.getChild(filename).exists())
+            if (isUnusedTrashName(filename, files, info))
                 return filename;
         }
+    }
+
+    private boolean isUnusedTrashName(String name, Path files, Path info) {
+        return !Files.exists(files.resolve(name), LinkOption.NOFOLLOW_LINKS)
+                && !Files.exists(info.resolve(name + ".trashinfo"), LinkOption.NOFOLLOW_LINKS);
     }
 }

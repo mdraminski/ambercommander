@@ -131,7 +131,8 @@ public class WindowsTrash extends QueuedTrash {
         Shell32API.SHFILEOPSTRUCT fileop = new Shell32API.SHFILEOPSTRUCT();
 
         fileop.wFunc = Shell32API.FO_DELETE;
-        fileop.fFlags = Shell32API.FOF_ALLOWUNDO| Shell32API.FOF_NOCONFIRMATION| Shell32API.FOF_SILENT;
+        fileop.fFlags = Shell32API.FOF_ALLOWUNDO | Shell32API.FOF_NOCONFIRMATION
+                | Shell32API.FOF_SILENT | Shell32API.FOF_WANTNUKEWARNING;
 
         int nbFiles = queuedFiles.size();
 
@@ -144,6 +145,6 @@ public class WindowsTrash extends QueuedTrash {
         // The encodePaths method takes care of encoding the paths in a special way.
         fileop.pFrom = fileop.encodePaths(paths);
 
-        return Shell32.getInstance().SHFileOperation(fileop) == 0;
+        return Shell32.getInstance().SHFileOperation(fileop) == 0 && !fileop.fAnyOperationsAborted;
     }
 }

@@ -17,6 +17,10 @@
 
 repositories.mavenCentral()
 
+jar {
+    manifest.attributes('Automatic-Module-Name': 'org.mucommander.os.win')
+}
+
 dependencies {
     api project(":mucommander-core")
     api project(":mucommander-os-api")

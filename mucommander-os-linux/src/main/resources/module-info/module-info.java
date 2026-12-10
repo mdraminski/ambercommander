@@ -23,6 +23,7 @@ import com.mucommander.module.OperatingSystemService;
  * Provides the GNOME, KDE and Xfce desktop adapters and their trash providers.
  */
 module org.mucommander.os.linux {
+    requires java.desktop;
     requires org.slf4j;
     requires org.mucommander.command;
     requires org.mucommander.commons.file;
