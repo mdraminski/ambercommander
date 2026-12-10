@@ -18,6 +18,8 @@
 
 ### Changed
 
+- **File operation dialogs.** Progress windows share a width that scales with **UI Scale** and fit their height to the controls shown. Pause, Resume, and Skip appear on the left, while Stop and Hide stay on the right.
+
 - **Status bar tooltips.** The clock shows the day and week numbers and their totals for the year. JVM and Disk use consistent labels for memory and space usage.
 
 - **Interface icons.** Refined several icons in AmberFlat and AmberColor and corrected how disabled color icons are drawn so overlapping parts stay clear.

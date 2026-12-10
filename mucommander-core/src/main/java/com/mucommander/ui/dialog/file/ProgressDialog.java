@@ -24,6 +24,9 @@ import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
 import java.awt.Polygon;
 import java.awt.RenderingHints;
 import java.awt.Stroke;
@@ -120,6 +123,7 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
     /** Height allocated to the 'speed graph' */
     private final static int SPEED_GRAPH_HEIGHT = 80;
     private static final int PROGRESS_DIALOG_DELAY_MS = 120;
+    private static final int PROGRESS_DIALOG_WIDTH = 420;
 
     private Timer initialShowTimer;
 
@@ -132,6 +136,11 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
     }
     
     
+    @Override
+    public Dimension getPreferredSize() {
+        return new Dimension(UiScale.scale(PROGRESS_DIALOG_WIDTH), super.getPreferredSize().height);
+    }
+
     /** Uses the full component height for the track and leaves room for the scaled percentage text. */
     private static final class TransferProgressBar extends JProgressBar {
         private static final Color FILL = new Color(0x235f9b);
@@ -283,11 +292,24 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
 
         hideButton = createOperationButton("progress_dialog.hide", HIDE_ICON);
 
-        this.buttonsChoicePanel = new ButtonChoicePanel(
-                skipButton == null ?
-                        Arrays.asList(pauseResumeButton, stopButton, hideButton) :
-                        Arrays.asList(pauseResumeButton, skipButton, stopButton, hideButton),
-                0, getRootPane());
+        var buttons = skipButton == null
+                ? Arrays.asList(pauseResumeButton, stopButton, hideButton)
+                : Arrays.asList(pauseResumeButton, skipButton, stopButton, hideButton);
+        buttonsChoicePanel = new ButtonChoicePanel(buttons, 0, getRootPane());
+        var buttonLayout = new GridBagLayout();
+        buttonsChoicePanel.setLayout(buttonLayout);
+        int gap = UiScale.scale(5);
+        var position = new GridBagConstraints();
+        position.gridy = 0;
+        position.insets = new Insets(gap, gap, gap, gap);
+        for (int i = 0; i < buttons.size(); i++) {
+            JButton button = buttons.get(i);
+            position.gridx = i;
+            // Put the unused width before Stop so the last two buttons stay on the right.
+            position.weightx = button == stopButton ? 1 : 0;
+            position.anchor = GridBagConstraints.EAST;
+            buttonLayout.setConstraints(button, position);
+        }
         contentPane.add(buttonsChoicePanel, BorderLayout.SOUTH);
 
         // Cancel button receives initial focus
