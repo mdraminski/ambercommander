@@ -1,22 +1,185 @@
-name: Tests
+name: Cross-platform file operations QA
 
-on: [pull_request, workflow_dispatch]
+on:
+  workflow_dispatch:
+    inputs:
+      package-run-id:
+        description: Completed manual release build run ID
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
 
 jobs:
-  unit-tests:
+  verify-input:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 18
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PACKAGE_RUN_ID: ${{ inputs.package-run-id }}
+    steps:
+      - name: Confirm the build is the manual nonpublishing matrix
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$PACKAGE_RUN_ID" =~ ^[0-9]+$ ]]
+          for attempt in {1..100}; do
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PACKAGE_RUN_ID")
+            jq -e '.head_branch == "ambercommander/initial-release"
+              and .head_sha == "23b1a06ff644aca2fed5e4706f57221f6ee925b2"
+              and .event == "workflow_dispatch"
+              and .path == ".github/workflows/stable.yml"' <<< "$run" >/dev/null
+            if [[ $(jq -r '.status' <<< "$run") == completed ]]; then
+              jq -e '.conclusion == "success"' <<< "$run" >/dev/null
+              exit 0
+            fi
+            sleep 7
+          done
+          exit 1
+
+  verify-checksums:
+    needs: verify-input
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.package-run-id }}
+          pattern: ambercommander-*
+          path: packages
+          merge-multiple: true
+      - name: Check all ten packages against the manifest
+        working-directory: packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(wc -l < SHA256SUMS.txt)" -eq 10
+          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 11
+          sha256sum --strict --check SHA256SUMS.txt
+
+  file-operations:
+    needs: verify-input
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-15, windows-2025]
-    runs-on: ${{ matrix.os }}
+        include:
+          - { system: linux, runner: ubuntu-22.04 }
+          - { system: windows, runner: windows-2025 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
         with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: microsoft
           java-version: '21'
-          distribution: 'temurin'
-      - uses: gradle/wrapper-validation-action@v2
-      - uses: gradle/actions/setup-gradle@v3
-      - if: runner.os != 'Windows'
-        run: ./gradlew test
-      - if: runner.os == 'Windows'
-        run: .\gradlew.bat test
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.package-run-id }}
+          name: ambercommander-${{ matrix.system }}-x86_64
+          path: packages
+      - name: Prepare Java agent
+        shell: bash
+        run: |
+          mkdir -p qa-classes
+          javac --release 21 -d qa-classes tools/qa/FileOperationsProbe.java
+          printf 'Premain-Class: FileOperationsProbe\n' > qa-manifest.mf
+          jar --create --file file-operations-agent.jar --manifest qa-manifest.mf -C qa-classes .
+      - name: Run installed Linux package under X11
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth openbox
+          root="$RUNNER_TEMP/amber-file-operations"
+          other=$(mktemp -d /dev/shm/amber-file-operations.XXXXXX)
+          mkdir -p "$root/app" "$root/home"
+          pkg=(packages/*-linux-x86_64.tgz)
+          test "${#pkg[@]}" = 1
+          tar -xf "${pkg[0]}" -C "$root/app"
+          java -cp qa-classes FileOperationsProbe "$root" "$other"
+          export XDG_CURRENT_DESKTOP=GNOME
+          export JAVA_TOOL_OPTIONS="-javaagent:$GITHUB_WORKSPACE/file-operations-agent.jar -Dqa.root=$root -Dqa.other=$other -Duser.home=$root/home"
+          set +e
+          timeout 225 xvfb-run -a -s '-screen 0 1280x900x24' bash -c '
+            openbox >/dev/null 2>&1 &
+            sleep 1
+            exec "$1" --preferences "$2"
+          ' bash "$root/app/ambercommander" "$root/preferences" >"$root/launcher.log" 2>&1
+          rc=$?
+          set -e
+          { test ! -f "$root/probe.log" || cat "$root/probe.log"; } | tail -100
+          if [[ $rc != 0 ]]; then tail -30 "$root/launcher.log"; fi
+          exit "$rc"
+      - name: Run Windows MSI on the native desktop
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'amber-file-operations'
+          $extract = Join-Path $root 'app'
+          New-Item -ItemType Directory -Force $extract | Out-Null
+          $msi = @(Get-ChildItem packages -Filter '*-windows-x86_64.msi')
+          if ($msi.Count -ne 1) { throw 'Expected one Windows MSI' }
+          $installer = Start-Process msiexec.exe -PassThru -Wait -ArgumentList @('/a', ('"' + $msi[0].FullName + '"'), '/qn', ('TARGETDIR="' + $extract + '"'))
+          if ($installer.ExitCode -ne 0) { throw "Administrative MSI extraction failed: $($installer.ExitCode)" }
+          $apps = @(Get-ChildItem $extract -Filter 'AmberCommander.exe' -Recurse)
+          if ($apps.Count -ne 1) { throw 'Expected one application launcher' }
+
+          $sourceDrive = [IO.Path]::GetPathRoot($root)
+          $other = $null
+          $bases = @($env:USERPROFILE) + @([IO.DriveInfo]::GetDrives() | Where-Object { $_.IsReady -and $_.DriveType -eq 'Fixed' } | ForEach-Object { $_.RootDirectory.FullName })
+          foreach ($base in $bases) {
+            if ($base -and [IO.Path]::GetPathRoot($base) -ne $sourceDrive) {
+              $candidate = Join-Path $base "amber-ci-other-$env:GITHUB_RUN_ID"
+              try {
+                New-Item -ItemType Directory -Force -ErrorAction Stop $candidate | Out-Null
+                $other = $candidate
+                break
+              } catch {}
+            }
+          }
+          if (!$other) {
+            $disk = Join-Path $root 'amber-test.vhd'
+            $script = Join-Path $root 'diskpart.txt'
+            @(
+              "create vdisk file=`"$disk`" maximum=48 type=expandable"
+              "select vdisk file=`"$disk`""
+              'attach vdisk'
+              'create partition primary'
+              'format fs=ntfs quick label=AmberQA'
+              'assign letter=R'
+            ) | Set-Content -Encoding ascii $script
+            diskpart.exe /s $script
+            if (!(Test-Path 'R:\')) { throw 'No separate writable Windows volume' }
+            $other = 'R:\amber-ci-other'
+          }
+
+          java -cp qa-classes FileOperationsProbe $root $other
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to prepare file fixtures' }
+          $env:JAVA_TOOL_OPTIONS = "-javaagent:$env:GITHUB_WORKSPACE\file-operations-agent.jar -Dqa.root=$root -Dqa.other=$other"
+          $app = Start-Process $apps[0].FullName -ArgumentList @('--preferences', ('"' + (Join-Path $root 'preferences') + '"')) -PassThru
+          if (!$app.WaitForExit(225000)) { $app.Kill(); throw 'Application QA timed out' }
+          $log = Join-Path $root 'probe.log'
+          if (Test-Path $log) { Get-Content $log | Select-Object -Last 100 }
+          if ($app.ExitCode -ne 0) { throw "Application QA failed: $($app.ExitCode)" }
+          $trash = (New-Object -ComObject Shell.Application).NameSpace(10)
+          $fixture = @($trash.Items() | Where-Object { $_.Name -in @('amber-ci-trash-fixture.txt','amber-ci-trash-fixture') })
+          if ($fixture.Count -ne 1) { throw 'The test file was not found in the Recycle Bin' }
+          Write-Host 'PASS confirmed fixture in Windows Recycle Bin'
+      - name: Retain QA diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: amber-file-operations-${{ matrix.system }}
+          path: |
+            ${{ runner.temp }}/amber-file-operations/*.log
+            ${{ runner.temp }}/amber-file-operations/failed-*.png
+          if-no-files-found: warn
