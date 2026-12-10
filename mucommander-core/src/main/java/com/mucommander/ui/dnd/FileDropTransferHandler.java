@@ -17,18 +17,20 @@
 
 package com.mucommander.ui.dnd;
 
+import java.awt.Point;
 import java.awt.datatransfer.Clipboard;
 import java.awt.datatransfer.DataFlavor;
 import java.awt.event.InputEvent;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 import javax.swing.TransferHandler;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import com.mucommander.commons.file.AbstractFile;
+import com.mucommander.commons.file.protocol.local.LocalFile;
 import com.mucommander.commons.file.util.FileSet;
 import com.mucommander.commons.runtime.OsFamily;
 import com.mucommander.conf.MuConfigurations;
@@ -42,6 +44,7 @@ import com.mucommander.ui.dialog.file.FileCollisionDialog;
 import com.mucommander.ui.dialog.file.ProgressDialog;
 import com.mucommander.ui.main.FolderPanel;
 import com.mucommander.ui.main.MainFrame;
+import com.mucommander.ui.main.table.FileTable;
 
 /**
  * A {@link TransferHandler} that accepts file drops onto a component associated with a {@link FolderPanel}.
@@ -60,19 +63,11 @@ import com.mucommander.ui.main.MainFrame;
  *   <li><b>Folder-change mode</b> ({@code changeFolderOnlyMode=true}): dropping a file/path navigates the
  *       associated {@link FolderPanel} to that location.</li>
  *   <li><b>Normal mode</b> ({@code changeFolderOnlyMode=false}): dropped files can also be copied or moved
- *       into the panel's current folder, depending on the modifier keys held during the drag.</li>
+ *       into the directory under the pointer or into the panel's current folder.</li>
  * </ul>
  */
 public class FileDropTransferHandler extends TransferHandler {
-    private static final Logger LOGGER = LoggerFactory.getLogger(FileDropTransferHandler.class);
-
-    /**
-     * Extended modifiers that trigger a MOVE instead of a COPY (the default):
-     * Meta on macOS, Alt everywhere else.
-     */
-    private static final int MOVE_ACTION_MODIFIERS_EX = OsFamily.MAC_OS.isCurrent()
-            ? InputEvent.META_DOWN_MASK
-            : InputEvent.ALT_DOWN_MASK;
+    private static final boolean MAC = OsFamily.MAC_OS.isCurrent();
 
     private final FolderPanel folderPanel;
     private final boolean changeFolderOnlyMode;
@@ -124,15 +119,26 @@ public class FileDropTransferHandler extends TransferHandler {
             return false;
         }
 
-        // Refuse drops that originate from the same FolderPanel or from a panel whose current
-        // folder is identical to ours (spring-loaded folders are not yet supported)
-        if (DnDContext.isDragInitiatedByMucommander()
-                && isPointToTargetFolder(DnDContext.getDragInitiator())) {
+        FileSet internalFiles = DnDContext.getDraggedFiles();
+        if (changeFolderOnlyMode) {
+            return internalFiles == null
+                    || !folderPanel.getCurrentFolder().equalsCanonical(internalFiles.getBaseFolder());
+        }
+
+        FileTable table = folderPanel.getFileTable();
+        AbstractFile hoveredFolder = getHoveredFolder(support, table);
+        AbstractFile destination = hoveredFolder == null ? folderPanel.getCurrentFolder() : hoveredFolder;
+        if (destination == null || (internalFiles != null
+                && (destination.equalsCanonical(internalFiles.getBaseFolder()) || internalFiles.contains(destination)))) {
             return false;
         }
 
-        // Override the drop action when needed and signal the chosen action back to the DnD subsystem
-        support.setDropAction(resolveDropAction(support));
+        int action = resolveDropAction(support, internalFiles, destination);
+        if (action == NONE) {
+            return false;
+        }
+        support.setDropAction(action);
+        support.setShowDropLocation(action != LINK && hoveredFolder != null && support.getComponent() == table);
         return true;
     }
 
@@ -141,20 +147,20 @@ public class FileDropTransferHandler extends TransferHandler {
         if (!canImport(support)) {
             return false;
         }
-
         if (!support.isDrop()) {
             return fallbackHandler != null && fallbackHandler.importData(support);
         }
 
-        FileSet droppedFiles = TransferableFileSet.getTransferFiles(support.getTransferable());
+        FileSet droppedFiles = DnDContext.getDraggedFiles();
+        if (droppedFiles == null) {
+            droppedFiles = TransferableFileSet.getTransferFiles(support.getTransferable());
+        }
         if (droppedFiles == null || droppedFiles.isEmpty()) {
             return false;
         }
 
         int dropAction = support.getDropAction();
-
         if (changeFolderOnlyMode || dropAction == LINK) {
-            // Navigate to the dropped file/folder
             AbstractFile file = droppedFiles.elementAt(0);
             if (file.isDirectory()) {
                 folderPanel.tryChangeCurrentFolder(file);
@@ -162,13 +168,33 @@ public class FileDropTransferHandler extends TransferHandler {
                 folderPanel.tryChangeCurrentFolder(file.getParent(), file, false);
             }
             folderPanel.getPanel().requestFocus();
-        } else {
-            MainFrame mainFrame = folderPanel.getMainFrame();
-            AbstractFile destFolder = folderPanel.getCurrentFolder();
-            // Let the native drop callback return before opening a modal progress dialog.
-            SwingUtilities.invokeLater(() -> startTransfer(mainFrame, droppedFiles, destFolder, dropAction));
+            return true;
         }
+
+        AbstractFile hoveredFolder = getHoveredFolder(support, folderPanel.getFileTable());
+        AbstractFile destination = hoveredFolder == null ? folderPanel.getCurrentFolder() : hoveredFolder;
+        for (AbstractFile sourceFile : droppedFiles) {
+            if (destination.equalsCanonical(sourceFile.getParent()) || sourceFile.isParentOf(destination)) {
+                return false;
+            }
+        }
+
+        MainFrame mainFrame = folderPanel.getMainFrame();
+        FileSet files = droppedFiles;
+        // Let the native drop callback return before opening a modal progress dialog.
+        SwingUtilities.invokeLater(() -> startTransfer(mainFrame, files, destination, dropAction));
         return true;
+    }
+
+    private static AbstractFile getHoveredFolder(TransferSupport support, FileTable table) {
+        Point point = SwingUtilities.convertPoint(support.getComponent(),
+                support.getDropLocation().getDropPoint(), table);
+        if (!table.getVisibleRect().contains(point)) {
+            return null;
+        }
+        int row = table.rowAtPoint(point);
+        AbstractFile file = table.getFileTableModel().getCachedFileAtRow(row);
+        return file != null && file.isDirectory() ? file : null;
     }
 
     private static void startTransfer(MainFrame mainFrame, FileSet files, AbstractFile destination, int action) {
@@ -199,44 +225,42 @@ public class FileDropTransferHandler extends TransferHandler {
         }
     }
 
-    /**
-     * Resolves the effective drop action, overriding the default MOVE→COPY when appropriate.
-     * Mirrors the logic that was previously in {@code FileDropTargetListener.determineDropAction()}.
-     */
-    private int resolveDropAction(TransferSupport support) {
-        int dropAction = support.getDropAction();
+    private static int resolveDropAction(TransferSupport support, FileSet internalFiles, AbstractFile destination) {
+        int nativeAction = support.getUserDropAction();
         int sourceActions = support.getSourceDropActions();
-
-        boolean overrideToDefault = MuConfigurations.getPreferences().getVariable(
+        boolean alwaysCopy = MuConfigurations.getPreferences().getVariable(
                 MuPreference.SET_DROP_ACTION_TO_COPY, MuPreferences.DEFAULT_SET_DROP_ACTION_TO_COPY);
-        if (!overrideToDefault) {
-            return dropAction;
+        if (internalFiles == null) {
+            return alwaysCopy && nativeAction == MOVE && (sourceActions & COPY) != 0 ? COPY : nativeAction;
         }
 
-        if (DnDContext.isDragInitiatedByMucommander()) {
-            int dragModifiers = DnDContext.getDragGestureModifiersEx();
-            if (dropAction == MOVE
-                    && (dragModifiers & MOVE_ACTION_MODIFIERS_EX) == 0
-                    && (sourceActions & COPY) != 0) {
-                LOGGER.debug("internal drag: overriding MOVE → COPY");
-                return COPY;
-            }
+        int modifiers = DnDContext.getDragGestureModifiersEx();
+        int copyModifier = MAC ? InputEvent.ALT_DOWN_MASK : InputEvent.CTRL_DOWN_MASK;
+        int moveModifier = MAC ? InputEvent.META_DOWN_MASK : InputEvent.SHIFT_DOWN_MASK;
+        int explicitModifiers = modifiers & (copyModifier | moveModifier);
+        int action;
+        if (explicitModifiers == copyModifier) {
+            action = COPY;
+        } else if (explicitModifiers == moveModifier) {
+            action = MOVE;
+        } else if (nativeAction == LINK) {
+            return LINK;
         } else {
-            // External drag: flip the Swing default so COPY becomes primary
-            if (dropAction == MOVE && (sourceActions & COPY) != 0) {
-                LOGGER.debug("external drag: overriding MOVE → COPY");
-                return COPY;
-            }
-            if (dropAction == COPY && (sourceActions & MOVE) != 0) {
-                LOGGER.debug("external drag: overriding COPY → MOVE");
-                return MOVE;
-            }
+            action = !alwaysCopy && onSameLocalVolume(internalFiles.getBaseFolder(), destination) ? MOVE : COPY;
         }
-        return dropAction;
+        return (sourceActions & action) != 0 ? action : nativeAction;
     }
 
-    private boolean isPointToTargetFolder(FolderPanel dragInitiator) {
-        return dragInitiator == folderPanel
-                || dragInitiator.getCurrentFolder().equalsCanonical(folderPanel.getCurrentFolder());
+    private static boolean onSameLocalVolume(AbstractFile sourceFolder, AbstractFile destination) {
+        if (sourceFolder == null || !sourceFolder.hasAncestor(LocalFile.class)
+                || !destination.hasAncestor(LocalFile.class)) {
+            return false;
+        }
+        try {
+            return Files.getFileStore(Path.of(sourceFolder.getAbsolutePath()))
+                    .equals(Files.getFileStore(Path.of(destination.getAbsolutePath())));
+        } catch (IOException | IllegalArgumentException | SecurityException e) {
+            return false;
+        }
     }
 }

@@ -17,7 +17,7 @@
 
 package com.mucommander.ui.dnd;
 
-import com.mucommander.ui.main.FolderPanel;
+import com.mucommander.commons.file.util.FileSet;
 
 /**
  * This class gives information about the context in which a drag-and-drop operation is being performed.
@@ -29,47 +29,16 @@ import com.mucommander.ui.main.FolderPanel;
  */
 public class DnDContext {
 
-    /** Has the drag operation been initiated by muCommander ? */
-    private static boolean dragInitiatedByMucommander;
-
-    /** FolderPanel instance which initiated the drag */
-    private static FolderPanel dragInitiator;
-
-    /** Current drag gesture modifiers */
+    private static FileSet draggedFiles;
     private static int dragGestureModifiersEx;
 
-
-    /**
-     * Returns <code>true<code> if the current drag has been initiated by muCommander, i.e. *not* by another application.
-     * The returned value has a meaning only if a drag operation is currently being performed.
-     */
-    public static boolean isDragInitiatedByMucommander() {
-        return dragInitiatedByMucommander;
+    static FileSet getDraggedFiles() {
+        return draggedFiles;
     }
 
-    /**
-     * This method is called by {@link FileDragSourceListener}.
-     */
-    static void setDragInitiatedByMucommander(boolean b) {
-        dragInitiatedByMucommander = b;
+    static void setDraggedFiles(FileSet files) {
+        draggedFiles = files;
     }
-
-
-    /**
-     * Returns the {@link FolderPanel} instance that initiated the drag operation.
-     * This method returns <code>null</code> if the current drag has not been initiated by muCommander.
-     */
-    public static FolderPanel getDragInitiator() {
-        return dragInitiator;
-    }
-
-    /**
-     * This method is called by {@link FileDragSourceListener}.
-     */
-    static void setDragInitiator(FolderPanel fp) {
-        dragInitiator = fp;
-    }
-
 
     /**
      * Returns the extended modifiers that are currently pressed while dragging.

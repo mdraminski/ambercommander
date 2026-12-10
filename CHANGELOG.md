@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Drag files into folders.** Drop files onto a folder in either pane, including the source pane, in the file list and **Thumbnails view**. A thin outline marks the target folder while the source selection stays in place. Within AmberCommander, dragging moves files on the same volume and copies them between volumes by default. **Preferences → Misc** can keep copying as the default for all volumes.
+
 - **Quick View syntax highlighting.** Text previews use the same language detection and syntax colors as **View (F3)**. Markdown opens in **Rendered** mode by default. Select **Source** to see the Markdown markup with syntax highlighting.
 
 - **Mouse history navigation.** Use the mouse Back and Forward buttons to navigate the folder history of the pane under the pointer in the file list and **Thumbnails view**. [muCommander PR #1538](https://github.com/mucommander/mucommander/pull/1538)

@@ -148,12 +148,16 @@ public class FileDragSourceListener implements DragGestureListener, DragSourceLi
         }
 
         // Set initial DnDContext information
-        DnDContext.setDragInitiatedByMucommander(true);
-        DnDContext.setDragInitiator(folderPanel);
+        DnDContext.setDraggedFiles(draggedFiles);
         DnDContext.setDragGestureModifiersEx(event.getTriggerEvent().getModifiersEx());
 
         // Start dragging
-        DragSource.getDefaultDragSource().startDrag(event, null, new TransferableFileSet(draggedFiles), this);
+        try {
+            DragSource.getDefaultDragSource().startDrag(event, null, new TransferableFileSet(draggedFiles), this);
+        } catch (RuntimeException e) {
+            clearDragContext();
+            throw e;
+        }
     }
 
 
@@ -167,6 +171,7 @@ public class FileDragSourceListener implements DragGestureListener, DragSourceLi
     }
 
     public void dragOver(DragSourceDragEvent event) {
+        DnDContext.setDragGestureModifiersEx(event.getGestureModifiersEx());
     }
 
     public void dropActionChanged(DragSourceDragEvent event) {
@@ -178,10 +183,7 @@ public class FileDragSourceListener implements DragGestureListener, DragSourceLi
     }
 
     public void dragDropEnd(DragSourceDropEvent event) {
-        // Reset DnDContext information
-        DnDContext.setDragInitiatedByMucommander(false);
-        DnDContext.setDragInitiator(null);
-        DnDContext.setDragGestureModifiersEx(0);
+        clearDragContext();
 
         // Fix for https://github.com/mucommander/mucommander/issues/643
         FileTable fileTable;
@@ -191,5 +193,9 @@ public class FileDragSourceListener implements DragGestureListener, DragSourceLi
             model.setValueIsAdjusting(false);
             fileTable.repaint();
         }
+    }
+    private static void clearDragContext() {
+        DnDContext.setDraggedFiles(null);
+        DnDContext.setDragGestureModifiersEx(0);
     }
 }

@@ -58,6 +58,7 @@ import org.slf4j.LoggerFactory;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultCellEditor;
+import javax.swing.DropMode;
 import javax.swing.InputMap;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -75,8 +76,10 @@ import javax.swing.table.JTableHeader;
 import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableColumn;
 import javax.swing.table.TableColumnModel;
+import java.awt.Color;
 import java.awt.Container;
 import java.awt.Dimension;
+import java.awt.EventQueue;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -85,6 +88,7 @@ import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
+import java.awt.event.InputEvent;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
@@ -219,6 +223,16 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
         ThemeManager.addCurrentThemeListener(this);
 
         setAutoResizeMode(AUTO_RESIZE_NEXT_COLUMN);
+        setDropMode(DropMode.ON);
+        addPropertyChangeListener("dropLocation", event -> {
+            DropLocation previous = (DropLocation) event.getOldValue();
+            DropLocation current = (DropLocation) event.getNewValue();
+            if (previous != null && current != null && previous.getRow() == current.getRow()) {
+                return;
+            }
+            repaintDropTarget(previous);
+            repaintDropTarget(current);
+        });
 
         // Stores the mainframe and folderpanel.
         this.mainFrame   = mainFrame;
@@ -415,13 +429,44 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
     protected void paintComponent(Graphics graphics) {
         if (!thumbnailsVisible) {
             super.paintComponent(graphics);
-            return;
+        } else {
+            Graphics2D copy = (Graphics2D) graphics.create();
+            try {
+                thumbnails.paint(copy);
+            } finally {
+                copy.dispose();
+            }
         }
-        Graphics2D copy = (Graphics2D) graphics.create();
-        try {
-            thumbnails.paint(copy);
-        } finally {
-            copy.dispose();
+
+        Rectangle bounds = dropTargetBounds(getDropLocation());
+        if (bounds != null) {
+            Color accent = ThemeManager.getCurrentColor(Theme.FILE_TABLE_SELECTED_BACKGROUND_COLOR);
+            Graphics outline = graphics.create();
+            try {
+                outline.setColor(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 165));
+                outline.drawRoundRect(bounds.x + 2, bounds.y + 2, bounds.width - 5, bounds.height - 5, 6, 6);
+            } finally {
+                outline.dispose();
+            }
+        }
+    }
+
+    private Rectangle dropTargetBounds(DropLocation target) {
+        if (target == null || target.getRow() < 0 || target.getRow() >= getRowCount()) {
+            return null;
+        }
+        Rectangle bounds = getCellRect(target.getRow(), 0, true);
+        if (!thumbnailsVisible) {
+            bounds.x = 0;
+            bounds.width = getWidth();
+        }
+        return bounds;
+    }
+
+    private void repaintDropTarget(DropLocation target) {
+        Rectangle bounds = dropTargetBounds(target);
+        if (bounds != null) {
+            repaint(bounds);
         }
     }
 
@@ -1457,6 +1502,14 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
      */
     @Override
     public void changeSelection(int rowIndex, int columnIndex, boolean toggle, boolean extend) {
+        // The native drag recognizer starts after Swing receives its first mouse-drag event.
+        // Leave selection on the pressed row instead of letting the table UI extend it.
+        var event = EventQueue.getCurrentEvent();
+        if (event instanceof MouseEvent && event.getSource() == this && event.getID() == MouseEvent.MOUSE_DRAGGED
+                && (((MouseEvent) event).getModifiersEx() & InputEvent.BUTTON1_DOWN_MASK) != 0) {
+            return;
+        }
+
         // For shift+click
         lastRow = currentRow;
         currentRow = rowIndex;
