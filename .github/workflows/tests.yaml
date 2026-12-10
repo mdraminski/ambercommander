@@ -92,7 +92,7 @@ jobs:
             "$1" --preferences "$2" &
             app=$!
             trap "kill $app 2>/dev/null || true" EXIT
-            java -cp qa-classes AttachFileOperationsProbe "$app" "$PWD/file-operations-agent.jar"
+            java -cp qa-classes AttachFileOperationsProbe "$app" "$PWD/file-operations-agent.jar" "$AMBER_QA_ROOT" "$AMBER_QA_OTHER"
             wait "$app"
           ' bash "$root/app/ambercommander" "$root/preferences" >"$root/launcher.log" 2>&1
           rc=$?
@@ -146,16 +146,28 @@ jobs:
 
           java -cp qa-classes FileOperationsProbe $root $other
           if ($LASTEXITCODE -ne 0) { throw 'Failed to prepare file fixtures' }
-          $env:AMBER_QA_ROOT = $root
-          $env:AMBER_QA_OTHER = $other
           Remove-Item Env:JAVA_TOOL_OPTIONS, Env:JDK_JAVA_OPTIONS, Env:_JAVA_OPTIONS -ErrorAction SilentlyContinue
-          $app = Start-Process $apps[0].FullName -ArgumentList @('--preferences', ('"' + (Join-Path $root 'preferences') + '"')) -PassThru
+          $app = Start-Process $apps[0].FullName -ArgumentList @('--preferences', ('"' + (Join-Path $root 'preferences') + '"')) -PassThru -RedirectStandardOutput (Join-Path $root 'launcher.log') -RedirectStandardError (Join-Path $root 'launcher-error.log')
+          $desktopProcess = $null
           try {
-            java -cp qa-classes AttachFileOperationsProbe $app.Id (Join-Path $pwd 'file-operations-agent.jar')
+            $appFolder = $apps[0].Directory.FullName + [IO.Path]::DirectorySeparatorChar
+            for ($attempt = 0; $attempt -lt 45; $attempt++) {
+              $desktopProcess = Get-Process | Where-Object {
+                $_.MainWindowHandle -ne 0 -and $_.Path -and $_.Path.StartsWith($appFolder, [StringComparison]::OrdinalIgnoreCase)
+              } | Select-Object -First 1
+              if ($desktopProcess) { break }
+              Start-Sleep -Seconds 1
+            }
+            if (!$desktopProcess) { throw 'The packaged application did not open a window' }
+            Write-Host "Application window is open in PID $($desktopProcess.Id): $($desktopProcess.MainWindowTitle)"
+            java -cp qa-classes AttachFileOperationsProbe $desktopProcess.Id (Join-Path $pwd 'file-operations-agent.jar') $root $other
             if ($LASTEXITCODE -ne 0) { throw 'Could not attach test driver to the application' }
             if (!$app.WaitForExit(225000)) { throw 'Application QA timed out' }
           } finally {
+            if ($desktopProcess -and !$desktopProcess.HasExited) { $desktopProcess.Kill() }
             if (!$app.HasExited) { $app.Kill() }
+            $stderr = Join-Path $root 'launcher-error.log'
+            if (Test-Path $stderr) { Get-Content $stderr | Select-Object -Last 25 }
           }
           $log = Join-Path $root 'probe.log'
           if (Test-Path $log) { Get-Content $log | Select-Object -Last 100 }

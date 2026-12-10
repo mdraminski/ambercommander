@@ -1,13 +1,18 @@
 import com.sun.tools.attach.AttachNotSupportedException;
 import com.sun.tools.attach.VirtualMachine;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.Base64;
 import java.util.LinkedHashSet;
 
 public final class AttachFileOperationsProbe {
     public static void main(String[] args) throws Exception {
         long launcherPid = Long.parseLong(args[0]);
         Path agent = Path.of(args[1]).toAbsolutePath();
+        var encoding = Base64.getUrlEncoder();
+        String options = encoding.encodeToString(args[2].getBytes(StandardCharsets.UTF_8)) + "."
+                + encoding.encodeToString(args[3].getBytes(StandardCharsets.UTF_8));
         Exception lastFailure = null;
         for (int attempt = 0; attempt < 30; attempt++) {
             var candidates = new LinkedHashSet<Long>();
@@ -22,7 +27,8 @@ public final class AttachFileOperationsProbe {
                 try {
                     var vm = VirtualMachine.attach(Long.toString(pid));
                     try {
-                        vm.loadAgent(agent.toString());
+                        System.out.printf("Loading QA agent into JVM PID %d%n", pid);
+                        vm.loadAgent(agent.toString(), options);
                     } finally {
                         vm.detach();
                     }

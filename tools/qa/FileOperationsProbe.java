@@ -87,8 +87,10 @@ public final class FileOperationsProbe {
 
     public static void agentmain(String args, Instrumentation inst) throws Exception {
         instrumentation=inst;
-        root=Path.of(System.getenv("AMBER_QA_ROOT"));
-        otherVolume=Path.of(System.getenv("AMBER_QA_OTHER"));
+        var decoder = java.util.Base64.getUrlDecoder();
+        String[] configuration = args.split("[.]", 2);
+        root=Path.of(new String(decoder.decode(configuration[0]), java.nio.charset.StandardCharsets.UTF_8));
+        otherVolume=Path.of(new String(decoder.decode(configuration[1]), java.nio.charset.StandardCharsets.UTF_8));
         leftPath=root.resolve("left");
         var log=new java.io.PrintStream(Files.newOutputStream(root.resolve("probe.log")),true,java.nio.charset.StandardCharsets.UTF_8);
         System.setOut(log);
