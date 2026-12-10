@@ -11,7 +11,7 @@ Original authors and third-party license notices are retained below.
 
 
 ------------------
-AmberCommander v0.3.0
+AmberCommander v0.4.0
 ------------------
 
 AmberCommander is a lightweight, cross-platform file manager with a dual-pane interface.
@@ -33,15 +33,15 @@ The Linux TGZ requires a separate Java 21 runtime. The ambercommander launcher
 uses Java from JAVA_HOME when set and available, or from PATH otherwise.
 
 
-What's new in 0.3.0
+What's new in 0.4.0
 -------------------
 
-- Filter files independently in each pane and reuse saved filters in the file list and Thumbnails view.
-- Assign keyboard shortcuts to bookmarks, with conflict detection.
-- Reorder folder tabs by dragging them and keep the order after restart.
-- View faster folder Properties and theme-aware syntax highlighting in the Viewer and Editor.
-- Use Quick Lists that fit the pane and restore focus after selection or Esc.
-- Find more help in the expanded offline User Guide with a clickable table of contents.
+- Drag files into folders in either pane in the file list and Thumbnails view. The default action moves files on the same volume and copies them between volumes.
+- Read source files with syntax highlighting in Quick View and switch Markdown between Rendered and Source modes.
+- Navigate folder history using the Back and Forward mouse buttons.
+- Apply macOS Window Appearance changes immediately and see file operation dialogs fit the current UI Scale.
+- Start file operations faster, keep track of the final stages, and send files to the Windows Recycle Bin or GNOME Trash.
+- Open system settings from the JVM menu and copy the date or a timestamp from the clock menu.
 
 Full changelog: https://github.com/mdraminski/ambercommander/blob/HEAD/CHANGELOG.md
 

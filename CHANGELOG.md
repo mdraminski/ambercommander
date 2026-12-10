@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.0
+
 ### Added
 
 - **Drag files into folders.** Drop files onto a folder in either pane, including the source pane, in the file list and **Thumbnails view**. A thin outline marks the target folder while the source selection stays in place. Within AmberCommander, dragging moves files on the same volume and copies them between volumes by default. **Preferences → Misc** can keep copying as the default for all volumes.
