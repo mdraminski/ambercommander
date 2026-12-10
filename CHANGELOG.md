@@ -22,6 +22,8 @@
 
 ### Fixed
 
+- **FlatLaf startup.** Initialize the file panels in sequence to avoid an intermittent failure while installing keyboard actions.
+
 - **File panel focus.** Click empty space in the file list or Thumbnails view to activate that panel and keep its current selection.
 
 - **Calculator readability.** Keep decimal, hexadecimal, and binary results readable in light and dark themes, and give the selected input base a pressed appearance using the theme’s selection colors.

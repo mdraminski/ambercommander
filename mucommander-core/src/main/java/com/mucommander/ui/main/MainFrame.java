@@ -54,6 +54,7 @@ import javax.swing.plaf.nimbus.NimbusLookAndFeel;
 import javax.swing.table.TableColumnModel;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import com.formdev.flatlaf.FlatLaf;
 
 import com.mucommander.commons.file.AbstractFile;
 import com.mucommander.commons.file.archive.AbstractArchiveEntryFile;
@@ -398,8 +399,9 @@ public class MainFrame implements LocationListener {
     }
 
     static boolean requiresSequentialSwingInitialization() {
-        // Nimbus shares mutable style caches across Swing components.
-        return UIManager.getLookAndFeel() instanceof NimbusLookAndFeel;
+        // Nimbus shares mutable style caches, and FlatLaf initializes shared Swing action maps.
+        var lookAndFeel = UIManager.getLookAndFeel();
+        return lookAndFeel instanceof NimbusLookAndFeel || lookAndFeel instanceof FlatLaf;
     }
 
     public JFrame getJFrame() {

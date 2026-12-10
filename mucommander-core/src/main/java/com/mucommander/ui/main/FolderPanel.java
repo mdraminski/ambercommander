@@ -182,7 +182,7 @@ public class FolderPanel implements FocusListener, QuickListContainer, ActiveTab
             locationTextField.addFocusListener(this);
         };
 
-        // Nimbus's shared style caches cannot be used by both folder panels during parallel construction.
+        // Keep dependent Swing components on the same thread when the look and feel requires it.
         boolean sequential = MainFrame.requiresSequentialSwingInitialization();
         if (sequential) {
             initializeLocationBar.run();
