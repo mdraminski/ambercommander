@@ -44,6 +44,8 @@
 
 ### Build and CI
 
+- **Nightly Build on macOS.** Build DMGs for Apple Silicon and Intel without Developer ID signing or notarization.
+
 - **Linux desktop integration.** Package the Linux desktop adapters as an explicit Java module with a declared service provider. [muCommander PR #1540](https://github.com/mucommander/mucommander/pull/1540)
 
 ## 0.3.0
