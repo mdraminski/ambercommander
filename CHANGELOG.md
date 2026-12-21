@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.1
+
 ### Fixed
 
 - **Customize command bar.** Drag buttons with SVG icons between available actions and the preview. Reordering a button keeps its alternate action. A translucent preview and drop markers show where the button will go. Press Esc to cancel the drag. [Issue #2](https://github.com/mdraminski/ambercommander/issues/2)
@@ -15,6 +17,10 @@
 ### Build and CI
 
 - **Gradle project layout.** Moved AmberCommander modules to `modules/` and third-party projects to `third-party/`. Existing Gradle project names and task paths still work.
+
+- **Progress dialog tests.** Verify that long filenames fit even when Linux fonts report zero width for emoji.
+
+- **Apple Silicon builds.** Use the `macos-26` runner for release and nightly DMG packages.
 
 ## 0.4.0
 
