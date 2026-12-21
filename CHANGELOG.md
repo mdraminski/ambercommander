@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- **Check for Updates.** When a new release is available, the dialog shows both the available version and the version you are running.
+
 ## 0.4.1
 
 ### Fixed

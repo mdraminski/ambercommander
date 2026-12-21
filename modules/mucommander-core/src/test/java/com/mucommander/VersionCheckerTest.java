@@ -69,6 +69,7 @@ public class VersionCheckerTest {
 
         VersionChecker checker = VersionChecker.getInstance(false, mockReader);
         assertNotNull(checker);
+        assertEquals(checker.getReleaseVersion(), "1.5.0");
 
         String downloadURL = checker.getDownloadURL();
         assertNotNull(downloadURL);
@@ -99,6 +100,7 @@ public class VersionCheckerTest {
 
         VersionChecker checker = VersionChecker.getInstance(true, mockReader);
         assertNotNull(checker);
+        assertNull(checker.getReleaseVersion());
 
         String downloadURL = checker.getDownloadURL();
         assertNotNull(downloadURL);
@@ -197,6 +199,7 @@ public class VersionCheckerTest {
             return tagPath;
         });
 
+        assertEquals(checker.getReleaseVersion(), "0.10.0");
         assertEquals(checker.getDownloadURL(), "https://github.com" + tagPath);
         assertTrue(checker.isNewVersionAvailable("0.2.0", "?", "?"));
         assertFalse(checker.isNewVersionAvailable("0.10.0", "?", "?"));

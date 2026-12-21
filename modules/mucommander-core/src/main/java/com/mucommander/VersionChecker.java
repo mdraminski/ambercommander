@@ -346,6 +346,11 @@ public class VersionChecker {
         return dateComparison > 0;
     }
 
+    /** Returns the numeric release version, or null for a non-versioned tag such as nightly. */
+    public String getReleaseVersion() {
+        return STABLE_VERSION.matcher(tagName).matches() ? tagName.replaceFirst("^v", "") : null;
+    }
+
     /**
      * Returns the URL at which the latest release can be viewed on GitHub.
      *

@@ -17,6 +17,7 @@
 
 package com.mucommander.ui.dialog.startup;
 
+import com.mucommander.RuntimeConstants;
 import com.mucommander.VersionChecker;
 import com.mucommander.conf.MuConfigurations;
 import com.mucommander.conf.MuPreference;
@@ -110,8 +111,8 @@ public class CheckVersionDialog extends QuestionDialog implements Runnable {
         try {
             var version = VersionChecker.getInstance();
             if (version.isNewVersionAvailable()) {
-                publishResult("version_dialog.new_version_title", null, version.getDownloadURL(),
-                        CheckVersionAction.VIEW_RELEASE);
+                SwingUtilities.invokeLater(() -> showResult("version_dialog.new_version_title", null,
+                        version.getDownloadURL(), CheckVersionAction.VIEW_RELEASE, version.getReleaseVersion()));
             } else if (userInitiated) {
                 publishResult("version_dialog.no_new_version_title", "version_dialog.no_new_version", null, null);
             } else {
@@ -135,10 +136,11 @@ public class CheckVersionDialog extends QuestionDialog implements Runnable {
     }
 
     private void publishResult(String titleKey, String messageKey, String url, CheckVersionAction secondaryAction) {
-        SwingUtilities.invokeLater(() -> showResult(titleKey, messageKey, url, secondaryAction));
+        SwingUtilities.invokeLater(() -> showResult(titleKey, messageKey, url, secondaryAction, null));
     }
 
-    private void showResult(String titleKey, String messageKey, String url, CheckVersionAction secondaryAction) {
+    private void showResult(String titleKey, String messageKey, String url,
+                            CheckVersionAction secondaryAction, String releaseVersion) {
         Container contentPane = getContentPane();
         contentPane.setLayout(new BorderLayout());
         setTitle(Translator.get(titleKey));
@@ -151,7 +153,11 @@ public class CheckVersionDialog extends QuestionDialog implements Runnable {
         }
 
         String message;
-        if (secondaryAction == CheckVersionAction.VIEW_RELEASE) {
+        if (releaseVersion != null) {
+            message = Translator.get("version_dialog.update_versions", releaseVersion, RuntimeConstants.VERSION);
+            if (!canBrowse)
+                message += "\n" + url;
+        } else if (secondaryAction == CheckVersionAction.VIEW_RELEASE) {
             message = canBrowse ? Translator.get("version_dialog.new_version")
                     : Translator.get("version_dialog.new_version_url", url);
         } else if (secondaryAction == CheckVersionAction.OPEN_RELEASES) {
