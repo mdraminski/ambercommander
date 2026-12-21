@@ -6,6 +6,10 @@
 
 - **Dialog focus and placement.** Keep file conflict and error prompts in front of their parent window, including after drops from Finder. Center status bar confirmations such as Empty Trash over the main window.
 
+### Build and CI
+
+- **Gradle project layout.** Moved AmberCommander modules to `modules/` and third-party projects to `third-party/`. Existing Gradle project names and task paths still work.
+
 ## 0.4.0
 
 ### Added
