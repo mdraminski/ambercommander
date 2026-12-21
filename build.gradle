@@ -441,10 +441,11 @@ tasks.register('runJpms', JavaExec) {
     }
 
     // Add local library JARs from subprojects
-    def localLibs = files()
-    localLibs += files('mucommander-protocol-adb/libs/jadb.jar')
-    localLibs += files('mucommander-format-libguestfs/libs/libguestfs.jar')
-    localLibs += files('mucommander-protocol-vsphere/libs/vim25.jar')
+    def localLibs = files(
+        project(':mucommander-protocol-adb').file('libs/jadb.jar'),
+        project(':mucommander-format-libguestfs').file('libs/libguestfs.jar'),
+        project(':mucommander-protocol-vsphere').file('libs/vim25.jar')
+    )
 
     // For cloud protocols (GCS, GDrive) and format modules (RPM) that use --add-reads=ALL-UNNAMED,
     // their Google Cloud/API dependencies and sevenzipjbinding need to be on classpath (unnamed modules)
@@ -533,10 +534,7 @@ tasks.register('runJpms', JavaExec) {
     // over to this separate runtime JVM launch).
     archiveModuleReads.each { argFileArgs << '--add-reads' << it }
 
-    // viewer-binary's bined/binary_data jars and vsphere's vim25.jar are likewise non-modular
-    // (no Automatic-Module-Name), not comprise-embedded, and not in classpathLibs, so they land
-    // on the module path as automatic modules named after their jar files at runtime.
-    argFileArgs << '--add-reads' << 'org.mucommander.viewer.binary=bined.core,bined.swing,bined.operation,bined.operation.swing,bined.highlight.swing,binary.data,binary.data.array'
+    // vim25.jar remains an automatic module on the module path.
     argFileArgs << '--add-reads' << 'org.mucommander.protocol.vsphere=vim25'
 
     // Java library path for Libguestfs
@@ -650,7 +648,8 @@ tasks.register('createJpmsPackaging') {
         def jpmsDir = layout.buildDirectory.dir("jpms").get().asFile
         jpmsDir.mkdirs()
         // The Java library and its separate native resource JAR need the same classpath.
-        delete(fileTree(jpmsDir) { include 'sevenzipjbinding-*.jar' })
+        // Remove standalone BinEd jars from builds made before the viewer embedded them.
+        delete(fileTree(jpmsDir) { include 'sevenzipjbinding-*.jar', 'bined-*.jar', 'binary_data-*.jar' })
 
         // Copy JPMS-specific main launcher JAR (without embedded comprise dependencies)
         copy {

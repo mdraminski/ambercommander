@@ -4,7 +4,17 @@
 
 ### Fixed
 
+- **Customize command bar.** Drag buttons with SVG icons between available actions and the preview. Reordering a button keeps its alternate action. A translucent preview and drop markers show where the button will go. Press Esc to cancel the drag. [Issue #2](https://github.com/mdraminski/ambercommander/issues/2)
+
+- **File operation progress dialogs.** Resize the window and reuse its width across operations. Long filenames now shorten in the middle, with the full name available on hover, so the progress bars stay visible without horizontal scrolling. [Issue #6](https://github.com/mdraminski/ambercommander/issues/6)
+
+- **Binary Viewer and Editor.** Fixed an error that prevented packaged builds from opening files in binary mode for viewing or editing. [AmberCommander PR #5](https://github.com/mdraminski/ambercommander/pull/5)
+
 - **Dialog focus and placement.** Keep file conflict and error prompts in front of their parent window, including after drops from Finder. Center status bar confirmations such as Empty Trash over the main window.
+
+### Build and CI
+
+- **Gradle project layout.** Moved AmberCommander modules to `modules/` and third-party projects to `third-party/`. Existing Gradle project names and task paths still work.
 
 ## 0.4.0
 
@@ -180,3 +190,5 @@ The first AmberCommander release for macOS, Windows, and Linux. It builds on muC
 - Search file contents as hexadecimal bytes or with a selected text encoding.
 - Add a user command menu, histories for viewed and edited files, and additional archive formats.
 - Explore shared add-ons by prototyping a small add-on that can run in both AmberCommander and muCommander. [muCommander discussion #1507](https://github.com/mucommander/mucommander/discussions/1507)
+- Use native macOS support for **Open With** so users can choose an application without installing `duti`. [Issue #1](https://github.com/mdraminski/ambercommander/issues/1)
+- Add **Share…** to the file context menu on macOS to share selected files directly from AmberCommander. [Issue #3](https://github.com/mdraminski/ambercommander/issues/3)
