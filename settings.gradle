@@ -62,4 +62,10 @@ include 'sun-net-www'
 include 'gson'
 include 'kotlin-reflect'
 
+// Keep existing Gradle paths such as :mucommander-core independent of the source layout.
+rootProject.children.each { module ->
+    def directory = module.name.startsWith('mucommander-') ? 'modules' : 'third-party'
+    module.projectDir = file("${directory}/${module.name}")
+}
+
 rootProject.name = 'mucommander'

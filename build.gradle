@@ -441,10 +441,11 @@ tasks.register('runJpms', JavaExec) {
     }
 
     // Add local library JARs from subprojects
-    def localLibs = files()
-    localLibs += files('mucommander-protocol-adb/libs/jadb.jar')
-    localLibs += files('mucommander-format-libguestfs/libs/libguestfs.jar')
-    localLibs += files('mucommander-protocol-vsphere/libs/vim25.jar')
+    def localLibs = files(
+        project(':mucommander-protocol-adb').file('libs/jadb.jar'),
+        project(':mucommander-format-libguestfs').file('libs/libguestfs.jar'),
+        project(':mucommander-protocol-vsphere').file('libs/vim25.jar')
+    )
 
     // For cloud protocols (GCS, GDrive) and format modules (RPM) that use --add-reads=ALL-UNNAMED,
     // their Google Cloud/API dependencies and sevenzipjbinding need to be on classpath (unnamed modules)

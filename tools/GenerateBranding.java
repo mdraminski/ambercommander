@@ -13,7 +13,7 @@ import javax.imageio.ImageIO;
 
 /** Exports the approved master artwork without changing its shape or colours. Run from the repository root. */
 public class GenerateBranding {
-    private static final Path RESOURCES = Path.of("mucommander-core/src/main/resources/images/mucommander");
+    private static final Path RESOURCES = Path.of("modules/mucommander-core/src/main/resources/images/mucommander");
 
     public static void main(String[] args) throws Exception {
         BufferedImage master = ImageIO.read(Path.of("branding/ambercommander.png").toFile());
