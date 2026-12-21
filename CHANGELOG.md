@@ -189,3 +189,5 @@ The first AmberCommander release for macOS, Windows, and Linux. It builds on muC
 - Cut and move files through the clipboard.
 - Search file contents as hexadecimal bytes or with a selected text encoding.
 - Add a user command menu, histories for viewed and edited files, and additional archive formats.
+- Use native macOS support for **Open With** so users can choose an application without installing `duti`. [Issue #1](https://github.com/mdraminski/ambercommander/issues/1)
+- Add **Share…** to the file context menu on macOS to share selected files directly from AmberCommander. [Issue #3](https://github.com/mdraminski/ambercommander/issues/3)
