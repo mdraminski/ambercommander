@@ -330,6 +330,8 @@ public class MuPreferences implements MuPreferencesAPI {
     // -----------------------------------------------------------------------
     /** Section describing the behavior of the progress dialog. */
     public static final String  PROGRESS_DIALOG_SECTION           = "progress_dialog";
+    /** User-selected width in logical pixels at 100% UI scale. */
+    public static final String PROGRESS_DIALOG_WIDTH = PROGRESS_DIALOG_SECTION + ".width";
     /** Whether the progress dialog is expanded or not. */
     public static final String  PROGRESS_DIALOG_EXPANDED          = PROGRESS_DIALOG_SECTION + '.' + "expanded";
     /** Default progress dialog expanded state. */

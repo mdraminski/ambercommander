@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- **File operation progress dialogs.** Resize the window and reuse its width across operations. Long filenames now shorten in the middle, with the full name available on hover, so the progress bars stay visible without horizontal scrolling. [Issue #6](https://github.com/mdraminski/ambercommander/issues/6)
+
 - **Binary Viewer and Editor.** Fixed an error that prevented packaged builds from opening files in binary mode for viewing or editing. [AmberCommander PR #5](https://github.com/mdraminski/ambercommander/pull/5)
 
 - **Dialog focus and placement.** Keep file conflict and error prompts in front of their parent window, including after drops from Finder. Center status bar confirmations such as Empty Trash over the main window.

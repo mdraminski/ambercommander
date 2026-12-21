@@ -199,6 +199,11 @@ public class FocusDialog extends JDialog implements WindowListener {
     }
 
 
+    /** Unlike the pack-time constraint, this also limits interactive window resizing. */
+    protected final void setNativeMinimumSize(Dimension size) {
+        super.setMinimumSize(size);
+    }
+
     /** Packs to the preferred content size, bounded by the usable area of the dialog's monitor. */
     protected final void constrainToUsableScreen() {
         constrainToUsableScreen = true;

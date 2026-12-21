@@ -32,6 +32,8 @@ import java.awt.RenderingHints;
 import java.awt.Stroke;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.ItemEvent;
 import java.awt.event.ItemListener;
 import java.awt.event.WindowEvent;
@@ -55,6 +57,7 @@ import javax.swing.event.ChangeListener;
 
 import com.mucommander.commons.util.ui.button.ButtonChoicePanel;
 import com.mucommander.commons.util.ui.dialog.FocusDialog;
+import com.mucommander.commons.util.ui.helper.ScreenServices;
 import com.mucommander.commons.util.ui.layout.YBoxPanel;
 import com.mucommander.conf.MuConfigurations;
 import com.mucommander.conf.MuPreference;
@@ -87,7 +90,7 @@ import com.mucommander.ui.theme.UiScale;
  */
 public class ProgressDialog extends FocusDialog implements ActionListener, ItemListener, ChangeListener, FileJobListener, JobListener {
 	
-    private JLabel currentFileLabel;
+    private ProgressStatusLabel currentFileLabel;
     private JLabel totalTransferredLabel;
 
     private JProgressBar totalProgressBar;
@@ -126,19 +129,42 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
     private static final int PROGRESS_DIALOG_WIDTH = 420;
 
     private Timer initialShowTimer;
+    private int lastWidth;
 
     public ProgressDialog(MainFrame mainFrame, String title) {
         super(mainFrame.getJFrame(), title, mainFrame.getJFrame());
 
         constrainToUsableScreen();
 
-        setResizable(false);
+        setResizable(true);
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent event) {
+                if (isShowing() && getWidth() != lastWidth) {
+                    lastWidth = getWidth();
+                    int logicalWidth = Math.round(lastWidth * 100f / UiScale.getConfiguredPercentage());
+                    MuConfigurations.getPreferences().setVariable(MuPreference.PROGRESS_DIALOG_WIDTH,
+                            Math.max(PROGRESS_DIALOG_WIDTH, logicalWidth));
+                }
+            }
+        });
     }
-    
-    
+
     @Override
     public Dimension getPreferredSize() {
-        return new Dimension(UiScale.scale(PROGRESS_DIALOG_WIDTH), super.getPreferredSize().height);
+        int saved = MuConfigurations.getPreferences().getVariable(MuPreference.PROGRESS_DIALOG_WIDTH, PROGRESS_DIALOG_WIDTH);
+        int width = isShowing() ? getWidth() : UiScale.scale(Math.max(saved, PROGRESS_DIALOG_WIDTH));
+        return new Dimension(width, super.getPreferredSize().height);
+    }
+
+    @Override
+    public void pack() {
+        // Advanced changes the content height. Release the old minimum before collapsing.
+        setNativeMinimumSize(null);
+        super.pack();
+        lastWidth = getWidth();
+        int screenWidth = ScreenServices.getUsableScreenBounds(isShowing() ? this : getOwner()).width;
+        setNativeMinimumSize(new Dimension(Math.min(UiScale.scale(PROGRESS_DIALOG_WIDTH), screenWidth), getHeight()));
     }
 
     /** Uses the full component height for the track and leaves room for the scaled percentage text. */
@@ -206,10 +232,17 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
         Container contentPane = getContentPane();
 
         totalProgressBar = new TransferProgressBar();
-        currentFileLabel = new JLabel(job.getStatusString());
+        currentFileLabel = new ProgressStatusLabel();
+        currentFileLabel.setStatus(job.getStatusString());
         currentFileLabel.setAlignmentX(LEFT_ALIGNMENT);
 		
-        YBoxPanel yPanel = new YBoxPanel();
+        YBoxPanel yPanel = new YBoxPanel() {
+            @Override
+            public Dimension getPreferredSize() {
+                // Let the viewport determine the width, even for long translated status messages.
+                return new Dimension(0, super.getPreferredSize().height);
+            }
+        };
         // 2 progress bars
         if (transferFileJob !=null) {
             yPanel.add(currentFileLabel);
@@ -278,7 +311,8 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
                                                                                MuPreferences.DEFAULT_PROGRESS_DIALOG_CLOSE_WHEN_FINISHED));
         yPanel.add(closeWhenFinishedCheckBox);
 
-        JScrollPane progressPane = new JScrollPane(yPanel);
+        JScrollPane progressPane = new JScrollPane(yPanel, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         progressPane.setBorder(BorderFactory.createEmptyBorder());
         contentPane.add(progressPane, BorderLayout.CENTER);
 
@@ -386,14 +420,6 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
     }
 
 
-//    /**
-//     * This method is called by the registered FileJob starts each time a new file is being processed.
-//     */
-//    public void notifyCurrentFileChanged() {
-//        // Update current file label
-//        currentFileLabel.setText(job.getStatusString());
-//    }
-
     private void updateThroughputLimit() {
         transferFileJob.setThroughputLimit(limitSpeedCheckBox.isSelected()?speedChooser.getValue():-1);
     }
@@ -490,7 +516,7 @@ public class ProgressDialog extends FocusDialog implements ActionListener, ItemL
     // for each file being processed (job notifications) which can hog the CPU when lots of small files
     // are being transferred.
     private void updateProgressLabel(JobProgress progress) {
-    	currentFileLabel.setText(progress.getJobStatusString());
+        currentFileLabel.setStatus(progress.getJobStatusString());
     }
     
     private void updateProgressUI(JobProgress progress) {
