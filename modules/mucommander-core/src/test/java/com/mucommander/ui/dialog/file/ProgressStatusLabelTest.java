@@ -10,13 +10,15 @@ public class ProgressStatusLabelTest {
     public void preservesSuffixAndRestoresFullStatusOnResize() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             var label = new ProgressStatusLabel();
-            String status = "Copying 'report-" + "📄".repeat(90) + "-final.pdf'";
+            // Some Linux fonts give 📄 zero advance. Keep the middle wide even then.
+            String status = "Copying 'report-" + "part-📄".repeat(24) + "-final.pdf'";
             label.setStatus(status);
             int fullWidth = label.getPreferredSize().width;
             label.setSize(fullWidth / 2, 30);
             assertTrue(label.getText().startsWith("Copying 'report-"));
             assertTrue(label.getText().endsWith("-final.pdf'"));
             assertTrue(label.getText().contains("…"));
+            assertTrue(label.getText().contains("📄"));
             assertFalse(label.getText().codePoints().anyMatch(c -> c >= 0xd800 && c <= 0xdfff));
             assertTrue(label.getPreferredSize().width <= label.getWidth());
             assertEquals(label.getToolTipText(), status);
@@ -26,6 +28,24 @@ public class ProgressStatusLabelTest {
             label.setSize(fullWidth / 2, 30);
             label.setStatus("Finished");
             assertEquals(label.getText(), "Finished");
+            assertNull(label.getToolTipText());
+        });
+    }
+
+    @Test
+    public void fitsEmojiOnlyMiddleEvenWhenBothEndsCannotFit() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var label = new ProgressStatusLabel();
+            String status = "Copying 'report-" + "📄".repeat(90) + "-final.pdf'";
+            label.setStatus(status);
+            int fullWidth = label.getPreferredSize().width;
+            label.setSize(fullWidth / 2, 30);
+            assertTrue(label.getText().contains("…"));
+            assertTrue(label.getPreferredSize().width <= label.getWidth());
+            assertFalse(label.getText().codePoints().anyMatch(c -> c >= 0xd800 && c <= 0xdfff));
+            assertEquals(label.getToolTipText(), status);
+            label.setSize(fullWidth, 30);
+            assertEquals(label.getText(), status);
             assertNull(label.getToolTipText());
         });
     }
