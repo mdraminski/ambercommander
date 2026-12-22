@@ -41,12 +41,12 @@ final class CalculateDirectorySizeWorker extends SwingWorker<Long, Long> {
     private static final long REFRESH_INTERVAL = TimeUnit.MILLISECONDS.toNanos(300);
 
     private final FileTableModel model;
-    private final FileTable table;
+    private final FileTableModel.SizeView table;
     private final AbstractFile root;
     private long size;
     private long lastRefreshTime;
 
-    CalculateDirectorySizeWorker(FileTableModel model, FileTable table, AbstractFile root) {
+    CalculateDirectorySizeWorker(FileTableModel model, FileTableModel.SizeView table, AbstractFile root) {
         this.model = model;
         this.table = table;
         this.root = root;
@@ -128,6 +128,7 @@ final class CalculateDirectorySizeWorker extends SwingWorker<Long, Long> {
 
     void cancelScan() {
         cancel(true);
+        table.repaint();
         if (table.getParent() != null) {
             table.getParent().setCursor(Cursor.getDefaultCursor());
         }

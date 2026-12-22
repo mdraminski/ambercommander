@@ -876,13 +876,13 @@ public class FileTableModel extends AbstractTableModel {
     }
 
 
-    public synchronized void startDirectorySizeCalculation(FileTable table, AbstractFile file) {
+    public synchronized void startDirectorySizeCalculation(SizeView table, AbstractFile file) {
         queueDirectory(file);
         startQueuedScan(table);
     }
 
     /** Queue the current listing as a batch, excluding the parent navigation row. */
-    public synchronized void startDirectorySizeCalculation(FileTable table) {
+    public synchronized void startDirectorySizeCalculation(SizeView table) {
         for (AbstractFile file : cachedFiles) {
             queueDirectory(file);
         }
@@ -896,13 +896,70 @@ public class FileTableModel extends AbstractTableModel {
         }
     }
 
-    private void startQueuedScan(FileTable table) {
-        if (calculateDirectorySizeWorker == null && !calculateSizeQueue.isEmpty()) {
-            processNextQueuedFile(table);
+    public interface SizeView {
+        void repaint();
+        java.awt.Container getParent();
+        void fireMarkedFilesChangedEvent();
+    }
+
+    public static final class ScanProgress {
+        public final long id, bytes, seconds;
+        public final int completed, total;
+        public final String folder;
+
+        private ScanProgress(long id, int completed, int total, String folder, long bytes, long seconds) {
+            this.id = id;
+            this.completed = completed;
+            this.total = total;
+            this.folder = folder;
+            this.bytes = bytes;
+            this.seconds = seconds;
         }
     }
 
-    private void processNextQueuedFile(FileTable table) {
+    private long scanId;
+    private int completedFolders;
+    private long completedBytes;
+    private long scanStarted;
+    private Runnable scanListener;
+
+    public synchronized void setDirectoryScanListener(Runnable listener) {
+        scanListener = listener;
+    }
+
+    private void scanChanged() {
+        // Read a fresh snapshot on the EDT, outside the model lock.
+        if (scanListener != null)
+            javax.swing.SwingUtilities.invokeLater(scanListener);
+    }
+
+    public synchronized ScanProgress getDirectoryScanProgress() {
+        if (calculateDirectorySizeWorker == null)
+            return null;
+        return new ScanProgress(scanId, completedFolders, completedFolders + calculateSizeQueue.size() + 1,
+                calculateDirectorySizeWorker.getFile().getName(), completedBytes + (activeDirectorySize == null ? 0 : activeDirectorySize),
+                (System.nanoTime() - scanStarted) / 1_000_000_000L);
+    }
+
+    public synchronized void cancelDirectoryScan(long id) {
+        // A popup from an earlier batch must never stop its replacement.
+        if (id == scanId)
+            cancelPendingScan();
+    }
+
+    private void startQueuedScan(SizeView table) {
+        if (calculateDirectorySizeWorker == null && !calculateSizeQueue.isEmpty()) {
+            scanId++;
+            completedFolders = 0;
+            completedBytes = 0;
+            scanStarted = System.nanoTime();
+            processNextQueuedFile(table);
+        } else if (calculateDirectorySizeWorker != null) {
+            scanChanged();
+        }
+    }
+
+    private void processNextQueuedFile(SizeView table) {
         var pending = calculateSizeQueue.iterator();
         activeDirectorySize = null;
         if (pending.hasNext()) {
@@ -910,28 +967,34 @@ public class FileTableModel extends AbstractTableModel {
             pending.remove();
             calculateDirectorySizeWorker = new CalculateDirectorySizeWorker(this, table, file);
             setScanCursor(table, WAIT_CURSOR);
-            calculateDirectorySizeWorker.execute();
+            executeScan(calculateDirectorySizeWorker);
         } else {
             calculateDirectorySizeWorker = null;
             setScanCursor(table, Cursor.getDefaultCursor());
         }
         table.repaint();
+        scanChanged();
     }
 
-    private void setScanCursor(FileTable table, Cursor cursor) {
+    void executeScan(CalculateDirectorySizeWorker worker) {
+        worker.execute();
+    }
+
+    private void setScanCursor(SizeView table, Cursor cursor) {
         if (table.getParent() != null) {
             table.getParent().setCursor(cursor);
         }
     }
 
-    synchronized void updateDirectorySizeProgress(CalculateDirectorySizeWorker worker, FileTable table, long size) {
+    synchronized void updateDirectorySizeProgress(CalculateDirectorySizeWorker worker, SizeView table, long size) {
         if (calculateDirectorySizeWorker == worker) {
             activeDirectorySize = size;
+            scanChanged();
             table.repaint();
         }
     }
 
-    void directorySizeFinished(CalculateDirectorySizeWorker worker, FileTable table, Long size) {
+    void directorySizeFinished(CalculateDirectorySizeWorker worker, SizeView table, Long size) {
         boolean markedSizeChanged;
         synchronized (this) {
             // A cancelled worker may finish after the panel has navigated elsewhere.
@@ -941,8 +1004,10 @@ public class FileTableModel extends AbstractTableModel {
             AbstractFile file = worker.getFile();
             if (size != null) {
                 directorySizes.put(file, size);
+                completedBytes += size;
                 largestDirectorySize = Math.max(largestDirectorySize, size);
             }
+            completedFolders++;
             markedSizeChanged = size != null && markedDirectories.contains(file);
             processNextQueuedFile(table);
         }
@@ -959,16 +1024,21 @@ public class FileTableModel extends AbstractTableModel {
         return size == null ? null : DirectorySizeColor.forSize(size, largestDirectorySize);
     }
 
-    private void stopSizeCalculation() {
+    private void cancelPendingScan() {
         CalculateDirectorySizeWorker worker = calculateDirectorySizeWorker;
         calculateDirectorySizeWorker = null;
+        calculateSizeQueue.clear();
+        activeDirectorySize = null;
         if (worker != null) {
             worker.cancelScan();
+            scanChanged();
         }
-        calculateSizeQueue.clear();
+    }
+
+    private void stopSizeCalculation() {
+        cancelPendingScan();
         directorySizes.clear();
         markedDirectories.clear();
-        activeDirectorySize = null;
         largestDirectorySize = 0;
     }
 

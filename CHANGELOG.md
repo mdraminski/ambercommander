@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Calc folder sizes.** Each panel has its own blue progress bar before the JVM indicator. Click a bar to see the current folder and stop that scan without losing completed results. Refreshing discards partial sizes before a new scan. [muCommander #1550](https://github.com/mucommander/mucommander/issues/1550)
 - **Open With on macOS, Windows and Linux.** The File menu and file context menu now list compatible applications for local files, with the default first when available. Choose **Other…** to open a file with another application without changing the default. macOS no longer requires `duti`. The submenu refreshes as soon as the list is ready. Application icons are reused during the session, while file associations are checked each time. [Issue #1](https://github.com/mdraminski/ambercommander/issues/1)
 - **Share… on macOS and Windows.** Open the system share picker from the File menu or the context menu for one or more local files in list or Thumbnails view. [Issue #3](https://github.com/mdraminski/ambercommander/issues/3)
 

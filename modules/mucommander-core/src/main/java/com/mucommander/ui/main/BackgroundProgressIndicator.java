@@ -26,17 +26,16 @@ import com.mucommander.job.impl.CopyJob;
 import com.mucommander.job.impl.DeleteJob;
 import com.mucommander.translator.Translator;
 
-/** Progress of one hidden file job. */
+/** One clickable progress meter for a background task. */
 final class BackgroundProgressIndicator extends StatusBar.MeterLabel {
     private static final Color PROGRESS_BLUE = new Color(0x2d7dcc);
 
-    private final FileJob job;
-    private final String fullProgressText;
+    private final Runnable action;
+    private String fullProgressText;
     private int percent;
 
-    BackgroundProgressIndicator(FileJob job) {
-        this.job = job;
-        fullProgressText = summary(job, 100);
+    BackgroundProgressIndicator(Runnable action) {
+        this.action = action;
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         setFocusable(true);
         getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "restore");
@@ -44,17 +43,16 @@ final class BackgroundProgressIndicator extends StatusBar.MeterLabel {
         getActionMap().put("restore", new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent event) {
-                restoreProgressDialog();
+                activate();
             }
         });
         addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent event) {
                 if (DesktopManager.isLeftMouseButton(event))
-                    restoreProgressDialog();
+                    activate();
             }
         });
-        updateProgress();
     }
 
     @Override
@@ -73,20 +71,25 @@ final class BackgroundProgressIndicator extends StatusBar.MeterLabel {
         return getPreferredSize();
     }
 
-    void updateProgress() {
+    void updateProgress(FileJob job) {
         JobProgress progress = job.getJobProgress();
-        percent = getPercent(progress);
-        String text = summary(job, percent);
-        String details = details(job, percent, text);
+        int value = getPercent(progress);
+        String text = summary(job, value);
+        if (fullProgressText == null)
+            fullProgressText = summary(job, 100);
+        setProgress(text, fullProgressText, details(job, value, text), value);
+    }
+
+    void setProgress(String text, String widest, String details, int value) {
+        fullProgressText = widest;
+        if (percent != value) {
+            percent = value;
+            repaint();
+        }
         if (!text.equals(getText()))
             setText(text);
         if (!details.equals(getToolTipText()))
             setToolTipText(details);
-    }
-
-    static String summary(FileJob job) {
-        JobProgress progress = job.getJobProgress();
-        return summary(job, getPercent(progress));
     }
 
     private static String summary(FileJob job, int percent) {
@@ -133,8 +136,8 @@ final class BackgroundProgressIndicator extends StatusBar.MeterLabel {
         return job instanceof CopyJob && ((CopyJob) job).getTransferMode() == CopyJob.TransferMode.COPY;
     }
 
-    private void restoreProgressDialog() {
-        BackgroundTasksPanel.restoreProgressDialog(job);
+    void activate() {
+        action.run();
     }
 
     @Override

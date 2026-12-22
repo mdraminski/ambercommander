@@ -325,6 +325,9 @@ public class StatusBar extends JPanel {
                     updateSelectedFilesInfo();
             }
         };
+        backgroundTasks.watchFolderSizes(leftPanel.getFileTable().getFileTableModel(), "status_bar.left_sizes");
+        backgroundTasks.watchFolderSizes(rightPanel.getFileTable().getFileTableModel(), "status_bar.right_sizes");
+
         leftPanel.getFileTable().addTableSelectionListener(tableSelectionListener);
         rightPanel.getFileTable().addTableSelectionListener(tableSelectionListener);
 

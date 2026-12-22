@@ -27,6 +27,82 @@ import java.util.stream.Collectors;
 import static org.testng.Assert.*;
 
 public class DirectorySizeTest {
+    private static class ScanFixture extends FileTableModel implements FileTableModel.SizeView {
+        final java.awt.Container parent = new java.awt.Container();
+        CalculateDirectorySizeWorker current;
+
+        @Override public java.awt.Container getParent() { return parent; }
+        @Override public void fireMarkedFilesChangedEvent() {}
+        @Override public void repaint() {}
+
+        // Control callback ordering without depending on file system or EDT timing.
+        @Override void executeScan(CalculateDirectorySizeWorker worker) { current = worker; }
+
+        Object size(int index) {
+            return getValueAt(getFirstMarkableRow() + index, Column.SIZE.ordinal());
+        }
+    }
+
+    @Test
+    public void refreshDuringScanDiscardsLateResults1550() throws Exception {
+        com.mucommander.text.CustomDateFormat.updateDateFormat();
+        Path root = Files.createTempDirectory("scan-refresh");
+        Path first = Files.createDirectory(root.resolve("first"));
+        Path second = Files.createDirectory(root.resolve("second"));
+        Path data = Files.write(first.resolve("data"), new byte[128]);
+        try {
+            var provider = new LocalProtocolProvider();
+            AbstractFile folder = provider.getFile(FileURL.getFileURL(root.toString()), Map.of());
+            AbstractFile[] children = {provider.getFile(FileURL.getFileURL(first.toString()), Map.of()),
+                    provider.getFile(FileURL.getFileURL(second.toString()), Map.of())};
+            var model = new ScanFixture();
+            model.setCurrentFolder(folder, children.clone());
+            Object unknown = model.size(0);
+            model.startDirectorySizeCalculation(model);
+            var old = model.current;
+            old.process(List.of(32L));
+            assertNotEquals(model.size(0), unknown);
+            model.setCurrentFolder(folder, children.clone());
+            assertTrue(old.isCancelled());
+            assertNull(model.getDirectoryScanProgress());
+            assertEquals(model.size(0), unknown);
+            assertEquals(model.size(1), unknown);
+            assertEquals(model.parent.getCursor().getType(), java.awt.Cursor.DEFAULT_CURSOR);
+
+            model.startDirectorySizeCalculation(model);
+            var fresh = model.current;
+            old.process(List.of(64L));
+            model.directorySizeFinished(old, model, 64L);
+            assertSame(model.current, fresh);
+            assertEquals(model.getDirectoryScanProgress().bytes, 0L);
+            assertEquals(model.getDirectoryScanProgress().total, 2);
+            Long full = fresh.doInBackground();
+            assertEquals(full, Long.valueOf(128));
+            model.directorySizeFinished(fresh, model, full);
+            assertEquals(model.size(0), com.mucommander.text.SizeFormat.format(128, FileTableModel.getSizeFormat()));
+
+            var batch = model.getDirectoryScanProgress();
+            assertEquals(batch.completed, 1);
+            assertEquals(batch.bytes, 128L);
+            model.current.process(List.of(42L));
+            assertEquals(model.getDirectoryScanProgress().bytes, 170L);
+            model.cancelDirectoryScan(batch.id);
+            assertNull(model.getDirectoryScanProgress());
+            assertEquals(model.size(1), unknown);
+            model.startDirectorySizeCalculation(model);
+            model.cancelDirectoryScan(batch.id);
+            assertEquals(model.getDirectoryScanProgress().total, 1);
+            assertEquals(model.getDirectoryScanProgress().bytes, 0L);
+            assertEquals(model.getDirectoryScanProgress().folder, "second");
+            model.cancelDirectoryScan(model.getDirectoryScanProgress().id);
+        } finally {
+            Files.delete(data);
+            Files.delete(first);
+            Files.delete(second);
+            Files.delete(root);
+        }
+    }
+
     @Test
     public void colorsSingleAndPairedScansByTheSameThresholds() {
         assertEquals(DirectorySizeColor.forSize(0, 0), DirectorySizeColor.ZERO);

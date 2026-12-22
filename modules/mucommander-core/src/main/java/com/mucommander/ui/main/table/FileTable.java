@@ -109,7 +109,7 @@ import java.util.WeakHashMap;
  *
  * @author Maxence Bernard, Nicolas Rinaudo
  */
-public class FileTable extends JTable implements MouseListener, MouseMotionListener, KeyListener,
+public class FileTable extends JTable implements FileTableModel.SizeView, MouseListener, MouseMotionListener, KeyListener,
                                                  ActivePanelListener, ConfigurationListener, ThemeListener {
 	private static final Logger LOGGER = LoggerFactory.getLogger(FileTable.class);
 
