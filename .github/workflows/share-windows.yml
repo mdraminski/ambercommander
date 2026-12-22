@@ -13,22 +13,23 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 14
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         with:
           cache-read-only: true
       - name: Test native sharing
         run: |
-          Get-ItemProperty 'Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\CommandStore\shell\Windows.ModernShare' -ErrorAction SilentlyContinue
+          .\gradlew.bat :mucommander-os-win:compileWindowsShare --console=plain
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-AppxPackage *ShellExperienceHost* | Select-Object Name,Version
           .\gradlew.bat :mucommander-os-win:test --console=plain
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: share-${{ matrix.os }}

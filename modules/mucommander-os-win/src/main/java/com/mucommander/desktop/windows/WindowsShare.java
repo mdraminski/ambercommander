@@ -17,94 +17,72 @@
 
 package com.mucommander.desktop.windows;
 
+import java.io.DataOutputStream;
 import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
 
-import com.sun.jna.Native;
-import com.sun.jna.Pointer;
-import com.sun.jna.WString;
-import com.sun.jna.platform.win32.COM.Unknown;
-import com.sun.jna.platform.win32.Guid.GUID;
-import com.sun.jna.platform.win32.Ole32;
-import com.sun.jna.ptr.IntByReference;
-import com.sun.jna.ptr.PointerByReference;
-import com.sun.jna.win32.StdCallLibrary;
-
-/** Invoke Explorer's ModernShare command once for the complete selection. */
 final class WindowsShare {
     private WindowsShare() {}
-
-    interface Shell extends StdCallLibrary {
-        Shell API = Native.load("shell32", Shell.class);
-        int SHParseDisplayName(WString name, Pointer context, PointerByReference pidl, int flags, Pointer attributes);
-        int SHCreateShellItemArrayFromIDLists(int count, Pointer[] pidls, PointerByReference items);
-    }
-
-    private static final class ComObject extends Unknown implements AutoCloseable {
-        ComObject(Pointer pointer) { super(pointer); }
-        @Override public void close() { Release(); }
-
-        int count() {
-            var count = new IntByReference();
-            check("IShellItemArray.GetCount", _invokeNativeInt(7, new Object[]{getPointer(), count}));
-            return count.getValue();
-        }
-
-        void invoke(ComObject items) {
-            check("IExplorerCommand.Invoke", _invokeNativeInt(8, new Object[]{getPointer(), items.getPointer(), null}));
-        }
-    }
 
     static CompletionStage<Boolean> show(List<File> files) {
         var selection = List.copyOf(files);
         return CompletableFuture.supplyAsync(() -> {
-            check("CoInitializeEx", Ole32.INSTANCE.CoInitializeEx(null, Ole32.COINIT_APARTMENTTHREADED).intValue());
             try {
-                share(selection);
-                return true;
-            } finally {
-                Ole32.INSTANCE.CoUninitialize();
+                return run(selection);
+            } catch (IOException e) {
+                throw new CompletionException(e);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new CompletionException(e);
             }
         });
     }
 
-    private static void share(List<File> files) {
-        if (files.isEmpty())
-            throw new IllegalArgumentException("Empty selection");
-        Pointer[] pidls = new Pointer[files.size()];
+    private static boolean run(List<File> files) throws IOException, InterruptedException {
+        var dir = Files.createTempDirectory("AmberShare-");
+        var helper = dir.resolve("AmberShare.exe");
         try {
-            for (int i = 0; i < pidls.length; i++) {
-                File file = files.get(i);
-                if (!file.isFile())
-                    throw new IllegalArgumentException("Expected a local file");
-                var id = new PointerByReference();
-                check("SHParseDisplayName", Shell.API.SHParseDisplayName(new WString(file.getAbsolutePath()), null, id, 0, null));
-                pidls[i] = id.getValue();
+            try (var in = WindowsShare.class.getResourceAsStream("AmberShare.exe")) {
+                if (in == null)
+                    throw new IOException("Missing Windows Share component");
+                Files.copy(in, helper);
             }
-            var array = new PointerByReference();
-            check("SHCreateShellItemArrayFromIDLists", Shell.API.SHCreateShellItemArrayFromIDLists(pidls.length, pidls, array));
-            try (var items = new ComObject(array.getValue())) {
-                if (items.count() != files.size())
-                    throw new IllegalStateException("Incomplete selection");
-                var command = new PointerByReference();
-                check("ModernShare", Ole32.INSTANCE.CoCreateInstance(
-                        new GUID("{E2BF9676-5F8F-435C-97EB-11607A5BEDF7}"), null, 1,
-                        new GUID("{A08CE4D0-FA25-44AB-B57C-C7B1C323E0B9}"), command).intValue());
-                try (var share = new ComObject(command.getValue())) {
-                    share.invoke(items);
+            var process = new ProcessBuilder(helper.toString()).directory(dir.toFile()).start();
+            try {
+                try (var output = new DataOutputStream(process.getOutputStream())) {
+                    writeSelection(output, files);
                 }
+                int status = process.waitFor();
+                if (status != 0 && status != 1)
+                    throw new IOException("Windows Share failed: 0x" + Integer.toHexString(status));
+                return status == 1;
+            } finally {
+                if (process.isAlive())
+                    process.destroyForcibly();
             }
         } finally {
-            for (Pointer pidl : pidls)
-                if (pidl != null)
-                    Ole32.INSTANCE.CoTaskMemFree(pidl);
+            Files.deleteIfExists(helper);
+            Files.deleteIfExists(dir);
         }
     }
 
-    private static void check(String operation, int hr) {
-        if (hr < 0)
-            throw new IllegalStateException(operation + " failed: 0x" + Integer.toHexString(hr));
+    // Length-prefixed UTF-16 paths keep names out of the command line.
+    static void writeSelection(DataOutputStream output, List<File> files) throws IOException {
+        if (files.isEmpty())
+            throw new IOException("Nothing to share");
+        for (File file : files) {
+            if (!file.isFile())
+                throw new IOException("Expected a local file");
+            String path = file.getAbsolutePath();
+            output.writeInt(Integer.reverseBytes(path.length()));
+            output.write(path.getBytes(StandardCharsets.UTF_16LE));
+        }
+        output.writeInt(0);
     }
 }

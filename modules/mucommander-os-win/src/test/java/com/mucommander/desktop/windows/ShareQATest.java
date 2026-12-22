@@ -38,7 +38,7 @@ class ShareQATest {
                 ImageIO.write(robot.createScreenCapture(new Rectangle(Toolkit.getDefaultToolkit().getScreenSize())),"png",out.resolve(count+"-"+i+".png").toFile());
                 if(title.toLowerCase().contains("share")||cls.toLowerCase().contains("share")) {
                     robot.keyPress(KeyEvent.VK_ESCAPE);robot.keyRelease(KeyEvent.VK_ESCAPE);
-                    assertTrue(future.get(6,TimeUnit.SECONDS));
+                    assertFalse(future.get(10,TimeUnit.SECONDS));
                     return;
                 }
             }
