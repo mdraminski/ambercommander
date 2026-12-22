@@ -39,3 +39,8 @@ test {
         events "passed", "skipped", "failed"
     }
 }
+
+test {
+    systemProperty 'java.awt.headless', 'false'
+    testLogging { showStandardStreams = true; exceptionFormat = 'full' }
+}
