@@ -42,7 +42,12 @@ class NativeDesktopTest {
             System.out.printf("QA %s Shell default=%s %s count=%d%n",ext,exe,label,first.size());
             if(ext.equals(".txt")&&first.isEmpty())problems.add("empty txt list");
             if(first.size()!=next.size())problems.add("count "+ext);
-            if(!label.isEmpty()&&!first.isEmpty()&&!first.get(0).isDefault)problems.add("default "+ext);
+            if(new File(exe).getName().equalsIgnoreCase("OpenWith.exe")||ext.isEmpty()){
+                if(first.stream().anyMatch(a->a.isDefault))problems.add("unexpected default "+ext);
+            } else if(!exe.isEmpty() || !label.isEmpty()){
+                if(first.isEmpty() || !first.get(0).isDefault)problems.add("missing default "+ext);
+                else if(!label.isEmpty()&&!label.equalsIgnoreCase(first.get(0).name))problems.add("wrong default "+ext);
+            }
             int i=0;
             String previous=null;
             for(var a:first){
@@ -88,7 +93,8 @@ class NativeDesktopTest {
         },null);
     }
     static void shot(String name) throws Exception {
-        ImageIO.write(new Robot().createScreenCapture(new Rectangle(Toolkit.getDefaultToolkit().getScreenSize())),"png",out.resolve(name+".png").toFile());
+        Dimension size=Toolkit.getDefaultToolkit().getScreenSize();
+        ImageIO.write(new Robot().createScreenCapture(new Rectangle((size.width-540)/2,(size.height-660)/2,540,660)),"png",out.resolve(name+".png").toFile());
     }
     @Test @Order(2) void invokeHandler(@TempDir Path temp)throws Exception{
         var f=Files.writeString(temp.resolve("AmberDirect Zażółć 1.txt"),"Amber test").toFile();
@@ -105,13 +111,23 @@ class NativeDesktopTest {
         var frame=new JFrame("QA Owner");
         try {
             SwingUtilities.invokeAndWait(()->{frame.setSize(300,220);frame.setVisible(true);WindowsOpenWith.choose(frame,f);});
-            Thread.sleep(3200);windows();shot("other");
+            Thread.sleep(3000);windows();shot("other");
+            var cancel=new Robot();
+            cancel.keyPress(KeyEvent.VK_ESCAPE);cancel.keyRelease(KeyEvent.VK_ESCAPE);
+            Thread.sleep(1500);
+            assertNull(find("AmberOther"));
+            assertEquals(initial,assoc(".txt",2));
+            assertTrue(frame.isEnabled());
+            System.out.println("QA Other cancelled without opening editor");
+            SwingUtilities.invokeAndWait(()->WindowsOpenWith.choose(frame,f));
+            Thread.sleep(2500);
             var robot=new Robot();
             HWND chooser=User32.INSTANCE.GetForegroundWindow();
             if(chooser!=null)System.out.println("QA foreground "+title(chooser));
             robot.keyPress(KeyEvent.VK_ENTER);robot.keyRelease(KeyEvent.VK_ENTER);
             Thread.sleep(2500);windows();shot("chosen");
             assertEquals(initial,assoc(".txt",2));
+            System.out.println("QA default unchanged after confirmation: "+initial);
             HWND opened=find("AmberOther");assertNotNull(opened,"no editor after Other");
             User32.INSTANCE.PostMessage(opened,WinUser.WM_CLOSE,null,null);
         } finally {SwingUtilities.invokeLater(frame::dispose);}
