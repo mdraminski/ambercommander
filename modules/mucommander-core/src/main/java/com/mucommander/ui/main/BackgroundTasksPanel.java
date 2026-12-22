@@ -10,6 +10,9 @@ package com.mucommander.ui.main;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Font;
+import java.awt.FontMetrics;
+import java.text.BreakIterator;
+import java.util.Locale;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -23,6 +26,7 @@ import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JMenuItem;
+import javax.swing.UIManager;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
@@ -144,14 +148,16 @@ final class BackgroundTasksPanel extends JPanel implements JobListener {
         private final String labelKey;
         private final BackgroundProgressIndicator meter = new BackgroundProgressIndicator(this::showDetails);
         private final JPopupMenu details = new JPopupMenu();
-        private final JMenuItem info = new JMenuItem();
+        private final List<JMenuItem> rows = new ArrayList<>();
         private long batch;
 
         FolderScan(FileTableModel model, String labelKey) {
             this.model = model;
             this.labelKey = labelKey;
-            info.setEnabled(false);
-            details.add(info);
+            var title = infoRow();
+            title.setText(Translator.get("status_bar.scan_title"));
+            title.setFont(title.getFont().deriveFont(Font.BOLD));
+            details.add(title);
             details.addSeparator();
             var stop = new JMenuItem(Translator.get("stop"));
             stop.addActionListener(event -> model.cancelDirectoryScan(batch));
@@ -171,11 +177,24 @@ final class BackgroundTasksPanel extends JPanel implements JobListener {
             int total = progress.total;
             int percent = (int) (100L * progress.completed / total);
             String text = Translator.get(labelKey, progress.completed, total);
-            String size = SizeFormat.format(progress.bytes, SizeFormat.DIGITS_MEDIUM | SizeFormat.UNIT_SHORT | SizeFormat.INCLUDE_SPACE);
-            String detail = Translator.get("status_bar.scan_details", text, percent / 100.0,
-                    progress.folder, size, progress.seconds);
-            meter.setProgress(text, Translator.get(labelKey, total, total), detail, percent);
-            info.setText(detail);
+            String folders = Translator.get(labelKey + "_tooltip", progress.completed, total);
+            String summary = Translator.get("status_bar.scan_summary", folders, percent / 100.0,
+                    scanSize(progress.bytes), progress.seconds);
+            FontMetrics metrics = meter.getFontMetrics(UIManager.getFont("ToolTip.font"));
+            String folder = compactFolder(progress.folder, metrics, metrics.stringWidth(summary));
+            String tooltip = "<html>" + escapeLines(summary + "\n" + folder) + "</html>";
+            meter.setProgress(text, Translator.get(labelKey, total, total), tooltip, percent);
+            if (details.isVisible()) {
+                updateInfo(progress);
+                // Keep Stop in place when a longer name adds lines above it.
+                var size = details.getPreferredSize();
+                if (!size.equals(details.getSize())) {
+                    var location = details.getLocationOnScreen();
+                    int bottom = location.y + details.getHeight();
+                    details.setLocation(location.x, bottom - size.height);
+                    details.pack();
+                }
+            }
             var item = menuItems.get(meter);
             if (item != null)
                 item.setText(text);
@@ -185,14 +204,117 @@ final class BackgroundTasksPanel extends JPanel implements JobListener {
             }
         }
 
+        private JMenuItem infoRow() {
+            var row = new JMenuItem();
+            row.putClientProperty("html.disable", Boolean.TRUE);
+            row.setEnabled(false);
+            return row;
+        }
+
+        private void updateInfo(FileTableModel.ScanProgress progress) {
+            var font = details.getComponent(0).getFont().deriveFont(Font.PLAIN);
+            String[] lines = scanDetails(progress, details.getFontMetrics(font)).split("\n");
+            // Keep the native menu items and the Stop action intact while scanning.
+            while (rows.size() < lines.length) {
+                var row = infoRow();
+                rows.add(row);
+                details.insert(row, rows.size());
+            }
+            while (rows.size() > lines.length)
+                details.remove(rows.remove(rows.size() - 1));
+            for (int i = 0; i < lines.length; i++)
+                rows.get(i).setText(lines[i]);
+        }
+
         private void showDetails() {
             var progress = model.getDirectoryScanProgress();
             if (progress == null)
                 return;
             batch = progress.id;
+            updateInfo(progress);
             var anchor = meter.isShowing() ? meter : menuButton;
             details.show(anchor, 0, -details.getPreferredSize().height);
         }
+    }
+
+    private static String scanDetails(FileTableModel.ScanProgress scan, FontMetrics metrics) {
+        String folder = Translator.get("status_bar.scan_folder", scan.folder);
+        String elapsed = String.format(Locale.ROOT, "%02d:%02d:%02d",
+                scan.seconds / 3600, scan.seconds / 60 % 60, scan.seconds % 60);
+        return Translator.get("status_bar.scan_completed", scan.completed, scan.total,
+                        (100L * scan.completed / scan.total) / 100.0)
+                + "\n" + Translator.get("status_bar.scan_size", scanSize(scan.bytes))
+                + "\n" + Translator.get("status_bar.scan_elapsed", elapsed)
+                + "\n" + wrapFolder(folder, metrics, UiScale.scale(320));
+    }
+
+    private static String scanSize(long bytes) {
+        int unit = SizeFormat.BYTE_UNIT;
+        while (unit < SizeFormat.TERABYTE_UNIT && bytes >= SizeFormat.getUnitBytes(unit + 1))
+            unit++;
+        String value = unit == SizeFormat.BYTE_UNIT ? Long.toString(bytes)
+                : String.format(Locale.getDefault(Locale.Category.FORMAT), "%.1f", (double) bytes / SizeFormat.getUnitBytes(unit));
+        return value + " " + SizeFormat.getUnitString(unit, false);
+    }
+
+    // Keep the tooltip to two lines, even for names containing line breaks.
+    static String compactFolder(String name, FontMetrics metrics, int width) {
+        String text = name.replace('\n', ' ').replace('\r', ' ');
+        if (metrics.stringWidth(text) <= width)
+            return text;
+
+        var breaks = BreakIterator.getCharacterInstance(Locale.ROOT);
+        breaks.setText(text);
+        var offsets = new ArrayList<Integer>();
+        for (int i = breaks.first(); i != BreakIterator.DONE; i = breaks.next())
+            offsets.add(i);
+
+        String best = "...";
+        int low = 2, high = offsets.size() - 2;
+        while (low <= high) {
+            int keep = (low + high) / 2;
+            String candidate = text.substring(0, offsets.get((keep + 1) / 2)) + "..."
+                    + text.substring(offsets.get(offsets.size() - 1 - keep / 2));
+            if (metrics.stringWidth(candidate) <= width) {
+                best = candidate;
+                low = keep + 1;
+            } else {
+                high = keep - 1;
+            }
+        }
+        return best;
+    }
+
+    // Keep the first line and the end of the name on the second line.
+    static String wrapFolder(String name, FontMetrics metrics, int width) {
+        String text = name.replace('\n', ' ').replace('\r', ' ');
+        if (metrics.stringWidth(text) <= width)
+            return text;
+
+        var breaks = BreakIterator.getCharacterInstance(Locale.ROOT);
+        breaks.setText(text);
+        int split = breaks.first();
+        for (int end = breaks.next(); end != BreakIterator.DONE; end = breaks.next()) {
+            if (metrics.stringWidth(text.substring(0, end)) > width)
+                break;
+            split = end;
+        }
+        String first = text.substring(0, split);
+        String rest = text.substring(split);
+        if (metrics.stringWidth(rest) <= width)
+            return first + "\n" + rest;
+
+        int start = breaks.last();
+        for (int i = breaks.previous(); i > split; i = breaks.previous()) {
+            if (metrics.stringWidth("..." + text.substring(i)) > width)
+                break;
+            start = i;
+        }
+        return first + "\n..." + text.substring(start);
+    }
+
+    static String escapeLines(String lines) {
+        return lines.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>");
     }
 
     int getOverflowButtonWidth() {
