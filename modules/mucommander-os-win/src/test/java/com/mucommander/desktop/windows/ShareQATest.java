@@ -25,6 +25,21 @@ class ShareQATest {
         try {
             SwingUtilities.invokeAndWait(()->{frame.setSize(520,360);frame.setLocationRelativeTo(null);frame.setVisible(true);frame.toFront();});
             Thread.sleep(800);
+            char[] titleBuf = new char[256];
+            var prior = User32.INSTANCE.GetForegroundWindow();
+            User32.INSTANCE.GetWindowText(prior,titleBuf,256);
+            if ("Microsoft account".equals(Native.toString(titleBuf))) {
+                var pid = new com.sun.jna.ptr.IntByReference();
+                User32.INSTANCE.GetWindowThreadProcessId(prior,pid);
+                var exe=ProcessHandle.of(pid.getValue()).get().info().command().orElse("");
+                System.out.println("OOBE "+exe);
+                if (exe.toLowerCase().contains("cloudexperiencehost")) {
+                    User32.INSTANCE.ShowWindow(prior,WinUser.SW_MINIMIZE);
+                    User32.INSTANCE.PostMessage(prior,WinUser.WM_CLOSE,null,null);
+                    Thread.sleep(800);
+                    SwingUtilities.invokeAndWait(frame::toFront);
+                }
+            }
             var future=new WindowsDesktopAdapter().shareFiles(frame,files).toCompletableFuture();
             for(int i=1;i<=3;i++) {
                 Thread.sleep(1800);
@@ -38,7 +53,10 @@ class ShareQATest {
                 ImageIO.write(robot.createScreenCapture(new Rectangle(Toolkit.getDefaultToolkit().getScreenSize())),"png",out.resolve(count+"-"+i+".png").toFile());
                 if(cls.equals("ApplicationFrameWindow") || title.toLowerCase().contains("share")||cls.toLowerCase().contains("share")) {
                     robot.keyPress(KeyEvent.VK_ESCAPE);robot.keyRelease(KeyEvent.VK_ESCAPE);
-                    assertFalse(future.get(18,TimeUnit.SECONDS));
+                    Thread.sleep(1500);
+                    ImageIO.write(robot.createScreenCapture(new Rectangle(Toolkit.getDefaultToolkit().getScreenSize())),"png",out.resolve(count+"-after.png").toFile());
+                    System.out.println("afterEsc "+User32.INSTANCE.IsWindowVisible(hwnd));
+                    assertFalse(future.get(10,TimeUnit.SECONDS));
                     return;
                 }
             }

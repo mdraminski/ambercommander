@@ -61,6 +61,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                 data.ShareCanceled([owner](auto const&, auto const&) { PostMessage(owner, WM_APP, 0, 0); });
                 data.ShareCompleted([owner](auto const&, auto const&) { PostMessage(owner, WM_APP, 1, 0); });
                 KillTimer(owner, 1);
+                SetTimer(owner, 2, 200, nullptr);
             } catch (...) {
                 PostMessage(owner, WM_APP, 2, 0);
             }
@@ -71,12 +72,29 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         check_hresult(interop->ShowShareUIForWindow(owner));
         MSG msg{};
         int result = 2;
+        HWND sheet = nullptr;
+        auto started = GetTickCount64();
         while (GetMessage(&msg, nullptr, 0, 0) > 0) {
             if (msg.hwnd == owner && msg.message == WM_APP) {
                 result = static_cast<int>(msg.wParam);
                 break;
             }
-            if (msg.hwnd == owner && msg.message == WM_TIMER) break;
+            // Some shell versions omit ShareCanceled when the sheet has no targets.
+            if (msg.hwnd == owner && msg.message == WM_TIMER) {
+                if (msg.wParam == 1 || GetTickCount64() - started > 300000) break;
+                HWND foreground = GetForegroundWindow();
+                if (!sheet && foreground && foreground != owner) {
+                    wchar_t name[128]{};
+                    GetClassNameW(foreground, name, 128);
+                    if (wcscmp(name, L"ApplicationFrameWindow") == 0 ||
+                        wcscmp(name, L"Windows.UI.Core.CoreWindow") == 0)
+                        sheet = foreground;
+                }
+                if (sheet && (!IsWindowVisible(sheet) || foreground == owner)) {
+                    result = 0;
+                    break;
+                }
+            }
             TranslateMessage(&msg);
             DispatchMessage(&msg);
         }
