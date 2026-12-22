@@ -1,4 +1,6 @@
 /*
+ * Modified for AmberCommander in 2026. Original authors: Maxence Bernard, Nicolas Rinaudo.
+ *
  * This file is part of muCommander, http://www.mucommander.com
  *
  * muCommander is free software; you can redistribute it and/or modify
@@ -106,7 +108,8 @@ public class AboutDialog extends FocusDialog {
             version += " (" + Translator.get("portable") + ")";
         }
         JLabel release = new JLabel(version);
-        JLabel author = new JLabel(Translator.get("about.author", RuntimeConstants.APP_AUTHOR));
+        JLabel author = new JLabel(Translator.get("about.copyright", RuntimeConstants.APP_AUTHOR));
+        author.setToolTipText(Translator.get("about.author", RuntimeConstants.APP_AUTHOR));
 
         JPanel information = new JPanel();
         information.setLayout(new BoxLayout(information, BoxLayout.PAGE_AXIS));
@@ -115,6 +118,9 @@ public class AboutDialog extends FocusDialog {
         information.add(release);
         information.add(Box.createVerticalStrut(3));
         information.add(author);
+        information.add(Box.createVerticalStrut(3));
+        // Preserve the upstream name through the translator's application branding.
+        information.add(new JLabel(Translator.get("about.origins", "muCommander", "trolCommander")));
         information.add(Box.createVerticalStrut(6));
         var links = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 0));
         links.setAlignmentX(LEFT_ALIGNMENT);
@@ -156,8 +162,7 @@ public class AboutDialog extends FocusDialog {
     }
 
     private static JScrollPane createLicence() {
-        JTextArea view = new JTextArea(loadDocument("LICENSE")
-                + "\n\n" + loadText("/META-INF/LICENSE-LUCIDE.txt"));
+        JTextArea view = new JTextArea(loadText(RuntimeConstants.LICENSE));
         view.setLineWrap(true);
         view.setWrapStyleWord(true);
         return createScrollPane(view);

@@ -1,4 +1,9 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+/*
+ * This file is part of AmberCommander, https://ambercommander.eu/
+ * Copyright (C) 2026 Michal Draminski (original AmberCommander contributions)
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
 #include <windows.h>
 #include <shobjidl_core.h>
 #include <winrt/Windows.Foundation.h>

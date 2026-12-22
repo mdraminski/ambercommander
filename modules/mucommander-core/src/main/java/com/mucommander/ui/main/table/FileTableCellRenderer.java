@@ -1,4 +1,6 @@
 /*
+ * Modified for AmberCommander in 2026.
+ *
 
  * This file is part of muCommander, http://www.mucommander.com
  *

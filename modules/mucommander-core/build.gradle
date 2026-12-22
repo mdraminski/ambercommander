@@ -36,7 +36,8 @@ sourceSets {
 }
 
 tasks.named('processResources') {
-    from(rootProject.files('README.md', 'CHANGELOG.md', 'LICENSE')) {
+    from(rootProject.file('LICENSE')) { rename { 'license.txt' } }
+    from(rootProject.files('README.md', 'CHANGELOG.md')) {
         into 'about'
     }
     from(rootProject.file('docs')) {

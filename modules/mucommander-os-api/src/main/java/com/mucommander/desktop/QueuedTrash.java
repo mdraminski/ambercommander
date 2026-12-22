@@ -1,4 +1,6 @@
 /*
+ * Modified for AmberCommander in 2026. Original author: Maxence Bernard.
+ *
  * This file is part of muCommander, http://www.mucommander.com
  *
  * muCommander is free software; you can redistribute it and/or modify

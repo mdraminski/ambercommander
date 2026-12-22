@@ -1,4 +1,6 @@
 /*
+ * Modified for AmberCommander in 2026, based on the muCommander adaptation. Original author: Oleg Trifonov.
+ *
  * This file is part of trolCommander, http://www.trolsoft.ru/en/soft/trolcommander
  * Copyright (C) 2013-2016 Oleg Trifonov
  *

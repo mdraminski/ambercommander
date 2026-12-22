@@ -1,3 +1,9 @@
+/*
+ * This file is part of AmberCommander, https://ambercommander.eu/
+ * Copyright (C) 2026 Michal Draminski (original AmberCommander contributions)
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
 import com.mucommander.Application;
 import com.mucommander.commons.file.AbstractFile;
 import com.mucommander.commons.file.FileFactory;

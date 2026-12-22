@@ -778,6 +778,8 @@ tasks.register('createJpmsPackaging') {
     }
 }
 
+def amberCopyright = 'Copyright (C) 2026 Michal Draminski for original AmberCommander contributions. Based on muCommander.'
+
 launch4j {
     icon = "$projectDir/package/windows/ambercommander.ico"
     mainClassName = "com.mucommander.main.muCommander"
@@ -789,7 +791,7 @@ launch4j {
     companyName = "Michal Draminski"
     version = project.version
     textVersion = project.version
-    copyright = "AmberCommander by Michal Draminski, based on muCommander"
+    copyright = amberCopyright
     fileDescription = "a lightweight, cross-platform file manager"
 
     dontWrapJar = true
@@ -847,7 +849,8 @@ tasks.register('portable', Zip) {
     from (layout.buildDirectory.file("jpms").get().asFile) {
         include 'mucommander*.jar'
     }
-    from ('package') { include 'license.txt', 'readme.txt' }
+    from('package/readme.txt')
+    from('LICENSE') { rename { 'license.txt' } }
     from ('package/unix/ambercommander.sh') {
         filter(ReplaceTokens, tokens: [MU_VERSION: project.version])
         rename { 'ambercommander' }
@@ -877,7 +880,8 @@ tasks.register('tgz', Tar) {
         into 'mods'
     }
     from (layout.buildDirectory.dir('jpms/lib')) { into 'mods/lib' }
-    from ('package') { include 'license.txt', 'readme.txt' }
+    from('package/readme.txt')
+    from('LICENSE') { rename { 'license.txt' } }
     from ('package/unix/ambercommander-jpms.sh') {
         filter(ReplaceTokens, tokens: [JAVA_OPTIONS: linuxJavaOptions])
         rename { 'ambercommander' }
@@ -950,7 +954,7 @@ tasks.register('macAppImage', Exec) {
     def jpackageCommand = [
                 'jpackage', \
                 '--vendor', 'Michal Draminski', \
-                '--copyright', 'AmberCommander by Michal Draminski, based on muCommander', \
+                '--copyright', amberCopyright, \
                 '--module-path', 'build/jpms/', \
                 '--module', 'org.mucommander/com.mucommander.main.muCommander', \
                 '--name', 'AmberCommander', \
@@ -1009,8 +1013,8 @@ tasks.register('macAppImage', Exec) {
     doLast {
        def execOps = project.services.get(ExecOperations)
        copy {
-          from "package"
-          include "readme.txt"
+          from('package/readme.txt')
+          from('LICENSE') { rename { 'license.txt' } }
           into layout.buildDirectory.file("AmberCommander.app/Contents/Resources").get().asFile
        }
        // Delete unwanted OS-specific modules from the app
@@ -1056,7 +1060,7 @@ tasks.register('dmg', Exec) {
     commandLine 'jpackage', \
                 '--app-image', layout.buildDirectory.file('AmberCommander.app').get().asFile, \
                 '--app-version', macBundleVersion, \
-                '--license-file', 'package/license.txt', \
+                '--license-file', layout.buildDirectory.file("AmberCommander.app/Contents/Resources/license.txt").get().asFile, \
                 '--about-url', 'https://github.com/mdraminski/ambercommander', \
                 '--dest', layout.buildDirectory.file("distributions").get().asFile
 
@@ -1119,6 +1123,7 @@ tasks.register('linuxAppImage', Exec) {
                 '--module', 'org.mucommander/com.mucommander.main.muCommander', \
                 '--name', 'AmberCommander', \
                 '--vendor', 'Michal Draminski', \
+                '--copyright', amberCopyright, \
                 '--app-version', project.version, \
                 '--java-options', '-cp $APPDIR/mods/lib/* ' + linuxJavaOptions, \
                 '--type', 'app-image', \
@@ -1127,9 +1132,8 @@ tasks.register('linuxAppImage', Exec) {
                 '--dest', layout.buildDirectory.file(".").get().asFile
     doLast {
         copy {
-           from "package"
-           include "license.txt"
-           include "readme.txt"
+           from('package/readme.txt')
+           from('LICENSE') { rename { 'license.txt' } }
            into layout.buildDirectory.file("AmberCommander/lib/app").get().asFile
         }
         // Delete unwanted OS-specific modules
@@ -1149,7 +1153,7 @@ tasks.register('rpm', Exec) {
                 '--type', 'rpm', \
                 '--app-image', layout.buildDirectory.file("AmberCommander").get().asFile, \
                 '--app-version', project.version, \
-                '--license-file', 'package/license.txt', \
+                '--license-file', layout.buildDirectory.file("AmberCommander/lib/app/license.txt").get().asFile, \
                 '--about-url', 'https://github.com/mdraminski/ambercommander', \
                 '--dest', layout.buildDirectory.file("distributions").get().asFile, \
                 '--icon', 'package/linux/ambercommander.png', \
@@ -1168,7 +1172,7 @@ tasks.register('deb', Exec) {
                 '--description', 'a lightweight, cross-platform file manager', \
                 '--app-image', layout.buildDirectory.file("AmberCommander").get().asFile, \
                 '--app-version', project.version, \
-                '--license-file', 'package/license.txt', \
+                '--license-file', layout.buildDirectory.file("AmberCommander/lib/app/license.txt").get().asFile, \
                 '--about-url', 'https://github.com/mdraminski/ambercommander', \
                 '--dest', layout.buildDirectory.file("distributions").get().asFile, \
                 '--icon', 'package/linux/ambercommander.png', \
@@ -1192,6 +1196,7 @@ tasks.register('winAppImage', Exec) {
                 '--module', 'org.mucommander/com.mucommander.main.muCommander', \
                 '--name', 'AmberCommander', \
                 '--vendor', 'Michal Draminski', \
+                '--copyright', amberCopyright, \
                 '--app-version', project.version, \
                 '--java-options', \
                 '-cp $APPDIR/mods/lib/* \
@@ -1223,9 +1228,8 @@ tasks.register('winAppImage', Exec) {
                 '--resource-dir', 'package/windows/'
     doLast {
         copy {
-           from "package"
-           include "license.txt"
-           include "readme.txt"
+           from('package/readme.txt')
+           from('LICENSE') { rename { 'license.txt' } }
            into layout.buildDirectory.file("AmberCommander").get().asFile
         }
         // Delete unwanted OS-specific modules

@@ -1,3 +1,9 @@
+/*
+ * This file is part of AmberCommander, https://ambercommander.eu/
+ * Copyright (C) 2026 Michal Draminski (original AmberCommander contributions)
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
 package com.mucommander.ui.dialog.file;
 
 import javax.swing.SwingUtilities;

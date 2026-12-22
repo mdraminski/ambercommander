@@ -1,3 +1,5 @@
+// Modified for AmberCommander in 2026.
+
 package com.mucommander.ui.macos;
 
 import java.awt.Graphics;

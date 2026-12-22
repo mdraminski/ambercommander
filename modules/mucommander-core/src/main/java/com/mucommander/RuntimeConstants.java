@@ -1,4 +1,6 @@
 /*
+ * Modified for AmberCommander in 2026.
+ *
  * This file is part of muCommander, http://www.mucommander.com
  *
  * muCommander is free software; you can redistribute it and/or modify
@@ -40,7 +42,7 @@ public class RuntimeConstants {
     // -----------------------------------------------------------------------------------------------------------------
     /** Path to the themes directory. */
     public static final String THEMES_PATH = "/themes";
-    /** Path to the muCommander license file. */
+    /** Path to the bundled AmberCommander license and acknowledgements. */
     public static final String LICENSE = "/license.txt";
 
     // - URLs ----------------------------------------------------------------------------------------------------------

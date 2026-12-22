@@ -1,4 +1,6 @@
 /*
+ * Adapted from trolCommander for AmberCommander in 2026.
+ *
  * This file is part of muCommander, http://www.mucommander.com
  * Copyright (C) 2014-2016 Oleg Trifonov
  *

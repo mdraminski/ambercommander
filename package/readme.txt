@@ -1,7 +1,7 @@
 AmberCommander is an independent fork based on muCommander, maintained by Michal Draminski.
 It incorporates selected features from trolCommander and has its own development roadmap.
 Project: https://github.com/mdraminski/ambercommander
-Original authors and third-party license notices are retained below.
+Original authors and third-party license notices are listed in license.txt.
 
 
            _____                           _
@@ -61,80 +61,16 @@ Known issues:
 License
 -------
 
-AmberCommander is released under the terms of the GNU General Public License.
-Please refer to the 'license.txt' file bundled with AmberCommander.
-
-AmberCommander uses the following great third party works :
-
-- the Gradle library released under the Apache License.
- Gradle can be found at http:/gradle.org .
-
-- Apache Commons libraries released under the Apache License.
- Apache Commons can be found at http://commons.apache.org .
-
-- Apache Hadoop released under the Apache License.
- Apache Hadoop can be found at http://hadoop.apache.org .
-
-- the Furbelow library released under the GNU LGPL.
- Furbelow can be found at http://sourceforge.net/projects/furbelow .
-
-- the ICU4J library released under the ICU License.
- the ICU project can be found at http://icu-project.org .
-
-- the JSCH library released under the BSD license.
- JSCH can be found at https://github.com/mwiede/jsch .
-
-- the 7-Zip-JBinding library released under the GNU LGPL.
- 7-Zip-JBinding can be found at http://sevenzipjbind.sourceforge.net .
-
-- the jCIFS library released under the GNU LGPL.
- jCIFS can be found at http://jcifs.samba.org .
-
-- the SMBJ library released under the Apache License.
- SMBJ can be found at https://github.com/hierynomus/smbj .
-
-- JediTerm library released under dual GNU LGPL and Apache License.
- JediTerm can be found at https://github.com/JetBrains/jediterm .
-
-- the JetS3t library released under the Apache License.
- JetS3t can be found at http://jets3t.s3.amazonaws.com/index.html .
-
-- the JmDNS library released under the GNU LGPL.
- JmDNS can be found at http://jmdns.sourceforge.net .
-
-- the JNA library released under the GNU LGPL.
- JmDNS can be found at http://jna.dev.java.net .
-
-- the JUnRar library released as Freeware.
- JUnRar can be found at http://sourceforge.net/projects/java-unrar .
-
-- the RSyntaxTextArea library under the terms of BSD 3-Clause "New" or "Revised" License
- RSyntaxTextArea can be found at https://bobbylight.github.io/RSyntaxTextArea .
-
-- the Yanfs library released under the BSD license.
- Yanfs can be found at http://yanfs.dev.java.net .
-
-- the JCommander library released under the Apache License.
- JCommander can be found at http://jcommander.org .
-
-- the SnakeYAML library released under the Apache License.
- SnakeYAML can be found at https://bitbucket.org/snakeyaml .
-
-- the ICEpdf library released under the Apache License.
- ICEpdf can be found at https://github.com/pcorless/icepdf .
-
-- the Unix4j library released under the MIT License.
- Unix4j can be found at http://unix4j.org/ .
-
-- the FlatLaf library released under the Apache License.
- FlatLaf can be found at https://www.formdev.com/flatlaf .
-
-- Icons by Mark James released under the Creative Commons Attribution License.
- Mark James can be found at http://famfamfam.com .
-
+Copyright (C) 2026 Michal Draminski for original AmberCommander contributions.
+AmberCommander is distributed under the GNU General Public License, version 3
+or later. See license.txt for the license text and third-party notices.
 
 Credits
 -------
+
+Based on muCommander by Maxence Bernard, Nicolas Rinaudo, Arik Hadas and
+other contributors, with features adapted from trolCommander by Oleg
+Trifonov and contributors. Original authors retain credit for their work.
 
 Many thanks to all active and past contributors (https://github.com/mucommander/mucommander/graphs/contributors) and all of you who suggested new features, reported bugs, or sent warm emails to the project!
 

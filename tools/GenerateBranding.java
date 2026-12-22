@@ -1,3 +1,9 @@
+/*
+ * This file is part of AmberCommander, https://ambercommander.eu/
+ * Copyright (C) 2026 Michal Draminski (original AmberCommander contributions)
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;

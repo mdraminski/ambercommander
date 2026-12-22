@@ -1,3 +1,10 @@
+/*
+ * This file is part of AmberCommander, https://ambercommander.eu/
+ * Based on the trolCommander opposite-panel preview feature by Oleg Trifonov and contributors.
+ * Copyright (C) 2026 Michal Draminski (original AmberCommander contributions)
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
 package com.mucommander.ui.main;
 
 import com.mucommander.commons.file.FileFactory;

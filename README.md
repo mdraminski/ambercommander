@@ -64,4 +64,6 @@ See the [upstream packaging notes](https://github.com/mucommander/mucommander/wi
 
 ## Credits and license
 
-**Michal Draminski** maintains AmberCommander. Thanks to the muCommander contributors for the foundation and to Oleg Trifonov and the trolCommander contributors for the features adapted from their project. See [LICENSE](LICENSE) for GPL v3 and third-party notices.
+**Michal Draminski** maintains AmberCommander. Thanks to the muCommander contributors for the foundation and to Oleg Trifonov and the trolCommander contributors for the features adapted from their project.
+
+Copyright © 2026 Michal Draminski for original AmberCommander contributions. AmberCommander is distributed under the [GNU GPL v3 or later](LICENSE). Original author credits and third-party licenses are preserved.
