@@ -45,7 +45,7 @@ Use Git and JDK 21. From a checkout of this repository, use the Gradle wrapper t
 ./gradlew test
 ```
 
-On Windows, use `gradlew.bat run` and `gradlew.bat test`. To start with a separate preferences directory, pass `--preferences <folder>` to AmberCommander.
+On Windows, building the native Share component requires Visual Studio Build Tools with the C++20 desktop workload and Windows SDK for the target architecture. Use `gradlew.bat run` and `gradlew.bat test`. To start with a separate preferences directory, pass `--preferences <folder>` to AmberCommander.
 
 ### Package the application
 

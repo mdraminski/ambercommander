@@ -4,4 +4,4 @@ for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio
 if not defined VS exit /b 1
 call "%VS%\Common7\Tools\VsDevCmd.bat" -no_logo -arch=%1
 if errorlevel 1 exit /b 1
-cl /nologo /std:c++17 /EHsc /O2 /MT /DUNICODE /D_UNICODE "%~dp0Share.cpp" /Fe:AmberShare.exe /link /SUBSYSTEM:WINDOWS windowsapp.lib user32.lib
+cl /nologo /std:c++20 /EHsc /O2 /MT /DUNICODE /D_UNICODE "%~dp0Share.cpp" /Fe:AmberShare.exe /link /SUBSYSTEM:WINDOWS windowsapp.lib user32.lib

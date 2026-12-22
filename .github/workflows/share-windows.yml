@@ -25,10 +25,8 @@ jobs:
           cache-read-only: true
       - name: Test native sharing
         run: |
-          .\gradlew.bat :mucommander-os-win:compileWindowsShare --console=plain
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-AppxPackage *ShellExperienceHost* | Select-Object Name,Version
-          .\gradlew.bat :mucommander-os-win:test --console=plain
+          .\gradlew.bat :mucommander-os-win:test --parallel --console=plain
       - uses: actions/upload-artifact@v6
         if: always()
         with:
