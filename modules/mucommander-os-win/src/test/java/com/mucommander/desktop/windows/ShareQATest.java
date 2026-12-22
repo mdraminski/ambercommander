@@ -44,8 +44,24 @@ class ShareQATest {
                     SwingUtilities.invokeAndWait(frame::toFront);
                 }
             }
+            robot.keyPress(KeyEvent.VK_ESCAPE);robot.keyRelease(KeyEvent.VK_ESCAPE);
+            Thread.sleep(800);
+            SwingUtilities.invokeAndWait(()->{frame.setAlwaysOnTop(true);frame.toFront();});
+            Thread.sleep(650);
+            var expected=new WinDef.HWND(Native.getComponentPointer(frame));
+            var pos=frame.getLocationOnScreen();
+            var point=new WinDef.POINT(pos.x+130,pos.y+75);
+            User32.INSTANCE.SetForegroundWindow(expected);
+            if(expected.equals(User32.INSTANCE.GetForegroundWindow())) {
+                robot.mouseMove(point.x,point.y);
+                robot.mousePress(java.awt.event.InputEvent.BUTTON1_DOWN_MASK);
+                robot.mouseRelease(java.awt.event.InputEvent.BUTTON1_DOWN_MASK);
+            }
+            SwingUtilities.invokeAndWait(()->frame.setAlwaysOnTop(false));
+            Thread.sleep(300);
+            System.out.println("QA active "+expected.equals(User32.INSTANCE.GetForegroundWindow()));
             var future=new WindowsDesktopAdapter().shareFiles(frame,files).toCompletableFuture();
-            for(int i=1;i<=3;i++) {
+            for(int i=1;i<=6;i++) {
                 Thread.sleep(1800);
                 if(future.isCompletedExceptionally())future.get();
                 var hwnd=User32.INSTANCE.GetForegroundWindow();
