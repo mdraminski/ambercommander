@@ -33,10 +33,14 @@ class ShareQATest {
                 User32.INSTANCE.GetWindowThreadProcessId(prior,pid);
                 var exe=ProcessHandle.of(pid.getValue()).get().info().command().orElse("");
                 System.out.println("OOBE "+exe);
-                if (exe.toLowerCase().contains("cloudexperiencehost")) {
+                if (exe.toLowerCase().endsWith("wwahost.exe") || exe.toLowerCase().contains("cloudexperiencehost")) {
                     User32.INSTANCE.ShowWindow(prior,WinUser.SW_MINIMIZE);
                     User32.INSTANCE.PostMessage(prior,WinUser.WM_CLOSE,null,null);
-                    Thread.sleep(800);
+                    Thread.sleep(1600);
+                    if (User32.INSTANCE.GetForegroundWindow().equals(prior)) {
+                        User32.INSTANCE.ShowWindow(prior,WinUser.SW_HIDE);
+                        Thread.sleep(800);
+                    }
                     SwingUtilities.invokeAndWait(frame::toFront);
                 }
             }
@@ -49,11 +53,19 @@ class ShareQATest {
                 var title=Native.toString(buf);
                 User32.INSTANCE.GetClassName(hwnd,buf,512);
                 var cls=Native.toString(buf);
-                System.out.println("Foreground "+title+" "+cls);
+                var current=new com.sun.jna.ptr.IntByReference();
+                User32.INSTANCE.GetWindowThreadProcessId(hwnd,current);
+                var app=ProcessHandle.of(current.getValue()).flatMap(ph->ph.info().command()).orElse("");
+                System.out.println("Foreground "+title+" "+cls+" "+app);
                 ImageIO.write(robot.createScreenCapture(new Rectangle(Toolkit.getDefaultToolkit().getScreenSize())),"png",out.resolve(count+"-"+i+".png").toFile());
-                if(cls.equals("ApplicationFrameWindow") || title.toLowerCase().contains("share")||cls.toLowerCase().contains("share")) {
+                if(app.toLowerCase().contains("shareexperience") || cls.equals("ApplicationFrameWindow") || title.toLowerCase().contains("share")||cls.toLowerCase().contains("share")) {
                     robot.keyPress(KeyEvent.VK_ESCAPE);robot.keyRelease(KeyEvent.VK_ESCAPE);
-                    Thread.sleep(1500);
+                    Thread.sleep(1000);
+                    if (hwnd.equals(User32.INSTANCE.GetForegroundWindow())) {
+                        System.out.println("Dismissing Share with window close");
+                        User32.INSTANCE.PostMessage(hwnd,WinUser.WM_CLOSE,null,null);
+                        Thread.sleep(1000);
+                    }
                     ImageIO.write(robot.createScreenCapture(new Rectangle(Toolkit.getDefaultToolkit().getScreenSize())),"png",out.resolve(count+"-after.png").toFile());
                     System.out.println("afterEsc "+User32.INSTANCE.IsWindowVisible(hwnd));
                     assertFalse(future.get(10,TimeUnit.SECONDS));
