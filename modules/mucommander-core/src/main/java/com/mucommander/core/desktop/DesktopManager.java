@@ -574,6 +574,11 @@ public final class DesktopManager {
         return desktop.setWindowAppearance(appearanceName);
     }
 
+    public static CompletionStage<Boolean> shareFiles(Frame parent, List<File> files) {
+        checkInit();
+        return desktop.shareFiles(parent, files);
+    }
+
     /**
      * Returns <code>true</code> if the given file is an application file. What an application file actually is
      * is system-dependent and can take various forms.

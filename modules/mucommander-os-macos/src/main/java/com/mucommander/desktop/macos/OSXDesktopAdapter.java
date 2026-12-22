@@ -18,6 +18,7 @@
 package com.mucommander.desktop.macos;
 
 import java.awt.Frame;
+import java.io.File;
 import java.awt.Window;
 import java.awt.event.MouseEvent;
 import java.io.BufferedReader;
@@ -134,6 +135,11 @@ public class OSXDesktopAdapter extends DefaultDesktopAdapter {
     @Override
     public CompletionStage<Void> setWindowAppearance(String appearanceName) {
         return MacWindowAppearance.apply(appearanceName);
+    }
+
+    @Override
+    public CompletionStage<Boolean> shareFiles(Frame parent, List<File> files) {
+        return MacShare.show(parent, files);
     }
 
     /**

@@ -132,6 +132,7 @@ public enum ActionType {
     Rename("Rename"),
     ReportBug("ReportBug"),
     RevealInDesktop("RevealInDesktop"),
+    Share("Share"),
     ReverseSortOrder("ReverseSortOrder"),
     Save("Save"),
     SelectFirstRow("SelectFirstRow"),

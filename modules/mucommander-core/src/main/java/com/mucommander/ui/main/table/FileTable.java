@@ -174,6 +174,8 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
 
     /** Timestamp of the last focus gain (in milliseconds) */
     private long focusGainedTime;
+    private boolean nativePopupVisible;
+    private boolean dismissingPopup;
 
 
     /** Delay in ms after which filename editor can be triggered when current row's filename cell is clicked */
@@ -1574,8 +1576,21 @@ public class FileTable extends JTable implements MouseListener, MouseMotionListe
         }
     }
 
+    public void setNativePopupVisible(boolean visible) {
+        nativePopupVisible = visible;
+    }
+
     @Override
     protected void processMouseEvent(MouseEvent event) {
+        // The native popup may already be gone by MOUSE_CLICKED. Remember the
+        // press so a dismissal cannot also start delayed rename or open a file.
+        if (event.getID() == MouseEvent.MOUSE_PRESSED)
+            dismissingPopup = nativePopupVisible;
+        if (event.getID() == MouseEvent.MOUSE_CLICKED && dismissingPopup) {
+            doubleClickTime = 0;
+            return;
+        }
+
         if (folderPanel.handleHistoryMouseButton(event))
             return;
 

@@ -23,6 +23,7 @@ import com.mucommander.commons.util.Pair;
 import com.mucommander.os.notifier.AbstractNotifier;
 
 import java.awt.Frame;
+import java.io.File;
 import java.awt.Window;
 import java.awt.event.MouseEvent;
 import java.util.Collections;
@@ -164,6 +165,10 @@ public interface DesktopAdapter {
     /** Sets the application's native window appearance. A null name follows the system setting. */
     default CompletionStage<Void> setWindowAppearance(String appearanceName) {
         return CompletableFuture.failedFuture(new UnsupportedOperationException("Native window appearance"));
+    }
+
+    default CompletionStage<Boolean> shareFiles(Frame parent, List<File> files) {
+        return CompletableFuture.failedFuture(new UnsupportedOperationException("Sharing files"));
     }
 
     /**

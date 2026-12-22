@@ -43,7 +43,7 @@ import com.mucommander.desktop.OpenWithIconCache;
 import com.mucommander.process.ProcessRunner;
 import com.mucommander.translator.Translator;
 import com.mucommander.ui.dialog.InformationDialog;
-import com.sun.jna.Function;
+import static com.mucommander.desktop.macos.MacAppKit.*;
 import com.sun.jna.Memory;
 import com.sun.jna.NativeLibrary;
 import com.sun.jna.Pointer;
@@ -132,8 +132,7 @@ final class MacOpenWith {
     /** Keep Objective-C objects inside the lookup thread's autorelease pool. */
     private static final class Workspace {
         private static final NativeLibrary APP_KIT = NativeLibrary.getInstance("AppKit");
-        private static final NativeLibrary OBJC = NativeLibrary.getInstance("/usr/lib/libobjc.A.dylib");
-        private static final Function SEND = OBJC.getFunction("objc_msgSend");
+
 
         static List<Application> lookup(File file) {
             Pointer pool = OBJC.getFunction("objc_autoreleasePoolPush").invokePointer(new Object[0]);
@@ -215,20 +214,5 @@ final class MacOpenWith {
             return utf8 == null ? null : utf8.getString(0, "UTF-8");
         }
 
-        private static Pointer type(String name) {
-            return OBJC.getFunction("objc_getClass").invokePointer(new Object[]{name});
-        }
-
-        private static Pointer selector(String name) {
-            return OBJC.getFunction("sel_registerName").invokePointer(new Object[]{name});
-        }
-
-        private static Pointer send(Pointer receiver, String method, Object... args) {
-            Object[] call = new Object[args.length + 2];
-            call[0] = receiver;
-            call[1] = selector(method);
-            System.arraycopy(args, 0, call, 2, args.length);
-            return SEND.invokePointer(call);
-        }
     }
 }

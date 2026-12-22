@@ -5,6 +5,7 @@
 ### Added
 
 - **Open With on macOS, Windows and Linux.** The File menu and file context menu now list compatible applications for local files, with the default first when available. Choose **Other…** to open a file with another application without changing the default. macOS no longer requires `duti`. The submenu refreshes as soon as the list is ready. Application icons are reused during the session, while file associations are checked each time. [Issue #1](https://github.com/mdraminski/ambercommander/issues/1)
+- **Share… on macOS.** Open the system share picker from the File menu or the context menu for one or more local files in list or Thumbnails view. [Issue #3](https://github.com/mdraminski/ambercommander/issues/3)
 
 ### Changed
 
@@ -204,4 +205,3 @@ The first AmberCommander release for macOS, Windows, and Linux. It builds on muC
 - Search file contents as hexadecimal bytes or with a selected text encoding.
 - Add a user command menu, histories for viewed and edited files, and additional archive formats.
 - Explore shared add-ons by prototyping a small add-on that can run in both AmberCommander and muCommander. [muCommander discussion #1507](https://github.com/mucommander/mucommander/discussions/1507)
-- Add **Share…** to the file context menu on macOS to share selected files directly from AmberCommander. [Issue #3](https://github.com/mdraminski/ambercommander/issues/3)
