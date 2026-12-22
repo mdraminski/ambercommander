@@ -62,7 +62,7 @@ class ShareQATest {
             System.out.println("QA active "+expected.equals(User32.INSTANCE.GetForegroundWindow()));
             var future=new WindowsDesktopAdapter().shareFiles(frame,files).toCompletableFuture();
             for(int i=1;i<=6;i++) {
-                Thread.sleep(1800);
+                Thread.sleep(i==1?9500:1800);
                 if(future.isCompletedExceptionally())future.get();
                 var hwnd=User32.INSTANCE.GetForegroundWindow();
                 char[] buf=new char[512];User32.INSTANCE.GetWindowText(hwnd,buf,512);
