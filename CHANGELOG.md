@@ -4,13 +4,14 @@
 
 ### Added
 
-- **Calc folder sizes.** Each panel has its own blue progress bar before the JVM indicator. Click a bar to see the current folder and stop that scan without losing completed results. Refreshing discards partial sizes before a new scan. [muCommander #1550](https://github.com/mucommander/mucommander/issues/1550)
+- **Calc folder sizes.** Each panel has its own blue progress bar before the JVM indicator. Hover for a summary or click for details, including the folder count, calculated size, elapsed time and current folder. Long folder names are shortened in the tooltip and can span two lines in the menu. Choose **Stop** to cancel that panel’s scan and keep completed results. Refreshing the folder discards partial results.
 - **Open With on macOS, Windows and Linux.** The File menu and file context menu now list compatible applications for local files, with the default first when available. Choose **Other…** to open a file with another application without changing the default. macOS no longer requires `duti`. The submenu refreshes as soon as the list is ready. Application icons are reused during the session, while file associations are checked each time. [Issue #1](https://github.com/mdraminski/ambercommander/issues/1)
 - **Share… on macOS and Windows.** Open the system share picker from the File menu or the context menu for one or more local files in list or Thumbnails view. [Issue #3](https://github.com/mdraminski/ambercommander/issues/3)
 
 ### Changed
 
 - **Check for Updates.** When a new release is available, the dialog shows both the available version and the version you are running.
+- **Copyright, licensing and metadata.** Updated source file headers, the About dialog and package metadata to distinguish AmberCommander contributions from upstream code and restore original author credits. The application and distribution packages now use the same `LICENSE` file.
 
 ## 0.4.1
 
