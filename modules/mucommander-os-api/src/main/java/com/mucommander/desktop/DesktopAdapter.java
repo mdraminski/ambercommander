@@ -17,13 +17,12 @@
 
 package com.mucommander.desktop;
 
-import com.mucommander.command.Command;
 import com.mucommander.commons.file.AbstractFile;
 import com.mucommander.commons.file.filter.FileFilter;
 import com.mucommander.commons.util.Pair;
 import com.mucommander.os.notifier.AbstractNotifier;
 
-import java.awt.Component;
+import java.awt.Frame;
 import java.awt.Window;
 import java.awt.event.MouseEvent;
 import java.util.Collections;
@@ -32,6 +31,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.function.Consumer;
 
+import javax.swing.Icon;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JTabbedPane;
@@ -186,38 +186,32 @@ public interface DesktopAdapter {
 
     ActionShortcuts getActionShortcuts();
 
-    /**
-     * Whether the list of apps that can open a file is available.
-     * @return true if so, false otherwise
-     */
-    default boolean isOpenWithAppsAvailable() {
+    /** A native application bound to the file for which it was discovered. */
+    final class OpenWithApplication {
+        public final String name;
+        public final Icon icon;
+        public final boolean isDefault;
+        public final Consumer<Frame> open;
+
+        public OpenWithApplication(String name, Icon icon, boolean isDefault, Consumer<Frame> open) {
+            this.name = name;
+            this.icon = icon;
+            this.isDefault = isDefault;
+            this.open = open;
+        }
+    }
+
+    default boolean supportsOpenWith(AbstractFile file) {
         return false;
     }
 
-    /**
-     * Returns the list of apps (commands) that a given file can be opened with.
-     * @param file a file, must not be null
-     * @return the list of commands, can be empty, never null.
-     */
-    default List<Command> getAppsForOpenWith(AbstractFile file) {
-        return Collections.emptyList();
+    /** Called off the Swing event thread. */
+    default List<OpenWithApplication> getOpenWithApplications(AbstractFile file) {
+        return List.of();
     }
 
-    /**
-     * States whether apps in Open With contextual menu can be made possible on a given platform.
-     * @return true if so, false otherwise
-     */
-    default boolean canEnableOpenWithApps() {
-        return false;
-    }
-
-    /**
-     * Shows the Information Dialog with details how to enable apps in Open With contextual menu.
-     * Works only if canOpenWithAppsBeEnabled() returns true, no-op otherwise
-     * @param parent a parent for a dialog
-     */
-    default void howToEnableOpenWithApps(Component parent) {
-    }
+    /** Show the system application chooser on the Swing event thread. */
+    default void chooseApplication(Frame parent, AbstractFile file) {}
 
     /* Sets badge number on Dock/TaskBar app icon. To remove the badge provide a negative value or zero.
      * @param numberOfJobs a number to be displayed over app icon

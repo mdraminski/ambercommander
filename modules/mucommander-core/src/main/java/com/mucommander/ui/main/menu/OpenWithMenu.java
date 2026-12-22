@@ -17,36 +17,34 @@
 
 package com.mucommander.ui.main.menu;
 
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+
 import javax.swing.Action;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
-import javax.swing.JSeparator;
+import javax.swing.SwingUtilities;
 
-import com.mucommander.command.Command;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.mucommander.command.CommandManager;
 import com.mucommander.command.CommandType;
 import com.mucommander.commons.file.AbstractFile;
 import com.mucommander.commons.util.ui.helper.MenuToolkit;
 import com.mucommander.core.desktop.DesktopManager;
-import com.mucommander.process.ProcessRunner;
+import com.mucommander.desktop.DesktopAdapter.OpenWithApplication;
 import com.mucommander.translator.Translator;
-import com.mucommander.ui.action.ActionDescriptor;
 import com.mucommander.ui.action.ActionManager;
-import com.mucommander.ui.action.MuAction;
-import com.mucommander.ui.action.impl.CommandAction;
 import com.mucommander.ui.icon.SpinningDial;
 import com.mucommander.ui.main.MainFrame;
-
-import java.io.IOException;
-import java.util.Collections;
-
 
 /**
  * 'Open with' menu.
  * <p>
  * It contains entries from:
  * - command list (defined in custom .xml files)
- * - apps that can open a selected file (system specific, currently only macOS supported)
+ * - applications registered for the selected file on macOS, Windows and Linux
  *
  * Note that this class doesn't yet monitor modifications to the command list.
  * </p>
@@ -55,7 +53,8 @@ import java.util.Collections;
 public class OpenWithMenu extends JMenu {
     private final MainFrame mainFrame;
 
-    private AbstractFile selectedFile;
+    private static final Logger LOGGER = LoggerFactory.getLogger(OpenWithMenu.class);
+    private CompletableFuture<List<OpenWithApplication>> lookup;
 
     /**
      * Creates a new Open With menu (for contextual i.e. right click when selected file is known).
@@ -64,10 +63,9 @@ public class OpenWithMenu extends JMenu {
      * @param selectedFile a selected/clicked file, can be null then no OS-specific apps will be added to the menu
      */
     public OpenWithMenu(MainFrame frame, AbstractFile selectedFile) {
-        super(Translator.get("file_menu.open_with") + "...");
+        super(Translator.get("file_menu.open_with"));
         this.mainFrame = frame;
-        this.selectedFile = selectedFile;
-        populate();
+        refresh(selectedFile);
     }
 
     /**
@@ -77,15 +75,6 @@ public class OpenWithMenu extends JMenu {
      */
     public OpenWithMenu(MainFrame frame) {
         this(frame, null);
-    }
-
-    /**
-     * Refreshes the content of the menu.
-     */
-    private void populate() {
-        populateRegisteredCommands();
-        populateNativeApplications();
-        setEnabled(getItemCount() > 0);
     }
 
     private void populateRegisteredCommands() {
@@ -100,9 +89,15 @@ public class OpenWithMenu extends JMenu {
      * @param selectedFile the selected file, can be null;
      */
     public void refresh(AbstractFile selectedFile) {
-        this.removeAll();
-        this.selectedFile = selectedFile;
-        populate();
+        if (lookup != null) {
+            lookup.cancel(false);
+            lookup = null;
+        }
+        removeAll();
+        populateRegisteredCommands();
+        if (selectedFile != null && DesktopManager.supportsOpenWith(selectedFile))
+            loadApplications(selectedFile);
+        setEnabled(getItemCount() > 0);
     }
 
     @Override
@@ -112,70 +107,51 @@ public class OpenWithMenu extends JMenu {
         return item;
     }
 
-    private MuAction createMuAction(Command cmd) {
-        return new MuAction(mainFrame, Collections.emptyMap()) {
-            @Override
-            public void performAction() {
-                try {
-                    ProcessRunner.executeAsync(cmd.getTokens(selectedFile), selectedFile);
-                } catch (IOException e) {
-                    LOGGER.error("Error running command: {} for file: {}", cmd, selectedFile, e);
-                }
-            }
+    private void loadApplications(AbstractFile file) {
+        if (getItemCount() > 0)
+            addSeparator();
+        var loading = super.add(Translator.get("file_menu.loading") + "...");
+        var spinner = new SpinningDial();
+        loading.setDisabledIcon(spinner);
+        loading.setIcon(spinner);
+        loading.setEnabled(false);
+        spinner.setAnimated(true);
 
-            @Override
-            public ActionDescriptor getDescriptor() {
-                return new CommandAction.Descriptor(cmd);
+        // Post the completed list directly to Swing, without SwingWorker's batching delay.
+        var request = CompletableFuture.supplyAsync(() -> DesktopManager.getOpenWithApplications(file));
+        lookup = request;
+        request.whenCompleteAsync((apps, error) -> {
+            spinner.setAnimated(false);
+            if (lookup != request)
+                return;
+            lookup = null;
+            if (error == null)
+                addApplications(apps);
+            else
+                LOGGER.warn("Could not load Open With applications", error);
+
+            // Keep the popup nonempty while replacing the placeholder, including on failure.
+            var other = super.add(Translator.get("file_menu.open_with_other"));
+            other.addActionListener(e -> DesktopManager.chooseApplication(mainFrame.getJFrame(), file));
+            remove(loading);
+            var popup = getPopupMenu();
+            popup.revalidate();
+            if (popup.isVisible()) {
+                popup.pack();
+                popup.repaint();
             }
-        };
+        }, SwingUtilities::invokeLater);
     }
 
-    private void populateNativeApplications() {
-        if (selectedFile != null && !selectedFile.isDirectory()) {
-            if (DesktopManager.isOpenWithAppsAvailable()) {
-                var loadingItem = super.add(Translator.get("file_menu.loading") + "...");
-                var spinningIcon = new SpinningDial();
-                loadingItem.setDisabledIcon(spinningIcon);
-                loadingItem.setIcon(spinningIcon);  // need to set both disabled and normal, otherwise it doesn't appear
-                loadingItem.setEnabled(false);
-                spinningIcon.setAnimated(true);
-                // going to run getCommandsForOpenWith in background as it may take some time to complete
-                // especially if a given file has a lot of apps that can be opened with...
-                new Thread(() -> {
-
-                    var commands = DesktopManager.getAppsForOpenWith(selectedFile);
-                    if (!commands.isEmpty() && getItemCount() > 1) {
-                        add(new JSeparator());
-                    }
-                    var separateDefault = commands.size() > 1;
-                    for (Command cmd : commands) {
-                        MuAction action = createMuAction(cmd);
-                        action.setLabel(cmd.getDisplayName());
-                        add(action).setIcon(cmd.getIcon());
-                        if (separateDefault) {
-                            add(new JSeparator());
-                            separateDefault = false;
-                        }
-                    }
-                    spinningIcon.setAnimated(false);
-                    super.remove(loadingItem);
-                    if (getItemCount() == 0) {
-                        setEnabled(false);
-                    }
-                    super.getPopupMenu().pack();
-                }, "OpenWithAppThread").start();
-            } else {
-                if (DesktopManager.canEnableOpenWithApps()) {
-                    if (getItemCount() > 0) {
-                        add(new JSeparator());
-                    }
-                    var howToEnable = super.add(
-                            Translator.get("file_menu.open_with_apps_tip"));
-                    howToEnable.addActionListener(e ->
-                            DesktopManager.howToEnableOpenWithApps(mainFrame.getJFrame()));
-                }
-            }
+    private void addApplications(List<OpenWithApplication> apps) {
+        for (var app : apps) {
+            String name = app.isDefault ? Translator.get("file_menu.open_with_default", app.name) : app.name;
+            var item = super.add(new JMenuItem(name, app.icon));
+            item.addActionListener(e -> app.open.accept(mainFrame.getJFrame()));
+            if (app.isDefault && apps.size() > 1)
+                addSeparator();
         }
+        if (!apps.isEmpty())
+            addSeparator();
     }
-
 }

@@ -17,7 +17,7 @@
 
 package com.mucommander.core.desktop;
 
-import java.awt.Component;
+import java.awt.Frame;
 import java.awt.Window;
 import java.awt.event.MouseEvent;
 import java.io.File;
@@ -38,7 +38,6 @@ import javax.swing.JTabbedPane;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.mucommander.command.Command;
 import com.mucommander.commons.file.AbstractFile;
 import com.mucommander.commons.runtime.OsFamily;
 import com.mucommander.commons.util.Pair;
@@ -629,20 +628,16 @@ public final class DesktopManager {
             DesktopManager.actionShortcuts = actionShortcuts;
     }
 
-    public static boolean isOpenWithAppsAvailable() {
-        return desktop.isOpenWithAppsAvailable();
+    public static boolean supportsOpenWith(AbstractFile file) {
+        return desktop.supportsOpenWith(file);
     }
 
-    public static List<Command> getAppsForOpenWith(AbstractFile file) {
-        return desktop.getAppsForOpenWith(file);
+    public static List<DesktopAdapter.OpenWithApplication> getOpenWithApplications(AbstractFile file) {
+        return desktop.getOpenWithApplications(file);
     }
 
-    public static boolean canEnableOpenWithApps() {
-        return desktop.canEnableOpenWithApps();
-    }
-
-    public static void howToEnableOpenWithApps(Component parent) {
-        desktop.howToEnableOpenWithApps(parent);
+    public static void chooseApplication(Frame parent, AbstractFile file) {
+        desktop.chooseApplication(parent, file);
     }
 
     /**

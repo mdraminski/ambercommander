@@ -46,6 +46,7 @@ public class LinuxOperatingSystemServiceProvider implements OperatingSystemServi
         // - check for Gnome before KDE, as it seems to be more popular.
         // - check for 'configured' before 'guessed', as guesses are less reliable and more expensive.
         return Arrays.asList(
+                new LinuxDesktopAdapter(),
                 new GuessedXfceDesktopAdapter(),
                 new GuessedKde3DesktopAdapter(),
                 new GuessedKde4DesktopAdapter(),

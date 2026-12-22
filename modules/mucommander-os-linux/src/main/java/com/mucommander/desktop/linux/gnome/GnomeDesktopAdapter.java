@@ -26,7 +26,7 @@ import com.mucommander.command.CommandManager;
 import com.mucommander.command.CommandType;
 import com.mucommander.commons.file.filter.FileFilter;
 import com.mucommander.commons.file.filter.RegexpFilenameFilter;
-import com.mucommander.desktop.DefaultDesktopAdapter;
+import com.mucommander.desktop.linux.LinuxDesktopAdapter;
 import com.mucommander.desktop.DesktopInitialisationException;
 import com.mucommander.desktop.TrashProvider;
 
@@ -35,7 +35,7 @@ import java.awt.event.MouseEvent;
 /**
  * @author Nicolas Rinaudo, Maxence Bernard
  */
-abstract class GnomeDesktopAdapter extends DefaultDesktopAdapter {
+abstract class GnomeDesktopAdapter extends LinuxDesktopAdapter {
 	private static final Logger LOGGER = LoggerFactory.getLogger(GnomeDesktopAdapter.class);
 	
     private static final String FILE_MANAGER_NAME = "Nautilus";
@@ -94,11 +94,11 @@ abstract class GnomeDesktopAdapter extends DefaultDesktopAdapter {
     /**
      * Returns the <code>/desktop/gnome/peripherals/mouse/double_click</code> GNOME configuration value.
      * If the returned value is not defined or could not be retrieved, the value of
-     * {@link DefaultDesktopAdapter#getMultiClickInterval()} is returned.<br/>
+     * {@link LinuxDesktopAdapter#getMultiClickInterval()} is returned.<br/>
      * The value is retrieved on initialization and never updated thereafter.
      * <p>
      * Note under Java 1.6 or below, the returned value does not match the one used by Java for generating multi-clicks
-     * (see {@link DefaultDesktopAdapter#getMultiClickInterval()}, as Java uses the multi-click speed declared in
+     * (see {@link LinuxDesktopAdapter#getMultiClickInterval()}, as Java uses the multi-click speed declared in
      * X Window's configuration, not in GNOME's. See <a href="http://bugs.sun.com/bugdatabase/view_bug.do?bug_id=5076635">
      * Java Bug 5076635</a> for more information.
      * </p>

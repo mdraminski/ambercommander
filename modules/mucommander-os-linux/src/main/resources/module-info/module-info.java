@@ -24,9 +24,11 @@ import com.mucommander.module.OperatingSystemService;
  */
 module org.mucommander.os.linux {
     requires java.desktop;
+    requires com.sun.jna;
     requires org.slf4j;
     requires org.mucommander.command;
     requires org.mucommander.commons.file;
+    requires org.mucommander.commons.runtime;
     requires org.mucommander.core;
     requires org.mucommander.os.api;
     requires org.mucommander.process;

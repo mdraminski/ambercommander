@@ -21,7 +21,7 @@ import com.mucommander.command.Command;
 import com.mucommander.command.CommandException;
 import com.mucommander.command.CommandManager;
 import com.mucommander.command.CommandType;
-import com.mucommander.desktop.DefaultDesktopAdapter;
+import com.mucommander.desktop.linux.LinuxDesktopAdapter;
 import com.mucommander.desktop.DesktopInitialisationException;
 import com.mucommander.desktop.TrashProvider;
 
@@ -30,7 +30,7 @@ import java.awt.event.MouseEvent;
 /**
  * @author Arik Hadas
  */
-abstract class XfceDesktopAdapter extends DefaultDesktopAdapter {
+abstract class XfceDesktopAdapter extends LinuxDesktopAdapter {
 	private static final String FILE_MANAGER_NAME = "Thunar";
     private static final String FILE_OPENER       = "exo-open $f";
     private static final String EXE_OPENER        = "$f";

@@ -17,6 +17,11 @@
 
 package com.mucommander.desktop.windows;
 
+import java.awt.Frame;
+import java.io.File;
+import java.util.List;
+
+import com.mucommander.commons.file.protocol.local.LocalFile;
 import com.mucommander.command.CommandException;
 import com.mucommander.command.CommandManager;
 import com.mucommander.command.CommandType;
@@ -53,6 +58,21 @@ class WindowsDesktopAdapter extends DefaultDesktopAdapter {
 
             CommandManager.registerDefaultAssociation(CommandManager.EXE_OPENER_ALIAS, new RegexpFilenameFilter(EXE_REGEXP, false));
         } catch(CommandException e) {throw new DesktopInitialisationException(e);}
+    }
+
+    @Override
+    public boolean supportsOpenWith(AbstractFile file) {
+        return file.hasAncestor(LocalFile.class) && !file.isDirectory();
+    }
+
+    @Override
+    public List<OpenWithApplication> getOpenWithApplications(AbstractFile file) {
+        return WindowsOpenWith.applications((File) file.getTopAncestor().getUnderlyingFileObject());
+    }
+
+    @Override
+    public void chooseApplication(Frame parent, AbstractFile file) {
+        WindowsOpenWith.choose(parent, (File) file.getTopAncestor().getUnderlyingFileObject());
     }
 
     @Override

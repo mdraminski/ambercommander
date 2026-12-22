@@ -20,7 +20,9 @@ repositories.mavenCentral()
 dependencies {
     api project(":mucommander-core")
     api project(":mucommander-os-api")
+    implementation project(":mucommander-commons-runtime")
     api project(":mucommander-process")
+    implementation "net.java.dev.jna:jna:5.17.0"
 
     // Use JUnit test framework
     testImplementation(platform('org.junit:junit-bom:5.14.1'))
