@@ -25,7 +25,17 @@ jobs:
           cache-read-only: true
       - name: Test native sharing
         run: |
-          Get-AppxPackage *ShellExperienceHost* | Select-Object Name,Version
+          ./.github/workflows/prepare-share.ps1
+          $cpp = 'modules/mucommander-os-win/src/main/native/Share.cpp'
+          $probe = @'
+                DWORD sent;
+                auto status = std::to_string(files.size());
+                for (auto const& item : files) status += "|" + to_string(item.Name());
+                WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), status.data(), (DWORD)status.size(), &sent, nullptr);
+          '@
+          (Get-Content $cpp -Raw).Replace('KillTimer(owner, 1);', $probe + 'KillTimer(owner, 1);') | Set-Content $cpp
+          $java = 'modules/mucommander-os-win/src/main/java/com/mucommander/desktop/windows/WindowsShare.java'
+          (Get-Content $java -Raw).Replace('int status = process.waitFor();','byte[] msg = new byte[2048]; int n = process.getInputStream().read(msg); if (n > 0) System.out.println("DataRequested " + new String(msg,0,n,StandardCharsets.UTF_8)); int status = process.waitFor();') | Set-Content $java
           .\gradlew.bat :mucommander-os-win:test --parallel --console=plain
       - uses: actions/upload-artifact@v6
         if: always()

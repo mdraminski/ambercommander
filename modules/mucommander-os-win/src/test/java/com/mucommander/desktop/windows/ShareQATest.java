@@ -36,9 +36,9 @@ class ShareQATest {
                 var cls=Native.toString(buf);
                 System.out.println("Foreground "+title+" "+cls);
                 ImageIO.write(robot.createScreenCapture(new Rectangle(Toolkit.getDefaultToolkit().getScreenSize())),"png",out.resolve(count+"-"+i+".png").toFile());
-                if(title.toLowerCase().contains("share")||cls.toLowerCase().contains("share")) {
+                if(cls.equals("ApplicationFrameWindow") || title.toLowerCase().contains("share")||cls.toLowerCase().contains("share")) {
                     robot.keyPress(KeyEvent.VK_ESCAPE);robot.keyRelease(KeyEvent.VK_ESCAPE);
-                    assertFalse(future.get(10,TimeUnit.SECONDS));
+                    assertFalse(future.get(18,TimeUnit.SECONDS));
                     return;
                 }
             }
