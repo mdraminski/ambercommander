@@ -172,7 +172,7 @@ public class MainMenuBar extends JMenuBar implements ActionListener, MenuListene
         MenuToolkit.addMenuItem(fileMenu, ActionManager.getActionInstance(ActionType.OpenInOtherPanel, mainFrame), menuItemMnemonicHelper);
         MenuToolkit.addMenuItem(fileMenu, ActionManager.getActionInstance(ActionType.OpenInBothPanels, mainFrame), menuItemMnemonicHelper);
         MenuToolkit.addMenuItem(fileMenu, ActionManager.getActionInstance(ActionType.RevealInDesktop, mainFrame), menuItemMnemonicHelper);
-        if (OsFamily.MAC_OS.isCurrent())
+        if (DesktopManager.supportsSharing())
             MenuToolkit.addMenuItem(fileMenu, ActionManager.getActionInstance(ActionType.Share, mainFrame), menuItemMnemonicHelper);
 
         fileMenu.add(new JSeparator());

@@ -574,6 +574,10 @@ public final class DesktopManager {
         return desktop.setWindowAppearance(appearanceName);
     }
 
+    public static boolean supportsSharing() {
+        return OsFamily.MAC_OS.isCurrent() || OsFamily.WINDOWS.isCurrent();
+    }
+
     public static CompletionStage<Boolean> shareFiles(Frame parent, List<File> files) {
         checkInit();
         return desktop.shareFiles(parent, files);

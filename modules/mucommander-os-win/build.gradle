@@ -39,3 +39,20 @@ test {
         events "passed", "skipped", "failed"
     }
 }
+
+// Compile the Windows share picker with the Windows SDK on the packaging host.
+if (System.getProperty('os.name').startsWith('Windows')) {
+    def shareDir = layout.buildDirectory.dir('native/share')
+    def target = (findProperty('arch') ?: System.getProperty('os.arch')) in ['aarch64', 'arm64'] ? 'arm64' : 'x64'
+    def share = tasks.register('compileWindowsShare', Exec) {
+        inputs.dir('src/main/native')
+        inputs.property('targetArch', target)
+        outputs.file(shareDir.map { it.file('AmberShare.exe') })
+        workingDir shareDir.get().asFile
+        doFirst { workingDir.mkdirs() }
+        commandLine 'cmd.exe', '/d', '/c', 'call', file('src/main/native/compile.cmd'), target
+    }
+    processResources {
+        from(share) { into 'com/mucommander/desktop/windows' }
+    }
+}

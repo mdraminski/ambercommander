@@ -38,7 +38,7 @@ import com.mucommander.commons.util.ui.helper.MenuToolkit;
 import com.mucommander.command.Command;
 import com.mucommander.command.CommandManager;
 import com.mucommander.command.CommandType;
-import com.mucommander.commons.runtime.OsFamily;
+import com.mucommander.core.desktop.DesktopManager;
 import com.mucommander.desktop.ActionType;
 import com.mucommander.ui.action.impl.*;
 import com.mucommander.ui.icon.IconManager;
@@ -182,7 +182,7 @@ public class ActionManager {
         registerAction(new RenameAction.Descriptor(),                       RenameAction::new);
         registerAction(new ReportBugAction.Descriptor(),                    ReportBugAction::new);
         registerAction(new RevealInDesktopAction.Descriptor(),              RevealInDesktopAction::new);
-        if (OsFamily.MAC_OS.isCurrent())
+        if (DesktopManager.supportsSharing())
             registerAction(new ShareAction.Descriptor(), ShareAction::new);
         registerAction(new ReverseSortOrderAction.Descriptor(),             ReverseSortOrderAction::new);
         registerAction(new ShowInEnclosingFolderAction.Descriptor(),        ShowInEnclosingFolderAction::new);
