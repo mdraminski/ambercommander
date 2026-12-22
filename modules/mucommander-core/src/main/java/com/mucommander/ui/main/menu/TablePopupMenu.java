@@ -23,7 +23,6 @@ import com.mucommander.commons.file.protocol.local.LocalFile;
 import com.mucommander.commons.file.protocol.search.SearchFile;
 import com.mucommander.commons.file.util.FileSet;
 import com.mucommander.core.desktop.DesktopManager;
-import com.mucommander.commons.runtime.OsFamily;
 import com.mucommander.desktop.ActionType;
 import com.mucommander.ui.dnd.ClipboardNotifier;
 import com.mucommander.ui.main.MainFrame;
@@ -124,7 +123,7 @@ public class TablePopupMenu extends MuActionsPopupMenu {
             addAction(ActionType.RevealInDesktop);
         }
 
-        if (OsFamily.MAC_OS.isCurrent() && clickedFile != null)
+        if (DesktopManager.supportsSharing() && clickedFile != null)
             addAction(ActionType.Share);
 
         // 'Rename' displayed if a single file was clicked

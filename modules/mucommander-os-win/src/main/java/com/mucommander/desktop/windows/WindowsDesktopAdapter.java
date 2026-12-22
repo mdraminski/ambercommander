@@ -20,6 +20,7 @@ package com.mucommander.desktop.windows;
 import java.awt.Frame;
 import java.io.File;
 import java.util.List;
+import java.util.concurrent.CompletionStage;
 
 import com.mucommander.commons.file.protocol.local.LocalFile;
 import com.mucommander.command.CommandException;
@@ -58,6 +59,11 @@ class WindowsDesktopAdapter extends DefaultDesktopAdapter {
 
             CommandManager.registerDefaultAssociation(CommandManager.EXE_OPENER_ALIAS, new RegexpFilenameFilter(EXE_REGEXP, false));
         } catch(CommandException e) {throw new DesktopInitialisationException(e);}
+    }
+
+    @Override
+    public CompletionStage<Boolean> shareFiles(Frame parent, List<File> files) {
+        return WindowsShare.show(files);
     }
 
     @Override

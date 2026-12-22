@@ -1,0 +1,38 @@
+name: Windows native Share QA
+on:
+  push:
+    branches: [test/share-windows-9f8b457]
+permissions:
+  contents: read
+jobs:
+  share:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-11-arm, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - name: Test native sharing
+        run: |
+          Get-ItemProperty 'Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\CommandStore\shell\Windows.ModernShare' -ErrorAction SilentlyContinue
+          Get-AppxPackage *ShellExperienceHost* | Select-Object Name,Version
+          .\gradlew.bat :mucommander-os-win:test --console=plain
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: share-${{ matrix.os }}
+          retention-days: 3
+          path: |
+            modules/mucommander-os-win/build/qa/
+            modules/mucommander-os-win/build/test-results/test/*.xml
