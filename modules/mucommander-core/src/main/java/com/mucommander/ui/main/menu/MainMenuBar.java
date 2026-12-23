@@ -369,6 +369,7 @@ public class MainMenuBar extends JMenuBar implements ActionListener, MenuListene
         MenuToolkit.addMenuItem(toolsMenu, ActionManager.getActionInstance(ActionType.Calculator, mainFrame), menuItemMnemonicHelper);
         toolsMenu.addSeparator();
         MenuToolkit.addMenuItem(toolsMenu, ActionManager.getActionInstance(ActionType.ShowFoldersSize, mainFrame), menuItemMnemonicHelper);
+        MenuToolkit.addMenuItem(toolsMenu, ActionManager.getActionInstance(ActionType.DiskUsageAnalyzer, mainFrame), menuItemMnemonicHelper);
         toolsMenu.addSeparator();
         MenuToolkit.addMenuItem(toolsMenu, ActionManager.getActionInstance(ActionType.CompareFiles, mainFrame), menuItemMnemonicHelper);
         MenuToolkit.addMenuItem(toolsMenu, ActionManager.getActionInstance(ActionType.CompareFolders, mainFrame), menuItemMnemonicHelper);

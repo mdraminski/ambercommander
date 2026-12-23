@@ -119,6 +119,17 @@ public class PropertiesDialog extends FocusDialog {
         usagePanel = analyzeFolder ? new FolderUsagePanel() : null;
         if (usagePanel != null) {
             sections.add(usagePanel);
+            if (PropertiesJob.localPath(singleFile) != null) {
+                JButton analyze = new JButton(Translator.get("DiskUsageAnalyzer.label"),
+                        IconManager.getSvgIcon(IconManager.ACTION_ICON_SET, "DiskUsageAnalyzer.svg", 16));
+                analyze.addActionListener(event -> {
+                    dispose();
+                    com.mucommander.ui.diskusage.DiskUsageDialog.open(mainFrame, singleFile);
+                });
+                JPanel actions = new JPanel(new FlowLayout(FlowLayout.TRAILING, 0, 0));
+                actions.add(analyze);
+                sections.add(actions);
+            }
         }
 
         content = new JScrollPane(sections);

@@ -153,6 +153,7 @@ public enum ActionType {
     ShowFilePopupMenu("ShowFilePopupMenu"),
     ShowFileProperties("ShowFileProperties"),
     ShowFoldersSize("ShowFoldersSize"),
+    DiskUsageAnalyzer("DiskUsageAnalyzer"),
     ShowInEnclosingFolder("ShowInEnclosingFolder"),
     ShowKeyboardShortcuts("ShowKeyboardShortcuts"),
     ShowParentFoldersQL("ShowParentFoldersQL"),
