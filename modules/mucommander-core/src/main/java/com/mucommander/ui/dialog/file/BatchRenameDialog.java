@@ -17,6 +17,8 @@
 
 package com.mucommander.ui.dialog.file;
 
+import com.mucommander.ui.dialog.AquaDialogControls;
+
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Container;
@@ -53,6 +55,9 @@ import javax.swing.event.DocumentListener;
 import javax.swing.event.TableModelEvent;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.TableColumn;
+import javax.swing.table.DefaultTableCellRenderer;
+import com.mucommander.ui.theme.ThemeAppearance;
+import com.mucommander.ui.theme.ThemeManager;
 import javax.swing.text.BadLocationException;
 
 import org.slf4j.Logger;
@@ -153,9 +158,49 @@ public class BatchRenameDialog extends FocusDialog implements ActionListener, Do
         Container content = getContentPane();
         content.setLayout(new BorderLayout());
         content.add(getPnlTop(), BorderLayout.NORTH);
-        content.add(new JScrollPane(getTblNames()), BorderLayout.CENTER);
+        JScrollPane preview = new JScrollPane(getTblNames());
+        content.add(preview, BorderLayout.CENTER);
         content.add(getPnlButtons(), BorderLayout.SOUTH);
         getRootPane().setDefaultButton(btnRename);
+        AquaDialogControls.installOn(content);
+        ThemeAppearance appearance = ThemeManager.getCurrentTheme().getAppearance();
+        if (appearance == ThemeAppearance.AMBER_DARK || appearance == ThemeAppearance.AMBER_LIGHT) {
+            stylePreview(preview, appearance == ThemeAppearance.AMBER_DARK);
+        }
+    }
+
+    private void stylePreview(JScrollPane preview, boolean dark) {
+        // Use explicit colors so Aqua cannot substitute its native white table surface.
+        Color surface = new Color(edtFileNameMask.getBackground().getRGB());
+        Color text = new Color(edtFileNameMask.getForeground().getRGB());
+        Color divider = new Color(dark ? 0x515862 : 0xC6CDD5);
+        tblNames.setBackground(surface);
+        tblNames.setForeground(text);
+        tblNames.setSelectionBackground(new Color(edtFileNameMask.getSelectionColor().getRGB()));
+        tblNames.setSelectionForeground(new Color(edtFileNameMask.getSelectedTextColor().getRGB()));
+        tblNames.setGridColor(divider);
+        tblNames.setRowHeight(Math.max(tblNames.getRowHeight(),
+                tblNames.getFontMetrics(tblNames.getFont()).getHeight() + 4));
+        preview.getViewport().setBackground(surface);
+        preview.setBorder(BorderFactory.createLineBorder(divider));
+        lblDuplicates.setForeground(new Color(dark ? 0xFF9188 : 0xAB2323));
+
+        // The native header painter ignores TableHeader.background on macOS.
+        var header = tblNames.getTableHeader();
+        header.setBackground(new Color(dark ? 0x393F47 : 0xE6EBF0));
+        header.setForeground(text);
+        header.setFont(header.getFont().deriveFont(java.awt.Font.BOLD));
+        var heading = new DefaultTableCellRenderer();
+        heading.setBackground(header.getBackground());
+        heading.setForeground(text);
+        header.setDefaultRenderer((table, value, selected, focused, row, column) -> {
+            heading.setText(value.toString());
+            heading.setFont(header.getFont());
+            heading.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(0, 0, 1, column + 1 < table.getColumnCount() ? 1 : 0, divider),
+                    BorderFactory.createEmptyBorder(4, 5, 4, 5)));
+            return heading;
+        });
     }
 
     /**

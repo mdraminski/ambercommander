@@ -17,6 +17,8 @@
 
 package com.mucommander.ui.dialog.file;
 
+import com.mucommander.ui.dialog.AquaDialogControls;
+
 import java.awt.Font;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -52,6 +54,7 @@ public class BatchRenameConfirmationDialog extends FocusDialog implements Action
         JButton cancelButton = new JButton(Translator.get("cancel"));
         mainPanel.add(DialogToolkit.createOKCancelPanel(btnRename, cancelButton, getRootPane(), this));
         getContentPane().add(mainPanel);
+        AquaDialogControls.installOn(mainPanel);
         setInitialFocusComponent(btnRename);
 
         // Call dispose() when dialog is closed

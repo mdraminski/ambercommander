@@ -20,6 +20,8 @@
 
 ### Fixed
 
+- **Batch Rename.** Improved preview table, column header and warning contrast in AmberDark and AmberLight. The macOS buttons now match other AmberDark dialogs.
+
 - **Folder Properties.** The dialog reserves room for file and folder counts and the full byte total while scanning, keeping controls visible as the numbers grow.
 
 - **Customize command bar.** Drag buttons with SVG icons between available actions and the preview. Reordering a button keeps its alternate action. A translucent preview and drop markers show where the button will go. Press Esc to cancel the drag. [Issue #2](https://github.com/mdraminski/ambercommander/issues/2)

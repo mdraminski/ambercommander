@@ -17,6 +17,8 @@
 
 package com.mucommander.ui.dialog.file;
 
+import com.mucommander.ui.dialog.AquaDialogControls;
+
 import java.awt.BorderLayout;
 import java.awt.Container;
 import java.awt.Dialog;
@@ -65,6 +67,7 @@ public class BatchRenameSelectRange extends FocusDialog implements ActionListene
         btnOK = new JButton(Translator.get("ok"));
         btnCancel = new JButton(Translator.get("cancel"));
         content.add(DialogToolkit.createOKCancelPanel(btnOK, btnCancel, getRootPane(), this), BorderLayout.SOUTH);
+        AquaDialogControls.installOn(content);
     }
 
 
