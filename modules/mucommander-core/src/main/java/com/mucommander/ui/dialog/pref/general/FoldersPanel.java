@@ -42,6 +42,10 @@ import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JFileChooser;
+import javax.swing.JFormattedTextField;
+import javax.swing.JSpinner;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
@@ -61,6 +65,8 @@ import com.mucommander.conf.MuConfigurations;
 import com.mucommander.conf.MuPreference;
 import com.mucommander.conf.MuPreferences;
 import com.mucommander.translator.Translator;
+import com.mucommander.job.impl.PropertiesJob;
+import com.mucommander.ui.dialog.InformationDialog;
 import com.mucommander.ui.dialog.pref.PreferencesDialog;
 import com.mucommander.ui.dialog.pref.PreferencesPanel;
 import com.mucommander.ui.dialog.pref.component.PrefCheckBox;
@@ -109,6 +115,7 @@ class FoldersPanel extends PreferencesPanel implements ItemListener, KeyListener
 
     // Timeout for quick searches
     private PrefSpinner quickSearchTimeoutSpinner;
+    private final PrefSpinner breakdownLimit;
 
     // Locale that is used to sort by filenames
     private PrefComboBox<String> localeComboBox;
@@ -329,6 +336,30 @@ class FoldersPanel extends PreferencesPanel implements ItemListener, KeyListener
         quickSearchPanel.add(quickSearchTimeoutSpinner);
         northPanel.add(quickSearchPanel);
 
+        JPanel breakdownPanel = new JPanel(new FlowLayout(FlowLayout.LEADING));
+        breakdownPanel.setBorder(BorderFactory.createTitledBorder(Translator.get("prefs_dialog.size_breakdown")));
+        breakdownLimit = new PrefSpinner(MuPreferences.MIN_SIZE_BREAKDOWN_LIMIT, MuPreferences.MAX_SIZE_BREAKDOWN_LIMIT,
+                1, PropertiesJob::configuredLimit) {
+            @Override
+            public boolean hasChanged() {
+                var field = ((JSpinner.DefaultEditor) getEditor()).getTextField();
+                return !field.getText().equals(Integer.toString(PropertiesJob.configuredLimit()));
+            }
+        };
+        var field = ((JSpinner.DefaultEditor) breakdownLimit.getEditor()).getTextField();
+        field.setColumns(3);
+        field.setFocusLostBehavior(JFormattedTextField.PERSIST);
+        field.getDocument().addDocumentListener(new DocumentListener() {
+            @Override public void insertUpdate(DocumentEvent e) { parent.componentChanged(breakdownLimit); }
+            @Override public void removeUpdate(DocumentEvent e) { parent.componentChanged(breakdownLimit); }
+            @Override public void changedUpdate(DocumentEvent e) {}
+        });
+        var label = new JLabel(Translator.get("prefs_dialog.size_breakdown_limit"));
+        label.setLabelFor(breakdownLimit);
+        breakdownPanel.add(label);
+        breakdownPanel.add(breakdownLimit);
+        northPanel.add(breakdownPanel);
+
         add(northPanel, BorderLayout.NORTH);
         
         lastFoldersRadioButton.addDialogListener(parent);
@@ -350,7 +381,29 @@ class FoldersPanel extends PreferencesPanel implements ItemListener, KeyListener
     /////////////////////////////////////
 
     @Override
+    protected boolean checkCommit() {
+        var field = ((JSpinner.DefaultEditor) breakdownLimit.getEditor()).getTextField();
+        try {
+            int value = Integer.parseInt(field.getText().strip());
+            if (value >= MuPreferences.MIN_SIZE_BREAKDOWN_LIMIT && value <= MuPreferences.MAX_SIZE_BREAKDOWN_LIMIT) {
+                breakdownLimit.setValue(value);
+                field.setValue(value);
+                return true;
+            }
+        } catch (NumberFormatException ignored) {
+            // Use the same warning for invalid text and out-of-range values.
+        }
+        InformationDialog.showWarningDialog(this, Translator.get("prefs_dialog.size_breakdown_invalid",
+                MuPreferences.MIN_SIZE_BREAKDOWN_LIMIT, MuPreferences.MAX_SIZE_BREAKDOWN_LIMIT));
+        field.requestFocusInWindow();
+        field.selectAll();
+        return false;
+    }
+
+    @Override
     protected void commit() {
+        if (breakdownLimit.hasChanged())
+            MuConfigurations.getPreferences().setVariable(MuPreference.SIZE_BREAKDOWN_LIMIT, (int) breakdownLimit.getValue());
         MuConfigurations.getPreferences().setVariable(MuPreference.STARTUP_FOLDERS, lastFoldersRadioButton.isSelected() ? MuPreferences.STARTUP_FOLDERS_LAST : MuPreferences.STARTUP_FOLDERS_CUSTOM);
         MuConfigurations.getPreferences().setVariable(MuPreference.LEFT_CUSTOM_FOLDER, leftCustomFolderTextField.getFilePath());
         MuConfigurations.getPreferences().setVariable(MuPreference.RIGHT_CUSTOM_FOLDER, rightCustomFolderTextField.getFilePath());

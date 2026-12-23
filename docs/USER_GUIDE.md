@@ -82,7 +82,7 @@ Both views support common image formats including JPEG, PNG, GIF, BMP, WBMP, TIF
 ### Folder sizes and properties
 
 - **Tools → Calc folder sizes** fills the **Size** column for folders in the active panel. Each panel has a separate blue status bar showing completed folders out of the total. Click it (or its entry under **Background tasks**) and choose **Stop** to keep completed sizes and discard the unfinished scan. Run the command again to calculate the remaining sizes. Configure the optional size colors under **Preferences → Folders**. That tab also includes **Filename Sorting**, where **System Default** shows the locale used for sorting.
-- Open **File → Properties** for a file or folder to see its size and available permission details. For a folder, **Size Breakdown** shows which entries use the most space. Permission information depends on the platform and filesystem.
+- Open **File → Properties** for a file or folder to see its size and available permission details. For a folder, **Size Breakdown** lists the 7 largest files and subfolders by default. Change the limit (1–50) in **Preferences → Folders → Size breakdown**. Click **Apply** or **OK**, then reopen Properties. The extra **Other items** row combines the remaining entries. Permission information depends on the platform and filesystem.
 
 ## Use the terminal and file tools
 

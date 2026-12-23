@@ -37,7 +37,7 @@ public class PropertiesInspectionTest {
             }
 
             var result = PropertiesJob.scan(List.of(FileFactory.getFile(root.toString())),
-                    true, () -> false, update -> {});
+                    true, 5, () -> false, update -> {});
             assertEquals(result.bytes, 165);
             assertEquals(result.files, 7);
             assertEquals(result.folders, 1);
@@ -51,6 +51,30 @@ public class PropertiesInspectionTest {
                 for (Path path : paths.sorted(Comparator.reverseOrder()).collect(Collectors.toList())) {
                     Files.delete(path);
                 }
+            }
+        }
+    }
+
+    @Test
+    public void breakdownLimitOnlyChangesDisplayedEntries() throws IOException {
+        Path root = Files.createTempDirectory("amber-breakdown");
+        try {
+            for (int i = 1; i <= 52; i++)
+                Files.write(root.resolve("file-" + i), new byte[i]);
+            var selection = List.of(FileFactory.getFile(root.toString()));
+            assertEquals(PropertiesJob.scan(selection, true, () -> false, update -> {}).largest.size(), 7);
+            for (int limit : new int[]{1, 7, 50}) {
+                var result = PropertiesJob.scan(selection, true, limit, () -> false, update -> {});
+                assertEquals(result.entries, 52);
+                assertEquals(result.bytes, 1378);
+                assertEquals(result.largest.size(), limit);
+                for (int i = 0; i < limit; i++)
+                    assertEquals(result.largest.get(i).name, "file-" + (52 - i));
+            }
+        } finally {
+            try (var paths = Files.walk(root)) {
+                for (Path path : paths.sorted(Comparator.reverseOrder()).collect(Collectors.toList()))
+                    Files.delete(path);
             }
         }
     }

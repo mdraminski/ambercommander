@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Size Breakdown in Properties.** Choose how many of the largest files and subfolders to show under **Preferences → Folders → Size breakdown**. The default is 7, with a range of 1–50. The remaining items share an extra **Other items** row.
 - **Calc folder sizes.** Each panel has its own blue progress bar before the JVM indicator. Hover for a summary or click for details, including the folder count, calculated size, elapsed time and current folder. Long folder names are shortened in the tooltip and can span two lines in the menu. Choose **Stop** to cancel that panel’s scan and keep completed results. Refreshing the folder discards partial results.
 - **Open With on macOS, Windows and Linux.** The File menu and file context menu now list compatible applications for local files, with the default first when available. Choose **Other…** to open a file with another application without changing the default. macOS no longer requires `duti`. The submenu refreshes as soon as the list is ready. Application icons are reused during the session, while file associations are checked each time. [Issue #1](https://github.com/mdraminski/ambercommander/issues/1)
 - **Share… on macOS and Windows.** Open the system share picker from the File menu or the context menu for one or more local files in list or Thumbnails view. [Issue #3](https://github.com/mdraminski/ambercommander/issues/3)

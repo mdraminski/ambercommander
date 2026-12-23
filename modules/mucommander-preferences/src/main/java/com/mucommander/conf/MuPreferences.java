@@ -69,6 +69,12 @@ public class MuPreferences implements MuPreferencesAPI {
 
     public static final String COLOR_DIRECTORY_SIZES = "color_directory_sizes";
     public static final boolean DEFAULT_COLOR_DIRECTORY_SIZES = true;
+
+    public static final String SIZE_BREAKDOWN_LIMIT = "properties.size_breakdown_limit";
+    public static final int DEFAULT_SIZE_BREAKDOWN_LIMIT = 7;
+    public static final int MIN_SIZE_BREAKDOWN_LIMIT = 1;
+    public static final int MAX_SIZE_BREAKDOWN_LIMIT = 50;
+
     /** Whether or not to ask the user for confirmation before quitting muCommander. */
     public static final String  CONFIRM_ON_QUIT                   = "quit_confirmation";
     /** Default quitting behavior. */

@@ -27,6 +27,7 @@ import com.mucommander.commons.util.ui.dialog.FocusDialog;
 import com.mucommander.ui.dialog.AquaDialogControls;
 import com.mucommander.commons.util.ui.layout.XAlignedComponentPanel;
 import com.mucommander.commons.util.ui.layout.YBoxPanel;
+import com.mucommander.commons.util.ui.helper.ScreenServices;
 import com.mucommander.core.desktop.DesktopManager;
 import com.mucommander.desktop.ActionType;
 import com.mucommander.job.impl.PropertiesJob;
@@ -64,6 +65,7 @@ public class PropertiesDialog extends FocusDialog {
     private final SpinningDial dial = new SpinningDial();
     private final JButton okCancelButton = new JButton(Translator.get("cancel"));
     private final FolderUsagePanel usagePanel;
+    private final JScrollPane content;
     private final FilePermissionsPanel permissionsPanel;
     private final SwingWorker<PropertiesJob.Summary, PropertiesJob.Summary> scan;
 
@@ -119,7 +121,8 @@ public class PropertiesDialog extends FocusDialog {
             sections.add(usagePanel);
         }
 
-        JScrollPane content = new JScrollPane(sections);
+        content = new JScrollPane(sections);
+        content.getVerticalScrollBar().setUnitIncrement(sizeLabel.getFontMetrics(sizeLabel.getFont()).getHeight());
         content.setBorder(BorderFactory.createEmptyBorder());
         getContentPane().add(content, BorderLayout.CENTER);
         getContentPane().add(DialogToolkit.createOKPanel(okCancelButton, getRootPane(),
@@ -128,10 +131,11 @@ public class PropertiesDialog extends FocusDialog {
         setInitialFocusComponent(okCancelButton);
         constrainToUsableScreen();
 
+        int displayLimit = PropertiesJob.configuredLimit();
         scan = new SwingWorker<PropertiesJob.Summary, PropertiesJob.Summary>() {
             @Override
             protected PropertiesJob.Summary doInBackground() {
-                return PropertiesJob.scan(selection, analyzeFolder, this::isCancelled, summary -> publish(summary));
+                return PropertiesJob.scan(selection, analyzeFolder, displayLimit, this::isCancelled, summary -> publish(summary));
             }
 
             @Override
@@ -190,6 +194,16 @@ public class PropertiesDialog extends FocusDialog {
                 SizeFormat.DIGITS_MEDIUM | SizeFormat.UNIT_LONG | SizeFormat.INCLUDE_SPACE)
                 + " (" + SizeFormat.format(summary.bytes,
                 SizeFormat.DIGITS_FULL | SizeFormat.UNIT_LONG | SizeFormat.INCLUDE_SPACE) + ")");
+    }
+
+    @Override
+    public void pack() {
+        // Reserve scrollbar width before packing. macOS can defer the constrained resize.
+        var screen = ScreenServices.getUsableScreenBounds(isShowing() ? this : getOwner());
+        boolean tall = getPreferredSize().height > screen.height;
+        content.setVerticalScrollBarPolicy(tall ? JScrollPane.VERTICAL_SCROLLBAR_ALWAYS
+                : JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+        super.pack();
     }
 
     private void resizeToSections() {

@@ -23,6 +23,9 @@ package com.mucommander.job.impl;
 import com.mucommander.commons.file.AbstractFile;
 import com.mucommander.commons.file.protocol.local.LocalFile;
 import com.mucommander.commons.file.protocol.local.UNCFile;
+import com.mucommander.conf.MuConfigurations;
+import com.mucommander.conf.MuPreference;
+import com.mucommander.conf.MuPreferences;
 import com.mucommander.core.LocalFileTreeScanner;
 
 import java.io.File;
@@ -72,7 +75,7 @@ public final class PropertiesJob {
         }
     }
 
-    private static final int DISPLAY_LIMIT = 5;
+    private final int displayLimit;
     private static final Comparator<Entry> BY_SIZE = Comparator.comparingLong((Entry entry) -> entry.bytes)
             .thenComparing(entry -> entry.name, Comparator.reverseOrder());
     private static final long REFRESH_INTERVAL = TimeUnit.MILLISECONDS.toNanos(300);
@@ -87,14 +90,29 @@ public final class PropertiesJob {
     private long entries;
     private long lastRefresh = System.nanoTime();
 
-    private PropertiesJob(BooleanSupplier cancelled, Consumer<Summary> progress) {
+    private PropertiesJob(int displayLimit, BooleanSupplier cancelled, Consumer<Summary> progress) {
+        if (displayLimit < MuPreferences.MIN_SIZE_BREAKDOWN_LIMIT || displayLimit > MuPreferences.MAX_SIZE_BREAKDOWN_LIMIT)
+            throw new IllegalArgumentException("Invalid size breakdown limit: " + displayLimit);
+        this.displayLimit = displayLimit;
         this.cancelled = cancelled;
         this.progress = progress;
     }
 
+    public static int configuredLimit() {
+        int value = MuConfigurations.getPreferences().getVariable(MuPreference.SIZE_BREAKDOWN_LIMIT,
+                MuPreferences.DEFAULT_SIZE_BREAKDOWN_LIMIT);
+        return value >= MuPreferences.MIN_SIZE_BREAKDOWN_LIMIT && value <= MuPreferences.MAX_SIZE_BREAKDOWN_LIMIT
+                ? value : MuPreferences.DEFAULT_SIZE_BREAKDOWN_LIMIT;
+    }
+
     public static Summary scan(List<AbstractFile> selection, boolean analyzeFolder,
                                BooleanSupplier cancelled, Consumer<Summary> progress) {
-        PropertiesJob job = new PropertiesJob(cancelled, progress);
+        return scan(selection, analyzeFolder, configuredLimit(), cancelled, progress);
+    }
+
+    public static Summary scan(List<AbstractFile> selection, boolean analyzeFolder, int displayLimit,
+                               BooleanSupplier cancelled, Consumer<Summary> progress) {
+        PropertiesJob job = new PropertiesJob(displayLimit, cancelled, progress);
         if (analyzeFolder && !cancelled.getAsBoolean()) {
             job.scanContents(selection.get(0));
         } else {
@@ -214,7 +232,7 @@ public final class PropertiesJob {
     private void addUsageEntry(String name, long size) {
         entries++;
         Entry entry = new Entry(name, size);
-        if (largest.size() < DISPLAY_LIMIT) {
+        if (largest.size() < displayLimit) {
             largest.add(entry);
         } else if (BY_SIZE.compare(entry, largest.element()) > 0) {
             largest.remove();
