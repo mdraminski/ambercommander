@@ -149,6 +149,8 @@ public class FileDragSourceListener implements DragGestureListener, DragSourceLi
             draggedFiles = new FileSet(folderPanel.getCurrentFolder(), selectedFile);
         }
 
+        fileTable.cancelClickGesture();
+
         // Set initial DnDContext information
         DnDContext.setDraggedFiles(draggedFiles);
         DnDContext.setDragGestureModifiersEx(event.getTriggerEvent().getModifiersEx());

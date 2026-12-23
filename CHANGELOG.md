@@ -15,6 +15,10 @@
 - **Check for Updates.** When a new release is available, the dialog shows both the available version and the version you are running.
 - **Copyright, licensing and metadata.** Updated source file headers, the About dialog and package metadata to distinguish AmberCommander contributions from upstream code and restore original author credits. The application and distribution packages now use the same `LICENSE` file.
 
+### Fixed
+
+- **Double-clicking files and folders.** Slight pointer movement during a double-click no longer prevents opening an item in either panel, in list or Thumbnails view. Starting a drag cancels the pending double-click.
+
 ## 0.4.1
 
 ### Fixed

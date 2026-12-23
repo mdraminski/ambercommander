@@ -159,9 +159,6 @@ public class FileTable extends JTable implements FileTableModel.SizeView, MouseL
     /** Timestamp of last row selection change */
     private long selectionChangedTimestamp;
 
-    /** Timestamp of last double click */
-    private long lastDoubleClickTimestamp;
-
     /** Is automatic columns sizing enabled ? */
     private boolean autoSizeColumnsEnabled;
 
@@ -183,14 +180,10 @@ public class FileTable extends JTable implements FileTableModel.SizeView, MouseL
     /** Delay in ms after which filename editor can be triggered when current row's filename cell is clicked */
     private final static int EDIT_NAME_CLICK_DELAY = 500;
 
-    /** Timestamp of last double click - workaround for MouseEvent.getClickCount() */
-    private long doubleClickTime;
-
-    /** Counts the number of clicks within the double-click interval */
-    private int doubleClickCounter = 1;
-
-    /** Interval to wait for the double-click */
-    private static int DOUBLE_CLICK_INTERVAL = DesktopManager.getMultiClickInterval();
+    private static final int DOUBLE_CLICK_INTERVAL = DesktopManager.getMultiClickInterval();
+    private final FileClickTracker clicks = new FileClickTracker(DOUBLE_CLICK_INTERVAL,
+            java.awt.dnd.DragSource.getDragThreshold());
+    private javax.swing.Timer pendingEdit;
 
     /** Wrapper of presentation adjustments for the file-table */
     private FileTableWrapperForDisplay scrollpaneWrapper;
@@ -391,6 +384,7 @@ public class FileTable extends JTable implements FileTableModel.SizeView, MouseL
     }
 
     private void updateThumbnailView(boolean visible) {
+        cancelClickGesture();
         if (visible && thumbnails == null) {
             thumbnails = new ThumbnailGrid(this, thumbnailSize);
             thumbnailControls = new JPanel(new BorderLayout(8, 0));
@@ -580,6 +574,7 @@ public class FileTable extends JTable implements FileTableModel.SizeView, MouseL
      * Note: this is not FocusListener implementation method
      */
     private void focusLost() {
+        cancelClickGesture();
     	overlayTable.getOverlayComponents()[0].setEnabled(false);
         // Repaints the table to reflect the new focused state
         overlayTable.repaint();
@@ -1573,7 +1568,7 @@ public class FileTable extends JTable implements FileTableModel.SizeView, MouseL
 
     void focusFromEmptyArea() {
         if (!mainFrame.getNoEventsMode()) {
-            doubleClickTime = 0;
+            cancelClickGesture();
             requestFocusInWindow();
         }
     }
@@ -1586,10 +1581,14 @@ public class FileTable extends JTable implements FileTableModel.SizeView, MouseL
     protected void processMouseEvent(MouseEvent event) {
         // The native popup may already be gone by MOUSE_CLICKED. Remember the
         // press so a dismissal cannot also start delayed rename or open a file.
-        if (event.getID() == MouseEvent.MOUSE_PRESSED)
+        if (event.getID() == MouseEvent.MOUSE_PRESSED) {
             dismissingPopup = nativePopupVisible;
+            if (pendingEdit != null) pendingEdit.stop();
+            if (dismissingPopup || mainFrame.getNoEventsMode() || !DesktopManager.isLeftMouseButton(event))
+                cancelClickGesture();
+        }
         if (event.getID() == MouseEvent.MOUSE_CLICKED && dismissingPopup) {
-            doubleClickTime = 0;
+            cancelClickGesture();
             return;
         }
 
@@ -1604,7 +1603,31 @@ public class FileTable extends JTable implements FileTableModel.SizeView, MouseL
             return;
         }
 
+        if (type == MouseEvent.MOUSE_PRESSED && !dismissingPopup && !mainFrame.getNoEventsMode()
+                && DesktopManager.isLeftMouseButton(event)) {
+            int row = rowAtPoint(event.getPoint());
+            clicks.press(tableModel.getCachedFileAtRow(row), event.getPoint(), event.getWhen());
+        }
+
         super.processMouseEvent(event);
+
+        // AWT can omit MOUSE_CLICKED after even a one-point drag. Wait for Swing
+        // to finish selection on release before evaluating the second gesture.
+        if (type == MouseEvent.MOUSE_RELEASED && event.getButton() == MouseEvent.BUTTON1) {
+            int row = rowAtPoint(event.getPoint());
+            if (dismissingPopup || mainFrame.getNoEventsMode() || row < 0 || row != currentRow
+                    || isEditing() || mainFrame.getActivePanel() != folderPanel) {
+                cancelClickGesture();
+            } else if (clicks.release(tableModel.getCachedFileAtRow(row), event.getPoint())) {
+                ActionManager.performAction(event.isShiftDown() ? ActionType.OpenNatively : ActionType.Open, mainFrame);
+            }
+        }
+    }
+
+    /** Also called when the native drag recognizer takes over the gesture. */
+    public void cancelClickGesture() {
+        clicks.reset();
+        if (pendingEdit != null) pendingEdit.stop();
     }
 
     ///////////////////////////
@@ -1612,98 +1635,36 @@ public class FileTable extends JTable implements FileTableModel.SizeView, MouseL
     ///////////////////////////
 
     public void mouseClicked(MouseEvent e) {
-        // Discard mouse events while in 'no events mode'
-        if (mainFrame.getNoEventsMode())
-            return;
+        // Only a completed single click on an already focused label can start editing.
+        if (e.getSource() != this || thumbnailsVisible || mainFrame.getNoEventsMode()
+                || !DesktopManager.isLeftMouseButton(e) || !hasFocus()
+                || e.getWhen() - focusGainedTime <= 100
+                || e.getWhen() - selectionChangedTimestamp <= EDIT_NAME_CLICK_DELAY) return;
 
-        Object source = e.getSource();
+        int row = rowAtPoint(e.getPoint());
+        int viewColumn = columnAtPoint(e.getPoint());
+        if (row < 0 || viewColumn < 0 || row != currentRow || isParentFolderSelected()) return;
+        AbstractFile entry = tableModel.getCachedFileAtRow(row);
+        if (!clicks.pending(entry)) return;
+        Column column = Column.valueOf(convertColumnIndexToModel(viewColumn));
+        if (column != Column.NAME && column != Column.DATE && column != Column.PERMISSIONS) return;
+        FontMetrics fm = getFontMetrics(FileTableCellRenderer.getCellFont());
+        int labelWidth = fm.stringWidth((String) tableModel.getValueAt(row, column.ordinal()));
+        int offset = e.getX() - getTableHeader().getHeaderRect(viewColumn).x - CellLabel.CELL_BORDER_WIDTH;
+        if (offset < 0 || offset > labelWidth) return;
 
-        // Under Linux with GNOME and KDE, Java does not honour the  multi/double-click speed preferences
-        // (see http://bugs.sun.com/bugdatabase/view_bug.do?bug_id=5076635) and defaults to a 200ms double-click
-        // interval, which for most people is too low. Therefore, we cannot rely on MouseEvent#getClickCount() and
-        // MouseEvent#getMultiClickInterval() to always work properly and have to detect double-clicks using the
-        // proper system multi-click interval returned by DefaultManager#getMultiClickInterval().
-        if ((System.currentTimeMillis() - doubleClickTime) < DOUBLE_CLICK_INTERVAL && selectionChangedTimestamp < doubleClickTime) {
-            if (doubleClickCounter == 1) {
-                doubleClickCounter = 2; // increase only once
-                e.consume(); // and make sure this event is not sent anywhere else
-            }
-        }
-        else {
-            /* reset the counter for the double click count */
-            doubleClickTime = System.currentTimeMillis();
-            doubleClickCounter = 1;
-        }
-
-        // If one of the table cells was left clicked...
-        if (source == this && DesktopManager.isLeftMouseButton(e)) {
-            if (thumbnailsVisible) {
-                if (doubleClickCounter == 2 && rowAtPoint(e.getPoint()) >= 0) {
-                    lastDoubleClickTimestamp = System.currentTimeMillis();
-                    ActionManager.performAction(e.isShiftDown() ? ActionType.OpenNatively : ActionType.Open, mainFrame);
-                }
-                return;
-            }
-            // Clicking on the selected row's ... :
-            // - 'name' label triggers the filename editor
-            // - 'date' label triggers the change date dialog
-            // - 'permissions' label triggers the change permissions dialog, only if permissions can be changed
-            // Timestamp check is used to make sure that this mouse click did not trigger current row selection
-            if ((doubleClickCounter == 1) && (System.currentTimeMillis() - selectionChangedTimestamp) > EDIT_NAME_CLICK_DELAY) {
-                int clickX = e.getX();
-                Point p = new Point(clickX, e.getY());
-                final int row = rowAtPoint(p);
-                final int viewColumn = columnAtPoint(p);
-                final Column column = Column.valueOf(convertColumnIndexToModel(viewColumn));
-                // Test if the clicked row is current row, if column is name column, and if current row is not '..' file
-                if (row == currentRow && !isParentFolderSelected() && (column == Column.NAME || column == Column.DATE || column == Column.PERMISSIONS)) {
-                    // Test if clicked point is inside the label and abort if not
-                    FontMetrics fm = getFontMetrics(FileTableCellRenderer.getCellFont());
-                    int labelWidth = fm.stringWidth((String) tableModel.getValueAt(row, column.ordinal()));
-                    int columnX = (int) getTableHeader().getHeaderRect(viewColumn).getX();
-                    if (clickX<columnX+CellLabel.CELL_BORDER_WIDTH || clickX>columnX+labelWidth+CellLabel.CELL_BORDER_WIDTH)
-                        return;
-
-                    // The following test ensures that this mouse click is not the one that gave the focus to this table.
-                    // Not checking for this would cause a single click on the inactive table's current row to trigger
-                    // the filename/date/permission editor
-                    if (hasFocus() && System.currentTimeMillis() - focusGainedTime > 100) {
-                        // Create a new thread and sleep long enough to ensure that this click was not the first of a double click
-                        new Thread() {
-                            @Override
-                            public void run() {
-                                try { sleep(800); }
-                                catch (InterruptedException e) {}
-
-                                // Do not execute this block (cancel editing) if:
-                                // - a double click was made in the last second
-                                // - current row changed
-                                // - isEditing() is true which could happen if multiple clicks were made
-                                if ((System.currentTimeMillis() - lastDoubleClickTimestamp) > 1000 && row == currentRow) {
-                                    if (column == Column.NAME) {
-                                        if(!isEditing())
-                                            editCurrentFilename();
-                                    }
-                                    else if(column == Column.DATE) {
-                                        ActionManager.performAction(ActionType.ChangeDate, mainFrame);
-                                    }
-                                    else if(column == Column.PERMISSIONS) {
-                                        if(getSelectedFile().getChangeablePermissions().getIntValue()!=0)
-                                            ActionManager.performAction(ActionType.ChangePermissions, mainFrame);
-                                    }
-                                }
-                            }
-                        }.start();
-                    }
-                }
-            }
-            // Double-clicking on a row opens the file/folder
-            else if (doubleClickCounter == 2) { // Note: user can double-click multiple times
-                this.lastDoubleClickTimestamp = System.currentTimeMillis();
-                ActionManager.performAction(e.isShiftDown()?ActionType.OpenNatively:ActionType.Open, mainFrame);
-            }
-
-        }
+        pendingEdit = new javax.swing.Timer(Math.max(800, DOUBLE_CLICK_INTERVAL + 1), event -> {
+            pendingEdit = null;
+            if (!clicks.pending(entry) || row != currentRow || tableModel.getCachedFileAtRow(row) != entry
+                    || !hasFocus() || isEditing() || mainFrame.getNoEventsMode()) return;
+            clicks.reset();
+            if (column == Column.NAME) editCurrentFilename();
+            else if (column == Column.DATE) ActionManager.performAction(ActionType.ChangeDate, mainFrame);
+            else if (getSelectedFile().getChangeablePermissions().getIntValue() != 0)
+                ActionManager.performAction(ActionType.ChangePermissions, mainFrame);
+        });
+        pendingEdit.setRepeats(false);
+        pendingEdit.start();
     }
 
     public void mouseEntered(MouseEvent e) {
@@ -1785,6 +1746,7 @@ public class FileTable extends JTable implements FileTableModel.SizeView, MouseL
     /////////////////////////////////
 
     public void mouseDragged(MouseEvent e) {
+        clicks.drag(e.getPoint());
         // Discard mouse motion events while in 'no events mode'
         if(mainFrame.getNoEventsMode())
             return;
