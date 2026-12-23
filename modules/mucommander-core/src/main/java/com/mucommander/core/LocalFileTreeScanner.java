@@ -33,6 +33,7 @@ public abstract class LocalFileTreeScanner extends SimpleFileVisitor<Path> {
         if (cancelled.getAsBoolean()) {
             return FileVisitResult.TERMINATE;
         }
+        entryAttributes(attributes);
         directoryStarted(directory);
         return FileVisitResult.CONTINUE;
     }
@@ -42,9 +43,19 @@ public abstract class LocalFileTreeScanner extends SimpleFileVisitor<Path> {
         if (cancelled.getAsBoolean()) {
             return FileVisitResult.TERMINATE;
         }
+        entryAttributes(attributes);
         // Links, pipes, sockets, and device nodes contribute no regular file bytes.
-        fileVisited(file, attributes.isRegularFile() ? attributes.size() : 0);
+        if (attributes.isRegularFile()) regularFileVisited(file, attributes.size());
+        else fileVisited(file, 0);
         return FileVisitResult.CONTINUE;
+    }
+
+    /** Metadata already read by walkFileTree, before the corresponding directory or file callback. */
+    protected void entryAttributes(BasicFileAttributes attributes) {
+    }
+
+    protected void regularFileVisited(Path file, long bytes) throws IOException {
+        fileVisited(file, bytes);
     }
 
     @Override

@@ -30,6 +30,7 @@ import java.awt.event.ItemListener;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JPanel;
+import javax.swing.JLabel;
 
 import com.mucommander.commons.file.AbstractFile;
 import com.mucommander.commons.file.protocol.search.SearchFile;
@@ -39,7 +40,9 @@ import com.mucommander.commons.util.ui.layout.YBoxPanel;
 import com.mucommander.core.desktop.DesktopManager;
 import com.mucommander.desktop.AbstractTrash;
 import com.mucommander.desktop.ActionType;
+import com.mucommander.job.FileJobListener;
 import com.mucommander.job.impl.DeleteJob;
+import java.util.function.BooleanSupplier;
 import com.mucommander.translator.Translator;
 import com.mucommander.ui.action.ActionManager;
 import com.mucommander.ui.action.ActionProperties;
@@ -74,10 +77,21 @@ public class DeleteDialog extends JobDialog implements ItemListener, ActionListe
     private final static Dimension MINIMUM_DIALOG_DIMENSION = new Dimension(360,0);
 
 
+    private final BooleanSupplier validateTarget;
+    private final FileJobListener listener;
+
     public DeleteDialog(MainFrame mainFrame, FileSet files, boolean deletePermanently) {
+        this(mainFrame, files, deletePermanently, () -> true, null);
+    }
+
+    public DeleteDialog(MainFrame mainFrame, FileSet files, boolean deletePermanently,
+                        BooleanSupplier validateTarget, FileJobListener listener) {
+
         super(mainFrame, ActionProperties.getActionLabel(ActionType.Delete), files);
 
         this.mainFrame = mainFrame;
+        this.validateTarget = validateTarget;
+        this.listener = listener;
 
         YBoxPanel mainPanel = new YBoxPanel();
 
@@ -99,6 +113,14 @@ public class DeleteDialog extends JobDialog implements ItemListener, ActionListe
 
         informationPane = new InformationPane();
         mainPanel.add(informationPane);
+        // A chart segment can represent a nested item outside the visible file panel.
+        if (listener != null && files.size() == 1) {
+            JLabel target = new JLabel();
+            target.putClientProperty("html.disable", Boolean.TRUE);
+            target.setText(files.get(0).getName());
+            target.setToolTipText(files.get(0).getAbsolutePath());
+            mainPanel.add(target);
+        }
         mainPanel.addSpace(10);
 
         JPanel fileDetailsPanel = createFileDetailsPanel();
@@ -119,7 +141,7 @@ public class DeleteDialog extends JobDialog implements ItemListener, ActionListe
         AquaDialogControls.installOn(getContentPane());
 
         // Give initial keyboard focus to the 'Delete' button
-        setInitialFocusComponent(deleteButton);
+        setInitialFocusComponent(listener == null ? deleteButton : cancelButton);
 
         // Call dispose() when dialog is closed
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
@@ -162,10 +184,11 @@ public class DeleteDialog extends JobDialog implements ItemListener, ActionListe
         // Start by disposing this dialog
         dispose();
 
-        if(e.getSource()==deleteButton) {
+        if (e.getSource() == deleteButton && validateTarget.getAsBoolean()) {
             // Starts deleting files
             ProgressDialog progressDialog = new ProgressDialog(mainFrame, Translator.get("delete_dialog.deleting"));
             DeleteJob deleteJob = new DeleteJob(progressDialog, mainFrame, files, moveToTrash);
+            if (listener != null) deleteJob.addFileJobListener(listener);
             progressDialog.start(deleteJob);
         }
     }

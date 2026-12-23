@@ -30,6 +30,11 @@ import com.mucommander.ui.dnd.ClipboardNotifier;
 import com.mucommander.ui.main.MainFrame;
 import com.mucommander.ui.popup.MuActionsPopupMenu;
 
+import com.mucommander.job.impl.PropertiesJob;
+import com.mucommander.translator.Translator;
+import com.mucommander.ui.diskusage.DiskUsageDialog;
+import com.mucommander.ui.icon.IconManager;
+import javax.swing.JMenuItem;
 import javax.swing.JSeparator;
 
 /**
@@ -138,6 +143,13 @@ public class TablePopupMenu extends MuActionsPopupMenu {
             add(new JSeparator());
 
             addAction(ActionType.ShowFileProperties);
+            // The Tools action targets the panel itself. Keep this menu bound to the clicked row.
+            if (PropertiesJob.localPath(clickedFile) != null && clickedFile.isDirectory() && !clickedFile.isSymlink()) {
+                JMenuItem analyze = new JMenuItem(Translator.get("DiskUsageAnalyzer.label") + "…",
+                        IconManager.getSvgIcon(IconManager.ACTION_ICON_SET, "DiskUsageAnalyzer.svg", 16));
+                analyze.addActionListener(event -> DiskUsageDialog.open(mainFrame, clickedFile));
+                add(analyze);
+            }
             addAction(ActionType.ChangePermissions);
             addAction(ActionType.ChangeDate);
         }
