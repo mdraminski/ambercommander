@@ -89,6 +89,9 @@ public class PropertiesDialog extends FocusDialog {
         XAlignedComponentPanel fields = new XAlignedComponentPanel(10);
         if (singleFile == null || analyzeFolder) {
             counterLabel.setText(Translator.get("properties_dialog.calculating"));
+            // Measure localized scan values at the current UI scale before the first pack.
+            reserveWidth(counterLabel, formatCounts(8_888_888, 888_888));
+            reserveWidth(sizeLabel, formatSize(888_888_888_888_888L));
             fields.addRow(Translator.get("properties_dialog.contents") + ":", counterLabel, 6);
         }
         fields.addRow(Translator.get("location") + ":", new FileLabel(files.getBaseFolder(), true), 6);
@@ -153,6 +156,11 @@ public class PropertiesDialog extends FocusDialog {
             protected void process(List<PropertiesJob.Summary> snapshots) {
                 if (!isCancelled()) {
                     updateLabels(snapshots.get(snapshots.size() - 1));
+                    // Grow only when a value outgrows its reservation, not every 300 ms.
+                    boolean grew = reserveWidth(counterLabel, counterLabel.getText());
+                    if (reserveWidth(sizeLabel, sizeLabel.getText()) || grew) {
+                        resizeToSections();
+                    }
                 }
             }
 
@@ -161,6 +169,8 @@ public class PropertiesDialog extends FocusDialog {
                 if (isCancelled()) {
                     return;
                 }
+                counterLabel.setPreferredSize(null);
+                sizeLabel.setPreferredSize(null);
                 try {
                     PropertiesJob.Summary result = get();
                     updateLabels(result);
@@ -197,14 +207,31 @@ public class PropertiesDialog extends FocusDialog {
         return IconManager.getSvgIcon(IconManager.COMMON_ICON_SET, "many_files.svg", ICON_DIMENSION.width);
     }
 
+    private static boolean reserveWidth(JLabel label, String sample) {
+        Dimension size = label.getPreferredSize();
+        int width = label.getFontMetrics(label.getFont()).stringWidth(sample)
+                + label.getInsets().left + label.getInsets().right;
+        if (width <= size.width) {
+            return false;
+        }
+        label.setPreferredSize(new Dimension(width, size.height));
+        return true;
+    }
+
+    private static String formatCounts(long files, long folders) {
+        String count = Translator.get("nb_files", Long.toString(files));
+        return folders == 0 ? count : count + ", " + Translator.get("nb_folders", Long.toString(folders));
+    }
+
+    private static String formatSize(long bytes) {
+        return SizeFormat.format(bytes, SizeFormat.DIGITS_MEDIUM | SizeFormat.UNIT_LONG | SizeFormat.INCLUDE_SPACE)
+                + " (" + SizeFormat.format(bytes, SizeFormat.DIGITS_FULL | SizeFormat.UNIT_LONG | SizeFormat.INCLUDE_SPACE)
+                + ")";
+    }
+
     private void updateLabels(PropertiesJob.Summary summary) {
-        String files = Translator.get("nb_files", Long.toString(summary.files));
-        String folders = Translator.get("nb_folders", Long.toString(summary.folders));
-        counterLabel.setText(summary.folders == 0 ? files : files + ", " + folders);
-        sizeLabel.setText(SizeFormat.format(summary.bytes,
-                SizeFormat.DIGITS_MEDIUM | SizeFormat.UNIT_LONG | SizeFormat.INCLUDE_SPACE)
-                + " (" + SizeFormat.format(summary.bytes,
-                SizeFormat.DIGITS_FULL | SizeFormat.UNIT_LONG | SizeFormat.INCLUDE_SPACE) + ")");
+        counterLabel.setText(formatCounts(summary.files, summary.folders));
+        sizeLabel.setText(formatSize(summary.bytes));
     }
 
     @Override

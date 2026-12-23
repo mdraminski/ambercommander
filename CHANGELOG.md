@@ -20,6 +20,8 @@
 
 ### Fixed
 
+- **Folder Properties.** The dialog reserves room for file and folder counts and the full byte total while scanning, keeping controls visible as the numbers grow.
+
 - **Customize command bar.** Drag buttons with SVG icons between available actions and the preview. Reordering a button keeps its alternate action. A translucent preview and drop markers show where the button will go. Press Esc to cancel the drag. [Issue #2](https://github.com/mdraminski/ambercommander/issues/2)
 
 - **File operation progress dialogs.** Resize the window and reuse its width across operations. Long filenames now shorten in the middle, with the full name available on hover, so the progress bars stay visible without horizontal scrolling. [Issue #6](https://github.com/mdraminski/ambercommander/issues/6)
