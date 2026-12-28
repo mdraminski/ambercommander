@@ -11,7 +11,7 @@ Original authors and third-party license notices are listed in license.txt.
 
 
 ------------------
-AmberCommander v0.4.1
+AmberCommander v0.5.0
 ------------------
 
 AmberCommander is a lightweight, cross-platform file manager with a dual-pane interface.
@@ -33,14 +33,18 @@ The Linux TGZ requires a separate Java 21 runtime. The ambercommander launcher
 uses Java from JAVA_HOME when set and available, or from PATH otherwise.
 
 
-What's new in 0.4.1
+What's new in 0.5.0
 -------------------
 
-- Drag and reorder buttons in Customize command bar without losing their alternate actions.
-- Resize file operation progress windows. Long filenames shorten in the middle, and hovering shows the full name.
-- Open files in Binary Viewer and Binary Editor in packaged builds.
-- Keep file conflict and error dialogs in front, including after dragging files from Finder.
-- Show confirmations such as Empty Trash in the center of the main window.
+- Explore disk usage with an interactive sunburst chart. Compare allocated space and logical file sizes,
+  navigate with the path bar and hover over a folder to see its five largest subfolders.
+- Choose how many items Size Breakdown shows in folder Properties. Track and stop folder size calculations
+  independently in each panel while keeping completed results.
+- Open local files with another application on macOS, Windows and Linux. Share one or more files through
+  the system share picker on macOS and Windows.
+- Compare your installed version with the latest release in Check for Updates.
+- Open files and folders more reliably when the pointer moves slightly during a double-click.
+- Read Batch Rename previews more easily and see growing file counts and byte totals during folder scans.
 
 Full changelog: https://github.com/mdraminski/ambercommander/blob/HEAD/CHANGELOG.md
 

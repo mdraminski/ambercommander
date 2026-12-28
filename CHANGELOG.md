@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.5.0
+
 ### Added
 
 - **Disk Usage Analyzer.** Open the interactive sunburst from Tools, folder Properties or a folder’s context menu. Navigate with the interactive path bar, animated rings and mouse Back/Forward buttons. Hover over a folder to highlight its branch and compare its five largest subfolders. Right-click a segment or list entry to open its location, copy its path, inspect properties or confirm deletion. Switch between allocated space (Size on disk) and logical file sizes without rescanning. The analyzer remembers your choice, counts hard links once for allocated space and falls back to file sizes if allocation data is unavailable.
