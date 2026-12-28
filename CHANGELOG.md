@@ -2,10 +2,6 @@
 
 ## Unreleased
 
-### Fixed
-
-- **Quick Search in list and Thumbnails view.** Typing now hides non-matching files and folders by default. Choose **Dim non-matching items** in **Preferences → Folders → Quick search** to keep the layout and fade unmatched entries, including thumbnail images and captions. Clearing Quick Search restores the current **Filter Files** results. [Issue #7](https://github.com/mdraminski/ambercommander/issues/7)
-
 ## 0.5.0
 
 ### Added
@@ -23,6 +19,7 @@
 
 ### Fixed
 
+- **Quick Search in list and Thumbnails view.** Typing now hides non-matching files and folders by default. Choose **Dim non-matching items** in **Preferences → Folders → Quick search** to keep the layout and fade unmatched entries, including thumbnail images and captions. Clearing Quick Search restores the current **Filter Files** results. [Issue #7](https://github.com/mdraminski/ambercommander/issues/7)
 - **Double-clicking files and folders.** Slight pointer movement during a double-click no longer prevents opening an item in either panel, in list or Thumbnails view. Starting a drag cancels the pending double-click.
 - **Batch Rename.** Improved preview table, column header and warning contrast in AmberDark and AmberLight. The macOS buttons now match other AmberDark dialogs.
 - **Folder Properties.** The dialog reserves room for file and folder counts and the full byte total while scanning, keeping controls visible as the numbers grow.
