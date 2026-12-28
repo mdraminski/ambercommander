@@ -1,4 +1,6 @@
 /*
+ * Modified for AmberCommander in 2026.
+ *
  * This file is part of muCommander, http://www.mucommander.com
  *
  * muCommander is free software; you can redistribute it and/or modify
@@ -39,18 +41,14 @@ import javax.swing.JComponent;
  * 
  * @author Arik Hadas
  */
-public abstract class QuickSearch<T> extends KeyAdapter implements Runnable, ConfigurationListener {
+public abstract class QuickSearch<T> extends KeyAdapter implements ConfigurationListener {
 	private static final Logger LOGGER = LoggerFactory.getLogger(QuickSearch.class);
 	
 	/** Quick search string */
     private String searchString;
 
-	/** Timestamp of the last search string change, used when quick search is active */
-    private long lastSearchStringChange;
-
-    /** Thread that's responsible for canceling the quick search on timeout,
-     * has a null value when quick search is not active */
-    private Thread timeoutThread;
+    // Restoring visible rows and selection must run on the Swing event thread.
+    private final javax.swing.Timer timeout = new javax.swing.Timer(0, e -> stop());
 
     /** Quick search timeout in milliseconds */
     private int quickSearchTimeout;
@@ -68,6 +66,7 @@ public abstract class QuickSearch<T> extends KeyAdapter implements Runnable, Con
     
     protected QuickSearch(JComponent component) {
     	this.component = component;
+        timeout.setRepeats(false);
     	
     	// Listener to key events to start quick search or update search string when it is active
     	component.addKeyListener(this);
@@ -86,14 +85,8 @@ public abstract class QuickSearch<T> extends KeyAdapter implements Runnable, Con
         if(!isActive()) {
             // Reset search string
             searchString = "";
-            // Start the thread that's responsible for canceling the quick search on timeout, if timeout is set
-            if (quickSearchTimeout > 0) {
-                timeoutThread = new Thread(this, "QuickSearch timeout thread");
-                timeoutThread.start();
-            }
             active = true;
-            lastSearchStringChange = System.currentTimeMillis();
-
+            restartTimeout();
             searchStarted();
         }
     }
@@ -103,7 +96,7 @@ public abstract class QuickSearch<T> extends KeyAdapter implements Runnable, Con
      */
     public synchronized void stop() {
         if(isActive()) {
-            timeoutThread = null;
+            timeout.stop();
             active = false;
             searchStopped();
         }
@@ -161,39 +154,33 @@ public abstract class QuickSearch<T> extends KeyAdapter implements Runnable, Con
         return keyChar>=32 && keyChar!=127 && Character.isDefined(keyChar);
     }
     
-    /**
-     * Setter for the last search string change time
-     * 
-     * @param lastSearchStringChange - the time of the last change made to the search string
-     */
-	protected void setLastSearchStringChange(long lastSearchStringChange) {
-		this.lastSearchStringChange = lastSearchStringChange;
-	}
 
-	protected boolean isSearchStringEmpty() {
-		return searchString.length() == 0;
-	}
-	
-	protected void removeLastCharacterFromSearchString() {
-		// Remove last character from the search string
-        // Since the search string has been updated, match information has changed as well
-        // and we need to repaint the table.
-        // Note that we only repaint if the search string is not empty: if it's empty,
-        // the cancel() method will be called, and repainting twice would result in an
-        // unpleasant graphical artifact.
-        searchString = searchString.substring(0, searchString.length()-1);
-        if(searchString.length() != 0)
-            component.repaint();
-	}
-	
-	protected void appendCharacterToSearchString(char keyChar) {
-		// Update search string with the key that has just been typed
-        // Since the search string has been updated, match information has changed as well
-        // and we need to repaint the table.
-        searchString += keyChar;
+    protected void restartTimeout() {
+        timeout.stop();
+        if (active && quickSearchTimeout > 0) {
+            timeout.setInitialDelay(quickSearchTimeout);
+            timeout.start();
+        }
+    }
+
+    protected void searchTextChanged(String text) {
         component.repaint();
-	}
-	
+    }
+
+    protected boolean isSearchStringEmpty() {
+        return searchString.isEmpty();
+    }
+
+    protected void removeLastCharacterFromSearchString() {
+        searchString = searchString.substring(0, searchString.offsetByCodePoints(searchString.length(), -1));
+        searchTextChanged(searchString);
+    }
+
+    protected void appendCharacterToSearchString(char keyChar) {
+        searchString += keyChar;
+        searchTextChanged(searchString);
+    }
+
 	/**
      * Finds a match (if any) for the current quick search string and selects the corresponding row.
      *
@@ -353,26 +340,6 @@ public abstract class QuickSearch<T> extends KeyAdapter implements Runnable, Con
 	 */
 	protected abstract void matchNotFound(String searchString);
 
-    //////////////////////
-    // Runnable methods //
-    //////////////////////
-
-    public void run() {
-        do {
-            try { Thread.sleep(100); }
-            catch(InterruptedException e) {
-                // No problemo
-            }
-
-            synchronized(this) {
-                if (timeoutThread!=null && System.currentTimeMillis()-lastSearchStringChange >= quickSearchTimeout) {
-                    stop();
-                }
-            }
-        }
-        while(timeoutThread!=null);
-    }
-
     ///////////////////////////////
     // KeyAdapter implementation //
     ///////////////////////////////
@@ -394,6 +361,7 @@ public abstract class QuickSearch<T> extends KeyAdapter implements Runnable, Con
         String var = event.getVariable();
         if (var.equals(MuPreferences.QUICK_SEARCH_TIMEOUT)) {
             quickSearchTimeout = event.getIntegerValue() * 1000;
+            restartTimeout();
         }
     }
 }

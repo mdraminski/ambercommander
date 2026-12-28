@@ -6,6 +6,7 @@ AmberCommander is a dual-pane file manager for macOS, Windows, and Linux. Each p
 
 - [Install](#install)
 - [Work with both panels](#work-with-both-panels)
+- [Quick Search and Filter Files](#quick-search-and-filter-files)
 - [Tabs and bookmarks](#tabs-and-bookmarks)
 - [File operations and background tasks](#file-operations-and-background-tasks)
 - [Preview files and check folder sizes](#preview-files-and-check-folder-sizes)
@@ -47,7 +48,15 @@ To work on several items, highlight each one and use **Mark → Mark/unmark**. T
 
 Use **Help → Keyboard Shortcuts** to see your active bindings and **Preferences → Shortcuts** to customize them. On macOS, depending on your keyboard settings, you may need to hold **Fn** to send a function key. The command bar also includes **Refresh (F9)** and **Close (F10)**.
 
-### Tabs and bookmarks
+### Quick Search and Filter Files
+
+With the file list or thumbnail grid focused, type part of a file or folder name. Quick Search ignores case and hides non-matching items in the active panel by default. Use **↑** and **↓** to move between matches. **Backspace** broadens the search. Press **Esc** or wait for the timeout to restore the previous listing.
+
+In **Preferences → Folders → Quick search**, choose **Hide non-matching items** or **Dim non-matching items**. Dim keeps items in place and fades unmatched names and thumbnails. The default timeout is two seconds. Set it to zero to disable automatic clearing.
+
+Use **View → Filter Files…** for a longer-lasting filter. For example, enter `*.jpg, *.heic` and return focus to the panel. Type `sun` to find matching photos and folders. Quick Search only searches the current panel’s filtered results. Pressing **Esc** during Quick Search leaves the file filter in place.
+
+## Tabs and bookmarks
 
 - Use **File → New tab** to open your home folder in a new tab in the active panel. To open a highlighted folder in a new tab, use **File → Open in new tab**. Click a tab to switch to it and use its close button to dismiss it.
 - To save the current folder, choose **Bookmarks → Add bookmark**, give the location a name, and click **Add**. Open it again from **Bookmarks** or from the drive selector next to the path bar.

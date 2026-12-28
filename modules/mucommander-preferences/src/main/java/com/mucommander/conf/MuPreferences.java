@@ -272,6 +272,9 @@ public class MuPreferences implements MuPreferencesAPI {
     /** Default value for 'Always show single tab header" */
     public static final boolean DEFAULT_SHOW_TAB_HEADER            = false;
     /** Quick search timeout in seconds */
+    public static final String QUICK_SEARCH_HIDE_UNMATCHED = FILE_TABLE_SECTION + ".quick_search_hide_unmatched";
+    public static final boolean DEFAULT_QUICK_SEARCH_HIDE_UNMATCHED = true;
+
     public static final String QUICK_SEARCH_TIMEOUT                = FILE_TABLE_SECTION + '.' + "quick_search_timeout";
     /** Default value for 'Quick search timeout' */
     public static final int DEFAULT_QUICK_SEARCH_TIMEOUT           = 2;

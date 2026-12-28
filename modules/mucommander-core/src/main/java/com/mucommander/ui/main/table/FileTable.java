@@ -1998,21 +1998,60 @@ public class FileTable extends JTable implements FileTableModel.SizeView, MouseL
         	super(FileTable.this);
         }
 
+        private boolean hideUnmatched;
+        private AbstractFile previousSelection;
+
         @Override
-		protected void searchStarted() {
-        	// Repaint the table to add the 'dim' effect on non-matching files
-            scrollpaneWrapper.dimBackground();
-		}
+        protected void searchStarted() {
+            hideUnmatched = MuConfigurations.getPreferences().getVariable(MuPreference.QUICK_SEARCH_HIDE_UNMATCHED,
+                    MuPreferences.DEFAULT_QUICK_SEARCH_HIDE_UNMATCHED);
+            if (hideUnmatched)
+                previousSelection = getSelectedFile(true, true);
+            else
+                scrollpaneWrapper.dimBackground();
+        }
 
-		@Override
-		protected void searchStopped() {
-			mainFrame.getStatusBar().updateSelectedFilesInfo();
-            // Removes the 'dim' effect on non-matching files.
-            scrollpaneWrapper.undimBackground();
-		}
+        @Override
+        protected void searchTextChanged(String text) {
+            if (!hideUnmatched) {
+                super.searchTextChanged(text);
+                return;
+            }
+            if (text.isEmpty()) {
+                restoreListing();
+                return;
+            }
+            // findMatch selects the best result after the indices have changed.
+            tableModel.setQuickSearch(text);
+            currentRow = lastRow = -1;
+            clearSelection();
+            resizeAndRepaint();
+        }
 
-		@Override
-		protected int getNumOfItems() {
+        private void restoreListing() {
+            AbstractFile selected = getSelectedFile(true, true);
+            if (selected == null)
+                selected = previousSelection;
+            tableModel.setQuickSearch("");
+            int row = selected == null ? -1 : tableModel.getFileRow(selected);
+            if (row >= 0)
+                selectRow(row);
+            resizeAndRepaint();
+        }
+
+        @Override
+        protected void searchStopped() {
+            if (hideUnmatched) {
+                restoreListing();
+                previousSelection = null;
+            } else {
+                scrollpaneWrapper.undimBackground();
+            }
+            mainFrame.getStatusBar().updateSelectedFilesInfo();
+        }
+
+        @Override
+        protected int getNumOfItems() {
 			return tableModel.getRowCount();
 		}
 
@@ -2041,6 +2080,8 @@ public class FileTable extends JTable implements FileTableModel.SizeView, MouseL
 
 		@Override
 		protected void matchNotFound(String searchString) {
+            if (hideUnmatched && currentRow < 0)
+                fireSelectedFileChangedEvent();
 			// No file matching the search string, display the new search string with an icon
             // that indicates that the search has failed
             mainFrame.getStatusBar().setStatusInfo(searchString, IconManager.getInterfaceIcon(IconManager.STATUS_BAR_ICON_SET, QUICK_SEARCH_KO_ICON), false);
@@ -2135,18 +2176,22 @@ public class FileTable extends JTable implements FileTableModel.SizeView, MouseL
 	                e.consume();
 
 	                // Cancel quick search
-	                stop();
+                    boolean noResult = hideUnmatched && currentRow < 0;
+                    stop();
+                    // Never run an action on a file that was invisible when the key was pressed.
+                    if (noResult)
+                        return;
 
 	                // Perform the action
 	                ActionManager.getActionInstance(muActionId, mainFrame).performAction();
 	            }
 
-	            // Do not update last search string's change timestamp
+	            // Keep the existing timeout
 	            return;
 	        }
 
-	        // Update last search string's change timestamp
-	        setLastSearchStringChange(System.currentTimeMillis());
+	        // Restart the timeout after handling input
+	        restartTimeout();
 	    }
     }
     // End of QuickSearch class

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- **Quick Search in list and Thumbnails view.** Typing now hides non-matching files and folders by default. Choose **Dim non-matching items** in **Preferences → Folders → Quick search** to keep the layout and fade unmatched entries, including thumbnail images and captions. Clearing Quick Search restores the current **Filter Files** results. [Issue #7](https://github.com/mdraminski/ambercommander/issues/7)
+
 ## 0.5.0
 
 ### Added

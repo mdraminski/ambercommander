@@ -370,12 +370,12 @@ public class QuickListDataList<T> extends JList<T> {
 
 				}
 
-				// Do not update last search string's change timestamp
+				// Keep the existing timeout
 				return;
 			}
 
-			// Update last search string's change timestamp
-			setLastSearchStringChange(System.currentTimeMillis());
+			// Restart the timeout after handling input
+			restartTimeout();
 
 			e.consume();
 		}

@@ -6,6 +6,7 @@
 
 package com.mucommander.ui.main.table;
 
+import java.awt.AlphaComposite;
 import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
@@ -169,7 +170,19 @@ final class ThumbnailGrid {
             Rectangle tile = getTileBounds(row, table.getWidth());
             if (tile.intersects(clip)) {
                 var image = images.getOrDefault(source, Optional.empty()).orElse(null);
-                paintTile(graphics, model, row, file, parent, tile, image);
+                var search = table.getQuickSearch();
+                if (table.hasFocus() && search.isActive() && row != table.getSelectedRow()
+                        && !search.matches(table.getFileNameAtRow(row))) {
+                    var dimmed = (Graphics2D) graphics.create();
+                    try {
+                        dimmed.setComposite(AlphaComposite.SrcOver.derive(0.30f));
+                        paintTile(dimmed, model, row, file, parent, tile, image);
+                    } finally {
+                        dimmed.dispose();
+                    }
+                } else {
+                    paintTile(graphics, model, row, file, parent, tile, image);
+                }
             }
         }
         visibleFiles = Set.copyOf(candidates);

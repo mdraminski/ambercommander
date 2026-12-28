@@ -113,7 +113,8 @@ class FoldersPanel extends PreferencesPanel implements ItemListener, KeyListener
     // Always show single tab's header ?
     private PrefCheckBox showTabHeaderCheckBox;
 
-    // Timeout for quick searches
+    // Quick search
+    private PrefComboBox<String> quickSearchMode;
     private PrefSpinner quickSearchTimeoutSpinner;
     private final PrefSpinner breakdownLimit;
 
@@ -123,6 +124,11 @@ class FoldersPanel extends PreferencesPanel implements ItemListener, KeyListener
 
     // Show parent folder (as "..") in the file table
     private PrefCheckBox showParentFolderCheckBox;
+
+    private static boolean hideUnmatched() {
+        return MuConfigurations.getPreferences().getVariable(MuPreference.QUICK_SEARCH_HIDE_UNMATCHED,
+                MuPreferences.DEFAULT_QUICK_SEARCH_HIDE_UNMATCHED);
+    }
 
     public FoldersPanel(PreferencesDialog parent) {
         super(parent, Translator.get("prefs_dialog.folders_tab"));
@@ -325,15 +331,30 @@ class FoldersPanel extends PreferencesPanel implements ItemListener, KeyListener
         showTabHeaderCheckBox.addDialogListener(parent);
         northPanel.add(showTabHeaderCheckBox);
 
-        JPanel quickSearchPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        quickSearchPanel.setBorder(BorderFactory.createEmptyBorder());
+        JPanel quickSearchPanel = new JPanel(new BorderLayout());
+        quickSearchPanel.setBorder(BorderFactory.createTitledBorder(Translator.get("quick_search")));
+        quickSearchMode = new PrefComboBox<>() {
+            @Override
+            public boolean hasChanged() {
+                return (getSelectedIndex() == 0) != hideUnmatched();
+            }
+        };
+        quickSearchMode.addItem(Translator.get("prefs_dialog.quick_search_hide"));
+        quickSearchMode.addItem(Translator.get("prefs_dialog.quick_search_dim"));
+        quickSearchMode.setSelectedIndex(hideUnmatched() ? 0 : 1);
+        quickSearchMode.addDialogListener(parent);
+        JPanel modePanel = new JPanel(new FlowLayout(FlowLayout.LEADING));
+        modePanel.add(quickSearchMode);
+        quickSearchPanel.add(modePanel, BorderLayout.NORTH);
+        JPanel timeoutPanel = new JPanel(new FlowLayout(FlowLayout.LEADING));
         quickSearchTimeoutSpinner = new PrefSpinner(0, 999, 1, () -> MuConfigurations.getPreferences().getVariable(
                 MuPreference.QUICK_SEARCH_TIMEOUT,
                 MuPreferences.DEFAULT_QUICK_SEARCH_TIMEOUT));
         quickSearchTimeoutSpinner.addDialogListener(parent);
         quickSearchTimeoutSpinner.setEditor(new IntEditor(quickSearchTimeoutSpinner, "###", Translator.get("prefs_dialog.no_quick_search_timeout"), SwingConstants.TRAILING));
-        quickSearchPanel.add(new JLabel(Translator.get("prefs_dialog.quick_search_timeout_sec")));
-        quickSearchPanel.add(quickSearchTimeoutSpinner);
+        timeoutPanel.add(new JLabel(Translator.get("prefs_dialog.quick_search_timeout_sec")));
+        timeoutPanel.add(quickSearchTimeoutSpinner);
+        quickSearchPanel.add(timeoutPanel, BorderLayout.CENTER);
         northPanel.add(quickSearchPanel);
 
         JPanel breakdownPanel = new JPanel(new FlowLayout(FlowLayout.LEADING));
@@ -411,6 +432,7 @@ class FoldersPanel extends PreferencesPanel implements ItemListener, KeyListener
         MuConfigurations.getPreferences().setVariable(MuPreference.COLOR_DIRECTORY_SIZES, colorDirectorySizesCheckBox.isSelected());
         MuConfigurations.getPreferences().setVariable(MuPreference.CD_FOLLOWS_SYMLINKS, followSymlinksCheckBox.isSelected());
         MuConfigurations.getPreferences().setVariable(MuPreference.SHOW_TAB_HEADER, showTabHeaderCheckBox.isSelected());
+        MuConfigurations.getPreferences().setVariable(MuPreference.QUICK_SEARCH_HIDE_UNMATCHED, quickSearchMode.getSelectedIndex() == 0);
         MuConfigurations.getPreferences().setVariable(MuPreference.QUICK_SEARCH_TIMEOUT, (int) quickSearchTimeoutSpinner.getValue());
         if (localeComboBox.hasChanged()) {
             appliedLanguageTag = localeComboBox.getSelectedItem();

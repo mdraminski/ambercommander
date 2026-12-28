@@ -93,6 +93,50 @@ public class FilenameFilterTest {
         }
     }
 
+    @Test
+    public void quickSearchNarrowsTheFilteredPanelAndRestoresMarksAndFolders() throws IOException {
+        CustomDateFormat.updateDateFormat();
+        Path root = Files.createTempDirectory("amber-quick-search");
+        Path photos = root.resolve("Photos");
+        Path image = root.resolve("Sun.jpg");
+        Path report = root.resolve("Sun.pdf");
+        try {
+            Files.createDirectory(photos);
+            Files.createFile(image);
+            Files.createFile(report);
+            var model = new FileTableModel();
+            model.setCurrentFolder(local(root), new AbstractFile[]{local(report), local(image), local(photos)});
+            model.setFilenameFilter(new FilenameFilterExpression("*.jpg"));
+            model.setRowMarked(model.getFirstMarkableRow(), true);
+
+            model.setQuickSearch("SU");
+            assertEquals(model.getFileCount(), 1);
+            assertEquals(model.getFileAt(0).getName(), "Sun.jpg");
+            model.setQuickSearch("sun*");
+            assertEquals(model.getFileCount(), 0);
+            model.setQuickSearch("s");
+            assertEquals(model.getFileCount(), 2);
+            model.setQuickSearch("pho");
+            assertEquals(model.getFileAt(0).getName(), "Photos");
+            assertTrue(model.getMarkedFiles().isEmpty());
+            model.setQuickSearch("");
+            assertEquals(model.getFileCount(), 2);
+            assertEquals(model.getMarkedFiles().elementAt(0).getName(), "Sun.jpg");
+            assertEquals(model.getMatchingFiles(), 1);
+            assertEquals(model.getTotalFiles(), 2);
+
+            model.setQuickSearch("sun");
+            model.setCurrentFolder(local(photos), new AbstractFile[0]);
+            model.setQuickSearch("");
+            assertEquals(model.getFileCount(), 0);
+        } finally {
+            Files.deleteIfExists(report);
+            Files.deleteIfExists(image);
+            Files.deleteIfExists(photos);
+            Files.deleteIfExists(root);
+        }
+    }
+
     private static AbstractFile local(Path path) throws IOException {
         return new LocalProtocolProvider().getFile(FileURL.getFileURL(path.toString()), Map.of());
     }

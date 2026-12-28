@@ -70,6 +70,8 @@ public class FileTableModel extends AbstractTableModel {
 
     /** Visible file indices in display order, excluding the parent row. */
     private int fileArrayIndex[];
+    // Keep Filter Files results in display order. Quick Search never changes marks or cached files.
+    private int[] beforeQuickSearch;
     private FilenameFilterExpression filenameFilter = new FilenameFilterExpression("");
     private int matchingFiles;
     private int totalFiles;
@@ -285,7 +287,25 @@ public class FileTableModel extends AbstractTableModel {
         updateVisibleFiles();
     }
 
+    synchronized void setQuickSearch(String query) {
+        if (query.isEmpty()) {
+            if (beforeQuickSearch != null) {
+                fileArrayIndex = beforeQuickSearch;
+                beforeQuickSearch = null;
+            }
+            return;
+        }
+
+        if (beforeQuickSearch == null)
+            beforeQuickSearch = fileArrayIndex;
+        String fragment = query.toLowerCase();
+        fileArrayIndex = Arrays.stream(beforeQuickSearch)
+                .filter(index -> cachedFiles[index].getName().toLowerCase().contains(fragment))
+                .toArray();
+    }
+
     private void updateVisibleFiles() {
+        beforeQuickSearch = null;
         int[] visible = new int[cachedFiles.length];
         int visibleCount = 0;
         matchingFiles = 0;
@@ -736,14 +756,17 @@ public class FileTableModel extends AbstractTableModel {
      * Sorts rows by the current criterion, ascending/descending order and 'folders first' value.
      */
     synchronized void sortRows()  {
-        sort(getFileComparator(sortInfo, filenameLocale), 0, fileArrayIndex.length-1);
+        var comparator = getFileComparator(sortInfo, filenameLocale);
+        sort(comparator, fileArrayIndex, 0, fileArrayIndex.length - 1);
+        if (beforeQuickSearch != null)
+            sort(comparator, beforeQuickSearch, 0, beforeQuickSearch.length - 1);
     }
 
 
     /**
      * Quick sort implementation, based on James Gosling's implementation.
      */
-    private void sort(FileComparator fc, int lo0, int hi0) {
+    private void sort(FileComparator fc, int[] fileArrayIndex, int lo0, int hi0) {
         int lo = lo0;
         int hi = hi0;
 
@@ -796,8 +819,8 @@ public class FileTableModel extends AbstractTableModel {
         // Recursive calls, elements files[lo0] to files[lo-1] are less than or
         // equal to pivot, elements files[hi+1] to files[hi0] are greater than
         // pivot.
-        sort(fc, lo0, lo-1);
-        sort(fc, hi+1, hi0);
+        sort(fc, fileArrayIndex, lo0, lo-1);
+        sort(fc, fileArrayIndex, hi+1, hi0);
     }
 
 
