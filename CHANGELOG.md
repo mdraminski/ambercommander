@@ -18,14 +18,16 @@
 ### Fixed
 
 - **Double-clicking files and folders.** Slight pointer movement during a double-click no longer prevents opening an item in either panel, in list or Thumbnails view. Starting a drag cancels the pending double-click.
+- **Batch Rename.** Improved preview table, column header and warning contrast in AmberDark and AmberLight. The macOS buttons now match other AmberDark dialogs.
+- **Folder Properties.** The dialog reserves room for file and folder counts and the full byte total while scanning, keeping controls visible as the numbers grow.
+
+### Build and CI
+
+- **Nightly Build.** Nightly builds are scheduled for 2:00 AM New York time. Scheduled builds skip commits already published in the nightly channel. If only macOS packaging fails, the affected jobs are retried up to twice, one hour apart.
 
 ## 0.4.1
 
 ### Fixed
-
-- **Batch Rename.** Improved preview table, column header and warning contrast in AmberDark and AmberLight. The macOS buttons now match other AmberDark dialogs.
-
-- **Folder Properties.** The dialog reserves room for file and folder counts and the full byte total while scanning, keeping controls visible as the numbers grow.
 
 - **Customize command bar.** Drag buttons with SVG icons between available actions and the preview. Reordering a button keeps its alternate action. A translucent preview and drop markers show where the button will go. Press Esc to cancel the drag. [Issue #2](https://github.com/mdraminski/ambercommander/issues/2)
 

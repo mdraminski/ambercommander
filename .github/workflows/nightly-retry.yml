@@ -1,0 +1,72 @@
+name: Retry Nightly macOS packages
+
+on:
+  workflow_run:
+    workflows: [Nightly Build]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry-macos:
+    # One controller per original run. Never check out or execute code from
+    # the triggering run with this token. Ignore manual tests and cancellations.
+    if: >-
+      github.event.workflow_run.event == 'schedule' &&
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt == 1 &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-22.04
+    timeout-minutes: 195
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+    steps:
+      - name: Retry only failed macOS packages and dependent jobs
+        shell: bash
+        run: |
+          run="repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID"
+
+          # A hosted runner that never picked up a job leaves it cancelled
+          # with no steps. Do not retry if any other platform failed.
+          eligible() {
+            gh api "$run/jobs?filter=latest&per_page=100" | jq -r '
+              [.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")]
+              | length > 0 and all(.[];
+                (.name | startswith("packages / packages (macos,")) and
+                (.conclusion == "failure" or .conclusion == "timed_out" or
+                  (.conclusion == "cancelled" and (.steps | length) == 0)))'
+          }
+
+          state() {
+            gh api "$run" --jq '[.run_attempt, .status, .conclusion] | join(":")'
+          }
+
+          for attempt in 1 2; do
+            current=$(state)
+            [[ "$current" == "$attempt:completed:failure" ]] || exit 0
+            retry=$(eligible)
+            if [[ "$retry" != true ]]; then
+              echo "No isolated macOS packaging failure to retry."
+              exit 0
+            fi
+
+            echo "Waiting one hour before macOS retry $attempt of 2."
+            sleep 3600
+            # A maintainer may already have rerun the job during the delay.
+            current=$(state)
+            [[ "$current" == "$attempt:completed:failure" ]] || exit 0
+            gh api --method POST "$run/rerun-failed-jobs" --silent
+            echo "Requested retry $attempt of 2 for run $RUN_ID." >> "$GITHUB_STEP_SUMMARY"
+            if [[ "$attempt" == 2 ]]; then exit 0; fi
+
+            # Poll the same run rather than relying on a GITHUB_TOKEN-triggered
+            # rerun to generate another workflow_run event.
+            for minute in {1..60}; do
+              sleep 60
+              current=$(state)
+              if [[ "$current" == 2:completed:* ]]; then break; fi
+              if [[ "$current" != 1:* && "$current" != 2:* ]]; then exit 0; fi
+            done
+          done

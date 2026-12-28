@@ -2,7 +2,7 @@ name: Nightly Build
 
 on:
   schedule:
-    - cron: '15 23 * * *'
+    - cron: '0 2 * * *'
       timezone: 'America/New_York'
   workflow_dispatch:
 
@@ -14,7 +14,39 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check-changes:
+    runs-on: ubuntu-22.04
+    outputs:
+      build: ${{ steps.check.outputs.build }}
+    steps:
+      - name: Compare scheduled commit with the last complete nightly
+        id: check
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          build=true
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            # A skipped run also looks successful in Actions. Only a published
+            # nightly with a complete upload is a reliable baseline.
+            repo="repos/$GITHUB_REPOSITORY"
+            tag=$(gh api "$repo/git/matching-refs/tags/nightly"               --jq '.[] | select(.ref == "refs/tags/nightly") | .object.sha')
+            if [[ "$tag" == "$GITHUB_SHA" ]]; then
+              published=$(gh api --paginate "$repo/releases?per_page=100" --jq '
+                .[] | select(.tag_name == "nightly" and .prerelease and (.draft | not))
+                | [.assets[] | select(.state == "uploaded" and .size > 0) | .name]
+                | select(length == 11 and index("SHA256SUMS.txt")) | "yes"')
+              if [[ "$published" == yes ]]; then
+                build=false
+                echo "Skipping packages: nightly already contains $GITHUB_SHA." >> "$GITHUB_STEP_SUMMARY"
+              fi
+            fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
   packages:
+    needs: check-changes
+    if: needs.check-changes.outputs.build == 'true'
     uses: ./.github/workflows/package.yml
     with:
       sign-macos: false
