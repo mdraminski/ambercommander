@@ -1,0 +1,89 @@
+name: Retry AmberCommander 0.5.0 macOS packages
+
+on:
+  schedule:
+    - cron: '0 2 29 12 *'
+      timezone: America/New_York
+
+permissions:
+  actions: write
+
+concurrency: retry-release-52302302688
+
+jobs:
+  retry:
+    if: github.repository == 'mdraminski/ambercommander'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      RUN_ID: '52302302688'
+    steps:
+      # Cron has no year field. Allow delays on the scheduled day only.
+      - name: Check New York date
+        id: date
+        run: |
+          if [[ $(TZ=America/New_York date +%F) == 2026-12-29 ]]; then
+            echo "due=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Retry failed macOS jobs once and wait for checksums
+        if: steps.date.outputs.due == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          run="repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID"
+          echo "[AmberCommander 0.5.0](https://github.com/$GITHUB_REPOSITORY/actions/runs/$RUN_ID)" >> "$GITHUB_STEP_SUMMARY"
+          state=$(gh api "$run")
+          jq -e '
+            .event == "workflow_dispatch" and .path == ".github/workflows/stable.yml" and
+            .head_branch == "ambercommander/initial-release" and
+            .head_sha == "d23c7a4ab480ac3ab4d0c76505ff8a7160f6d7cc" and .run_attempt >= 3
+          ' <<< "$state"
+          if jq -e '.run_attempt == 3 and .status == "completed" and .conclusion == "failure"' <<< "$state"; then
+            gh api "$run/jobs?filter=latest&per_page=100" | jq -e '
+              [.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")]
+              | length > 0 and all(.[]; .name | startswith("packages / packages (macos,"))
+            '
+            gh api --method POST "$run/rerun-failed-jobs" --silent
+          fi
+
+          for poll in {1..140}; do
+            state=$(gh api "$run")
+            if jq -e '.run_attempt > 3 and .status == "completed"' <<< "$state" >/dev/null; then
+              break
+            fi
+            sleep 30
+          done
+          gh api "$run/jobs?filter=latest&per_page=100" --jq '.jobs[] | "- \(.name) — \(.conclusion // .status)"' >> "$GITHUB_STEP_SUMMARY"
+          gh api "$run/artifacts" --jq '.artifacts[] | "- \(.name) (\(.size_in_bytes) bytes)"' >> "$GITHUB_STEP_SUMMARY"
+          jq -e '.run_attempt > 3 and .conclusion == "success"' <<< "$state"
+
+      - uses: actions/download-artifact@v4
+        if: steps.date.outputs.due == 'true'
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.RUN_ID }}
+          pattern: ambercommander-*
+          merge-multiple: true
+          path: packages
+
+      - name: Verify all ten packages against SHA256SUMS.txt
+        if: steps.date.outputs.due == 'true'
+        working-directory: packages
+        shell: bash
+        run: |
+          name=ambercommander-0.5.0
+          files=(
+            "$name"-macos-{aarch64,x86_64}.dmg
+            "$name"-linux-{aarch64,x86_64}.{deb,rpm,tgz}
+            "$name"-windows-x86_64.msi
+            "$name"-windows-aarch64.zip
+          )
+          for file in "${files[@]}"; do
+            test -s "$file"
+          done
+          sha256sum -- "${files[@]}" | sort > "$RUNNER_TEMP/actual.txt"
+          sort SHA256SUMS.txt | diff -u "$RUNNER_TEMP/actual.txt" -
+          echo "Verified all 10 SHA-256 checksums against SHA256SUMS.txt." >> "$GITHUB_STEP_SUMMARY"
+          sed 's/^/    /' SHA256SUMS.txt >> "$GITHUB_STEP_SUMMARY"
