@@ -269,7 +269,7 @@ final class BackgroundTasksPanel extends JPanel implements JobListener {
         for (int i = breaks.first(); i != BreakIterator.DONE; i = breaks.next())
             offsets.add(i);
 
-        String best = "...";
+        String best = metrics.stringWidth("...") <= width ? "..." : "";
         int low = 2, high = offsets.size() - 2;
         while (low <= high) {
             int keep = (low + high) / 2;
@@ -299,10 +299,16 @@ final class BackgroundTasksPanel extends JPanel implements JobListener {
                 break;
             split = end;
         }
+        if (split == 0)
+            return metrics.stringWidth("...") <= width ? "..." : "";
+
         String first = text.substring(0, split);
         String rest = text.substring(split);
         if (metrics.stringWidth(rest) <= width)
             return first + "\n" + rest;
+
+        if (metrics.stringWidth("...") > width)
+            return first;
 
         int start = breaks.last();
         for (int i = breaks.previous(); i > split; i = breaks.previous()) {

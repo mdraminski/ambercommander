@@ -18,11 +18,13 @@ public class FolderScanTooltipTest {
         var metrics = new JLabel().getFontMetrics(new Font(Font.DIALOG, Font.PLAIN, 14));
         assertEquals(BackgroundTasksPanel.compactFolder("Docs", metrics, 240), "Docs");
         assertEquals(BackgroundTasksPanel.compactFolder("A\nB", metrics, 240), "A B");
-        String name = "Photos_" + "📁".repeat(80) + "_2026";
+        // Some Linux fonts assign zero advance to emoji. Force overflow with visible letters.
+        String name = "Photos_" + "📁part-".repeat(24) + "_2026";
         String compact = BackgroundTasksPanel.compactFolder(name, metrics, 240);
         assertTrue(compact.startsWith("Photos_"));
         assertTrue(compact.endsWith("_2026"));
         assertTrue(compact.contains("..."));
+        assertTrue(compact.contains("📁"));
         assertTrue(metrics.stringWidth(compact) <= 240);
         assertTrue(compact.codePoints().noneMatch(c -> c >= 0xd800 && c <= 0xdfff));
     }
@@ -31,15 +33,49 @@ public class FolderScanTooltipTest {
     public void limitsFolderToTwoLinesAndPreservesSuffix() {
         var metrics = new JLabel().getFontMetrics(new Font(Font.DIALOG, Font.PLAIN, 14));
         assertEquals(BackgroundTasksPanel.wrapFolder("Docs", metrics, 180), "Docs");
-        String name = "Folder: Photos_" + "📁".repeat(75) + "\n_2026";
+        String name = "Folder: Photos_" + "📁part-".repeat(24) + "\n_2026";
         String wrapped = BackgroundTasksPanel.wrapFolder(name, metrics, 180);
         assertEquals(wrapped.split("\n").length, 2);
         assertTrue(wrapped.startsWith("Folder: Photos_"));
         assertTrue(wrapped.contains("\n..."));
+        assertTrue(wrapped.contains("📁"));
         assertTrue(wrapped.endsWith("_2026"));
         for (String line : wrapped.split("\n"))
             assertTrue(metrics.stringWidth(line) <= 180);
         assertTrue(wrapped.codePoints().noneMatch(c -> c >= 0xd800 && c <= 0xdfff));
+    }
+
+    @Test
+    public void emojiOnlyMiddleIsMeasuredBeforeShortening() {
+        var metrics = new JLabel().getFontMetrics(new Font(Font.DIALOG, Font.PLAIN, 14));
+        String name = "Photos_" + "📁".repeat(80) + "_2026";
+        int full = metrics.stringWidth(name);
+        assertEquals(BackgroundTasksPanel.compactFolder(name, metrics, full), name);
+        assertEquals(BackgroundTasksPanel.wrapFolder(name, metrics, full), name);
+
+        int width = full / 3;
+        String compact = BackgroundTasksPanel.compactFolder(name, metrics, width);
+        assertTrue(compact.contains("..."));
+        assertTrue(metrics.stringWidth(compact) <= width);
+        String wrapped = BackgroundTasksPanel.wrapFolder(name, metrics, width);
+        assertTrue(wrapped.contains("\n..."));
+        for (String line : wrapped.split("\n"))
+            assertTrue(metrics.stringWidth(line) <= width);
+        assertTrue((compact + wrapped).codePoints().noneMatch(c -> c >= 0xd800 && c <= 0xdfff));
+    }
+
+    @Test
+    public void veryNarrowWidthsNeverOverflowOrStartWithAnEmptyLine() {
+        var metrics = new JLabel().getFontMetrics(new Font(Font.DIALOG, Font.PLAIN, 14));
+        String name = "WWWW_Documents";
+        for (int width = 0; width <= metrics.stringWidth("...WW"); width++) {
+            String compact = BackgroundTasksPanel.compactFolder(name, metrics, width);
+            String wrapped = BackgroundTasksPanel.wrapFolder(name, metrics, width);
+            assertTrue(metrics.stringWidth(compact) <= width);
+            assertFalse(wrapped.startsWith("\n"));
+            for (String line : wrapped.split("\n"))
+                assertTrue(metrics.stringWidth(line) <= width);
+        }
     }
 
     @Test
