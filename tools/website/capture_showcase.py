@@ -19,6 +19,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 scope = parser.add_mutually_exclusive_group()
 scope.add_argument('--only-quick-view', action='store_true', help='Replace only the Quick View screenshot')
 scope.add_argument('--only-syntax-colors', action='store_true', help='Replace only the text viewer showcase')
+scope.add_argument('--only-disk-usage', action='store_true', help='Replace only the Disk Usage Analyzer showcase')
 parser.add_argument('--app', type=Path, help='Path to a packaged AmberCommander.app')
 parser.add_argument('--output', type=Path, help='Write captures to a separate directory for review')
 options = parser.parse_args()
@@ -84,6 +85,22 @@ for i,(bg,fg,sun) in enumerate(colors):
  svg=f'''<svg xmlns="http://www.w3.org/2000/svg" width="900" height="650" viewBox="0 0 900 650"><rect width="900" height="650" fill="{bg}"/><circle cx="650" cy="180" r="85" fill="{sun}"/><path d="M0 500 240 160 500 500 700 300 900 520V650H0Z" fill="{fg}"/><path d="m0 580 330-230 260 210 310-140v230H0Z" fill="{bg}" opacity=".55"/><text x="45" y="70" fill="{sun}" font-family="sans-serif" font-size="25" letter-spacing="7">BALTIC / {i+1:02}</text></svg>'''
  (art/f'Baltic landscape {i+1:02}.svg').write_text(svg)
 shutil.copy('branding/ambercommander.png',art/'AmberCommander.png')
+# Use real allocated space with a predictable hierarchy for the analyzer demo.
+if options.only_disk_usage or not (options.only_quick_view or options.only_syntax_colors):
+    scan_root = root / 'Studio Projects'
+    for folder, size in (
+        ('Photography/RAW/Coast', 26), ('Photography/RAW/Forest', 18),
+        ('Photography/Exports/Spring', 11), ('Photography/Exports/Summer', 8),
+        ('Photography/Catalogs', 5), ('Video/Edits', 22), ('Video/Audio', 7),
+        ('Design/Source', 13), ('Design/Exports', 4), ('Documents/PDFs', 6),
+        ('Archive/2025', 8), ('Archive/2024', 5),
+    ):
+        directory = scan_root / folder
+        directory.mkdir(parents=True, exist_ok=True)
+        with (directory / 'demo-data.bin').open('wb') as file:
+            for _ in range(size):
+                file.write(bytes(1024 * 1024))
+
 app_bundle = app_bundle or REPO / 'build/AmberCommander.app'
 app = app_bundle / 'Contents/app'
 runtime = app_bundle / 'Contents/runtime/Contents/Home/bin'
@@ -107,6 +124,7 @@ animations = {
     'thumbnails-gallery': [850, 330, 650, 330, 650, 950],
     'quick-view': [1800, 1600, 1800, 1800],
     'folder-sizes': [1000, 850, 2300],
+    'disk-usage-analyzer': [900, 2000, 850, 2000, 2800, 160, 2050, 900, 1900],
     'properties': [800, 900, 2600],
     'calculator': [850, 950, 2100],
     'syntax-colors': [850, 2300, 2500, 2700],
@@ -123,7 +141,8 @@ args = [str(runtime/'java'), f'-javaagent:{agent}={output}',
         f'-Damber.showcase.root={root}',
         f'-Damber.showcase.frames={frames}',
         f'-Damber.showcase.quickViewOnly={str(options.only_quick_view).lower()}',
-        f'-Damber.showcase.syntaxColorsOnly={str(options.only_syntax_colors).lower()}']
+        f'-Damber.showcase.syntaxColorsOnly={str(options.only_syntax_colors).lower()}',
+        f'-Damber.showcase.diskUsageOnly={str(options.only_disk_usage).lower()}']
 for line in (app/'AmberCommander.cfg').read_text().splitlines():
     if line.startswith('java-options='):
         args.append(line.split('=',1)[1].replace('$APPDIR', str(app)))
@@ -173,7 +192,11 @@ def write_animation(frames, output, delays):
 try:
     subprocess.run(args, check=True, timeout=90)
     if not options.only_quick_view:
-        selected = ['syntax-colors'] if options.only_syntax_colors else animations
+        selected = animations
+        if options.only_syntax_colors:
+            selected = ['syntax-colors']
+        elif options.only_disk_usage:
+            selected = ['disk-usage-analyzer']
         for view in selected:
             delays = animations[view]
             write_animation(frames / view, output / f'{view}-motion.png', delays)

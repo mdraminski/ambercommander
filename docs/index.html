@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#171a20">
-  <meta name="description" content="AmberCommander is a free, open-source dual-pane file manager for macOS, Linux, and Windows with Quick View and color-coded folder sizes.">
+  <meta name="description" content="AmberCommander is a free, open-source dual-pane file manager for macOS, Linux, and Windows with Quick View and an interactive Disk Usage Analyzer.">
   <meta property="og:title" content="AmberCommander — Two panels. A clearer picture.">
   <meta property="og:description" content="A familiar dual-pane workflow, with richer previews, folder insights and an amber touch. Free and open source.">
   <meta property="og:type" content="website">
@@ -12,7 +12,7 @@
   <link rel="canonical" href="https://ambercommander.eu/">
   <link rel="icon" href="assets/ambercommander.png" type="image/png">
   <link rel="stylesheet" href="assets/site.css?v=compact-gallery">
-  <script src="assets/site.js?v=8" defer></script>
+  <script src="assets/site.js?v=9" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -28,7 +28,7 @@
           <span class="hero-name">AmberCommander</span>
           <span class="hero-subtitle"><span>Open-source</span> <span>dual-pane file manager</span></span>
         </h1>
-        <p class="hero-description">AmberCommander is a free, open-source dual-pane file manager for macOS, Linux, and Windows. It’s a fork of muCommander with Quick View in the opposite pane, thumbnails, color-coded folder sizes, and light and dark themes with scalable icons.</p>
+        <p class="hero-description">AmberCommander is a free, open-source dual-pane file manager for macOS, Linux, and Windows. It’s a fork of muCommander. Preview files in the opposite pane with Quick View and see what takes up space with the interactive Disk Usage Analyzer.</p>
         <div class="hero-actions"><a class="button primary" href="#download">Get AmberCommander <span aria-hidden="true">↓</span></a><a class="text-link" href="#showcase">Take a closer look <span aria-hidden="true">↗</span></a></div>
         <p class="platform-note">macOS · Windows · Linux <span>Free &amp; open source · GPL v3</span></p>
       </div>
@@ -52,7 +52,7 @@
         </header>
         <ul class="feature-list">
           <li><strong>File previews.</strong> Read Markdown, inspect images and page through PDFs in the opposite panel. Browse images and PDFs in a resizable thumbnail grid.</li>
-          <li><strong>Folder sizes and details.</strong> Compare folders with color-coded sizes and open Properties to see which items take up the most space.</li>
+          <li><strong>Disk usage and folder sizes.</strong> Explore local folders with an interactive sunburst chart. Compare color-coded folder sizes in the file list and see the largest items in Properties.</li>
           <li><strong>Themes, icons and scaling.</strong> Choose from three themes and two SVG icon sets. Scale interface text and controls in Appearance preferences.</li>
           <li><strong>File tools.</strong> Compare files by content or in an external diff tool, manage symbolic links and open the terminal from the command bar.</li>
           <li><strong>Status bar controls.</strong> Open system tools from the status bar, track background operations with separate progress meters and eject external disks.</li>
@@ -64,6 +64,7 @@
             <button type="button" aria-pressed="false" data-view="syntax-colors">Viewer Syntax Colors</button>
             <button type="button" aria-pressed="false" data-view="thumbnails-gallery">Thumbnails</button>
             <button type="button" aria-pressed="false" data-view="folder-sizes">Folder Sizes</button>
+            <button type="button" aria-pressed="false" data-view="disk-usage-analyzer">Disk Usage Analyzer</button>
             <button type="button" aria-pressed="false" data-view="properties">Properties</button>
             <button type="button" aria-pressed="false" data-view="filter-files">Filter Files</button>
             <button type="button" aria-pressed="false" data-view="folder-tabs">Folder Tabs</button>
@@ -83,7 +84,7 @@
         <figure class="showcase-frame">
           <button type="button" class="screenshot-button" id="showcase-enlarge" data-full-image="assets/screenshots/quick-view.png" data-caption="Quick View · Markdown preview" aria-label="Enlarge selected screenshot"><img id="showcase-image" src="assets/screenshots/quick-view.png" alt="Formatted Markdown in Quick View beside the file list." width="2880" height="1464" loading="lazy"></button>
         </figure>
-        <noscript><p>Open a capture directly:</p><p><a href="assets/screenshots/quick-view-motion.png?v=3">Quick View</a> · <a href="assets/screenshots/syntax-colors-motion.png?v=4">Viewer Syntax Colors</a> · <a href="assets/screenshots/thumbnails-gallery-motion.png?v=3">Thumbnails</a> · <a href="assets/screenshots/folder-sizes-motion.png?v=3">Folder Sizes</a> · <a href="assets/screenshots/properties-motion.png?v=3">Properties</a> · <a href="assets/screenshots/filter-files-motion.png?v=3">Filter Files</a> · <a href="assets/screenshots/folder-tabs-motion.png?v=3">Folder Tab Drag</a> · <a href="assets/screenshots/background-tasks-motion.png?v=3">Background Tasks</a> · <a href="assets/screenshots/calculator-motion.png?v=3">Calculator</a> · <a href="assets/screenshots/dark-color.png">Dark / Color</a> · <a href="assets/screenshots/dark-flat.png">Dark / Flat</a> · <a href="assets/screenshots/light-color.png">Light / Color</a> · <a href="assets/screenshots/light-flat.png">Light / Flat</a></p></noscript>
+        <noscript><p>Open a capture directly:</p><p><a href="assets/screenshots/quick-view-motion.png?v=3">Quick View</a> · <a href="assets/screenshots/syntax-colors-motion.png?v=4">Viewer Syntax Colors</a> · <a href="assets/screenshots/thumbnails-gallery-motion.png?v=3">Thumbnails</a> · <a href="assets/screenshots/folder-sizes-motion.png?v=3">Folder Sizes</a> · <a href="assets/screenshots/disk-usage-analyzer-motion.png?v=3">Disk Usage Analyzer</a> · <a href="assets/screenshots/properties-motion.png?v=3">Properties</a> · <a href="assets/screenshots/filter-files-motion.png?v=3">Filter Files</a> · <a href="assets/screenshots/folder-tabs-motion.png?v=3">Folder Tab Drag</a> · <a href="assets/screenshots/background-tasks-motion.png?v=3">Background Tasks</a> · <a href="assets/screenshots/calculator-motion.png?v=3">Calculator</a> · <a href="assets/screenshots/dark-color.png">Dark / Color</a> · <a href="assets/screenshots/dark-flat.png">Dark / Flat</a> · <a href="assets/screenshots/light-color.png">Light / Color</a> · <a href="assets/screenshots/light-flat.png">Light / Flat</a></p></noscript>
         <div class="showcase-footer">
           <div class="feature-links">
             <a class="text-link" href="https://github.com/mdraminski/ambercommander/blob/HEAD/CHANGELOG.md">Read the changelog <span aria-hidden="true">↗</span></a>

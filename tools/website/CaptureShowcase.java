@@ -17,6 +17,8 @@ import com.mucommander.job.JobsManager;
 import com.mucommander.job.impl.CopyJob;
 import com.mucommander.job.impl.DeleteJob;
 import com.mucommander.ui.dialog.calculator.CalculatorDialog;
+import com.mucommander.ui.diskusage.DiskUsageDialog;
+import com.mucommander.ui.main.menu.TablePopupMenu;
 import com.mucommander.ui.dialog.file.FileCollisionDialog.FileCollisionAction;
 import com.mucommander.ui.dialog.file.ProgressDialog;
 import com.mucommander.ui.dialog.file.PropertiesDialog;
@@ -78,6 +80,10 @@ public class CaptureShowcase {
                     frame.getRightPanel().tryChangeCurrentFolder(gallery);
                 });
                 Thread.sleep(2000);
+                if (Boolean.getBoolean("amber.showcase.diskUsageOnly")) {
+                    captureDiskUsage();
+                    System.exit(0);
+                }
                 if (Boolean.getBoolean("amber.showcase.syntaxColorsOnly")) {
                     captureSyntaxColors();
                     System.exit(0);
@@ -213,11 +219,136 @@ public class CaptureShowcase {
                 captureBackgroundJobs();
                 Thread.sleep(650);
                 captureFolderTabs();
+                captureDiskUsage();
                 System.out.println("SHOWCASE_CAPTURE_COMPLETE");
                 System.exit(0);
             } catch(Throwable e) { e.printStackTrace(); System.exit(2); }
         },"website-showcase").start();
     }
+    static void captureDiskUsage() throws Exception {
+        String view = "disk-usage-analyzer";
+        var scanFolder = FileFactory.getFile(showcase + "/Studio Projects");
+        var dialog = new DiskUsageDialog[1];
+        var chart = new JComponent[1];
+        var segment = new Point[1];
+        var open = new JButton[1];
+
+        edt(() -> frame.getLeftPanel().tryChangeCurrentFolder(showcase));
+        Thread.sleep(450);
+        edt(() -> {
+            var panel = frame.getLeftPanel();
+            var table = panel.getFileTable();
+            table.requestFocusInWindow();
+            table.selectFile(scanFolder);
+            if (!scanFolder.equals(table.getSelectedFile()))
+                throw new IllegalStateException("Could not select the analyzer demo folder");
+            Rectangle row = table.getCellRect(table.getSelectedRow(), 0, true);
+            writeFrame(view, 0);
+
+            var menu = new TablePopupMenu(frame, panel.getCurrentFolder(), scanFolder, false,
+                    table.getFileTableModel().getMarkedFiles());
+            menu.setLightWeightPopupEnabled(true);
+            menu.show(table, row.x + 95, row.y + row.height / 2);
+            var item = findComponent(menu, JMenuItem.class,
+                    entry -> entry.getText().startsWith("Disk Usage Analyzer"));
+            if (item == null) throw new IllegalStateException("Analyzer context menu item is missing");
+            item.getModel().setArmed(true);
+            saveAnalyzerFrame(view, 1, menu, item, new Point(15, item.getHeight() / 2), true);
+            menu.setVisible(false);
+            item.doClick(0);
+
+            dialog[0] = Arrays.stream(Window.getWindows())
+                    .filter(Window::isShowing).filter(DiskUsageDialog.class::isInstance)
+                    .map(DiskUsageDialog.class::cast).findFirst().orElseThrow();
+            saveAnalyzerFrame(view, 2, dialog[0].getRootPane(), null, null, false);
+        });
+
+        Thread.sleep(800);
+        edt(() -> {
+            var root = dialog[0].getRootPane();
+            open[0] = findComponent(root, JButton.class, button -> "Open in Panel".equals(button.getText()));
+            if (open[0] == null || !open[0].isEnabled())
+                throw new IllegalStateException("Analyzer scan did not populate the sidebar");
+            chart[0] = findComponent(root, JPanel.class,
+                    panel -> panel.getClass().getSimpleName().equals("SunburstPanel"));
+            if (chart[0] == null) throw new IllegalStateException("Sunburst chart is missing");
+
+            // The first sector starts at twelve o'clock and runs clockwise.
+            var sunburst = chart[0];
+            double ring = (Math.min(sunburst.getWidth(), sunburst.getHeight()) / 2.0 - 10) * .40;
+            segment[0] = new Point(sunburst.getWidth() / 2 + (int)(ring * .71),
+                    sunburst.getHeight() / 2 - (int)(ring * .71));
+            saveAnalyzerFrame(view, 3, root, null, null, false);
+            ImageIO.write(analyzerImage(root, null, null, false), "png", new File(output, view + ".png"));
+            analyzerMouse(sunburst, segment[0], MouseEvent.MOUSE_MOVED, MouseEvent.NOBUTTON);
+        });
+
+        Thread.sleep(500);
+        edt(() -> {
+            var root = dialog[0].getRootPane();
+            if (findComponent(root, JPanel.class, panel -> panel.getClass().getSimpleName().equals("UsageCard")) == null)
+                throw new IllegalStateException("Hover did not show the analyzer details card");
+            saveAnalyzerFrame(view, 4, root, chart[0], segment[0], false);
+            analyzerMouse(chart[0], segment[0], MouseEvent.MOUSE_PRESSED, MouseEvent.BUTTON1);
+            analyzerMouse(chart[0], segment[0], MouseEvent.MOUSE_CLICKED, MouseEvent.BUTTON1);
+            saveAnalyzerFrame(view, 5, root, chart[0], segment[0], true);
+        });
+
+        Thread.sleep(320);
+        edt(() -> {
+            var root = dialog[0].getRootPane();
+            saveAnalyzerFrame(view, 6, root, null, null, false);
+            var button = open[0];
+            saveAnalyzerFrame(view, 7, root, button, new Point(button.getWidth() / 2, button.getHeight() / 2), true);
+            button.doClick(0);
+        });
+
+        Thread.sleep(350);
+        edt(() -> {
+            String path = frame.getActivePanel().getCurrentFolder().getAbsolutePath();
+            if (!path.contains("/Studio Projects/Photography/"))
+                throw new IllegalStateException("Open in Panel did not navigate to the selected Photography subfolder: " + path);
+            writeFrame(view, 8);
+        });
+    }
+
+    private static void analyzerMouse(JComponent component, Point point, int event, int button) {
+        component.dispatchEvent(new MouseEvent(component, event, System.currentTimeMillis(), 0,
+                point.x, point.y, 1, false, button));
+    }
+
+    private static void saveAnalyzerFrame(String view, int number, JComponent overlay, Component target,
+                                          Point pointer, boolean click) throws Exception {
+        saveFrame(view, number, analyzerImage(overlay, target, pointer, click));
+    }
+
+    private static BufferedImage analyzerImage(JComponent overlay, Component target, Point pointer, boolean click) {
+        var root = frame.getJFrame().getRootPane();
+        var image = render(root, 1);
+        Point origin = root.getLocationOnScreen();
+        Point location = overlay.getLocationOnScreen();
+        var graphics = image.createGraphics();
+        graphics.drawImage(render(overlay, 1), location.x - origin.x, location.y - origin.y, null);
+        if (pointer != null) {
+            var screen = target.getLocationOnScreen();
+            int x = screen.x + pointer.x - origin.x, y = screen.y + pointer.y - origin.y;
+            graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            if (click) {
+                graphics.setColor(new Color(0xf5b854));
+                graphics.setStroke(new BasicStroke(2));
+                graphics.drawOval(x - 10, y - 10, 20, 20);
+            }
+            var arrow = new Polygon(new int[]{x, x, x + 5, x + 9, x + 12, x + 8, x + 14},
+                    new int[]{y, y + 17, y + 12, y + 19, y + 17, y + 10, y + 10}, 7);
+            graphics.setColor(Color.WHITE);
+            graphics.fill(arrow);
+            graphics.setColor(Color.BLACK);
+            graphics.draw(arrow);
+        }
+        graphics.dispose();
+        return image;
+    }
+
     static void captureSyntaxColors() throws Exception {
         String[] files = {"WorkspaceConfig.java", "gallery_demo.py", "README.md"};
         for (int i = 0; i < files.length; i++) {

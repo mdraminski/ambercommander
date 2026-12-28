@@ -5,6 +5,7 @@
     'syntax-colors': ['Syntax colors in the text viewer', 'Open Java, Python and Markdown files in the internal Viewer (F3) to see syntax highlighting and line numbers styled for the active Amber theme.'],
     'thumbnails-gallery': ['Resizable thumbnail grid', 'Change thumbnail size and move the selection through the grid while keeping the file list in the other panel.'],
     'folder-sizes': ['Calculate and sort folder sizes', 'Calculate sizes in the active panel, then sort by Size. Folder sizes are color-coded relative to the other folders in the list.'],
+    'disk-usage-analyzer': ['Disk Usage Analyzer', 'Scan a local folder, explore its largest branches in the sunburst chart and open a subfolder in the active file panel.'],
     'properties': ['Folder size breakdown', 'Open Properties to calculate the total size and see which subfolders take up the most space.'],
     'filter-files': ['Filter the active panel', 'Type part of a filename to narrow the active list. The opposite panel stays available, and you can save frequently used filters.'],
     'folder-tabs': ['Reorder folder tabs', 'Drag a folder tab left or right to change its position within the same panel.'],
