@@ -1,9 +1,6 @@
 name: Nightly Build
 
 on:
-  schedule:
-    - cron: '0 2 * * *'
-      timezone: 'America/New_York'
   workflow_dispatch:
 
 permissions:
@@ -14,88 +11,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  check-changes:
-    runs-on: ubuntu-22.04
-    outputs:
-      build: ${{ steps.check.outputs.build }}
-    steps:
-      - name: Compare scheduled commit with the last complete nightly
-        id: check
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          build=true
-          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
-            # A skipped run also looks successful in Actions. Only a published
-            # nightly with a complete upload is a reliable baseline.
-            repo="repos/$GITHUB_REPOSITORY"
-            tag=$(gh api "$repo/git/matching-refs/tags/nightly"               --jq '.[] | select(.ref == "refs/tags/nightly") | .object.sha')
-            if [[ "$tag" == "$GITHUB_SHA" ]]; then
-              published=$(gh api --paginate "$repo/releases?per_page=100" --jq '
-                .[] | select(.tag_name == "nightly" and .prerelease and (.draft | not))
-                | [.assets[] | select(.state == "uploaded" and .size > 0) | .name]
-                | select(length == 11 and index("SHA256SUMS.txt")) | "yes"')
-              if [[ "$published" == yes ]]; then
-                build=false
-                echo "Skipping packages: nightly already contains $GITHUB_SHA." >> "$GITHUB_STEP_SUMMARY"
-              fi
-            fi
-          fi
-          echo "build=$build" >> "$GITHUB_OUTPUT"
-
   packages:
-    needs: check-changes
-    if: needs.check-changes.outputs.build == 'true'
     uses: ./.github/workflows/package.yml
     with:
       sign-macos: false
-
-  publish-nightly:
-    if: github.event_name == 'schedule'
-    needs: packages
-    runs-on: ubuntu-22.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: ambercommander-*
-          path: release-assets
-          merge-multiple: true
-
-      - name: Verify packaged assets
-        shell: bash
-        working-directory: release-assets
-        run: sha256sum --check SHA256SUMS.txt
-
-      - name: Replace the nightly prerelease
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          BUILD_VERSION: ${{ needs.packages.outputs.version }}
-        run: |
-          ref="repos/$GH_REPO/git/refs/tags/nightly"
-          release=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
-            --jq '.[] | select(.tag_name == "nightly") | .prerelease') || exit 1
-          tag=$(gh api "repos/$GH_REPO/git/matching-refs/tags/nightly" \
-            --jq '.[] | select(.ref == "refs/tags/nightly") | .object.sha') || exit 1
-          # A new release refreshes published_at, which the app uses for update checks.
-          if [[ -n "$release" ]]; then
-            if [[ "$release" != true ]]; then
-              echo "The nightly tag is already used by a release outside the nightly channel" >&2
-              exit 1
-            fi
-            gh release delete nightly --yes || exit 1
-          fi
-
-          if [[ -n "$tag" ]]; then
-            gh api --method PATCH "$ref" -f sha="$GITHUB_SHA" -F force=true --silent || exit 1
-          else
-            gh api --method POST "repos/$GH_REPO/git/refs" -f ref=refs/tags/nightly -f sha="$GITHUB_SHA" --silent || exit 1
-          fi
-
-          gh release create nightly release-assets/* --verify-tag --prerelease --latest=false \
-            --title "AmberCommander $BUILD_VERSION Nightly" \
-            --notes "Automated nightly build from commit $GITHUB_SHA."
