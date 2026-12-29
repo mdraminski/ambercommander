@@ -18,11 +18,16 @@ The name **AmberCommander** comes from Baltic amber, often called *the gold of t
 
 - **Dual-pane file management.** Work with tabs, bookmarks, archives, and remote locations from the same window.
 - **Quick View and Thumbnails view.** Preview text, formatted Markdown, images, and PDFs in the other panel, or browse local image and PDF thumbnails in a resizable grid.
+- **Disk Usage Analyzer.** Explore what takes up space inside a folder with an interactive sunburst chart. Drill into subfolders and switch between file size and size on disk.
 - **Folder sizes and properties.** Fill the **Size** column with **Calc folder sizes**, or open **Properties** for a **Size Breakdown** and available permission details.
 - **File tools.** Compare files by content or in an external diff tool, open the integrated terminal, manage symbolic links, and follow background copy progress from the status bar.
 - **Themes and icons.** Choose Amber Dark, Amber Light, or Commander Classic, and switch between the scalable **AmberFlat** and **AmberColor** icon sets.
 
-![AmberCommander on macOS showing Thumbnails view beside the detailed file list](docs/images/ambercommander-thumbnails-macos.png)
+## Screenshots
+
+![AmberCommander on macOS with Disk Usage Analyzer in front of Quick View and the Thumbnails view with a saved image filter](docs/images/ambercommander-showcase.png)
+
+[Disk Usage Analyzer](docs/assets/screenshots/disk-usage-analyzer.png) · [Quick View](docs/images/ambercommander-quick-view-amberflat.png) · [Thumbnails with a saved filter](docs/images/ambercommander-thumbnails-saved-filter.png)
 
 ## Installation
 

@@ -40,12 +40,14 @@ public class ProjectDocumentTest {
     @Test
     public void displaysBundledScreenshotAndGuideLinkOnlyInAbout() {
         String markdown = "[User Guide](docs/USER_GUIDE.md)\n\n"
-                + "![Thumbnails view](docs/images/ambercommander-thumbnails-macos.png)\n\n"
+                + "![AmberCommander screenshots](docs/images/ambercommander-showcase.png)\n\n"
+                + "[Disk Usage Analyzer](docs/assets/screenshots/disk-usage-analyzer.png)\n\n"
                 + "![Untrusted image](https://example.com/image.png)";
 
         String html = ProjectDocument.toHtml(markdown, "#8a4400");
         assertTrue(html.contains("href=\"docs/USER_GUIDE.md\">User Guide</a>"));
-        assertTrue(html.contains("ambercommander-thumbnails-macos.png\" alt=\"Thumbnails view\""));
+        assertTrue(html.contains("ambercommander-showcase.png\" alt=\"AmberCommander screenshots\""));
+        assertTrue(html.contains("/blob/HEAD/docs/assets/screenshots/disk-usage-analyzer.png\">Disk Usage Analyzer</a>"));
         assertFalse(html.contains("<img src=\"https://example.com/"));
         assertTrue(ProjectDocument.toHtml("# AmberCommander User Guide", "#8a4400")
                 .contains("<h1>AmberCommander User Guide</h1>"));
@@ -53,5 +55,6 @@ public class ProjectDocumentTest {
         String preview = ProjectDocument.toPreviewHtml(markdown);
         assertFalse(preview.contains("<img"));
         assertFalse(preview.contains("href=\"docs/USER_GUIDE.md\""));
+        assertFalse(preview.contains("/blob/HEAD/"));
     }
 }

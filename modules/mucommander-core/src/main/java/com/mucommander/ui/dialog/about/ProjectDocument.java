@@ -6,6 +6,8 @@
 
 package com.mucommander.ui.dialog.about;
 
+import com.mucommander.RuntimeConstants;
+
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -15,7 +17,8 @@ import java.util.regex.Pattern;
 public final class ProjectDocument {
     static final String README = "README.md";
     static final String USER_GUIDE = "docs/USER_GUIDE.md";
-    private static final String SCREENSHOT = "docs/images/ambercommander-thumbnails-macos.png";
+    private static final String SCREENSHOT = "docs/images/ambercommander-showcase.png";
+    private static final Pattern REPOSITORY_SCREENSHOT = Pattern.compile("docs/(?:assets/screenshots|images)/[a-z0-9-]+\\.png");
     private static final Pattern REFERENCE = Pattern.compile("^\\[([^\\]]+)]\\s*:\\s*(https://\\S+)$");
     private static final Pattern HEADING = Pattern.compile("^(#{1,6}) (.+)$");
     private static final Pattern INLINE = Pattern.compile("`([^`]+)`|\\*\\*([^*]+)\\*\\*|\\[([^\\[\\]]+)](?:\\(([^()\\s]+)\\))?");
@@ -95,7 +98,7 @@ public final class ProjectDocument {
                 html.append("<p>");
                 if (image != null) {
                     html.append("<img src=\"").append(escape(image.toExternalForm())).append("\" alt=\"")
-                            .append(escape(alt)).append("\" width=\"540\" height=\"297\">");
+                            .append(escape(alt)).append("\" width=\"540\" height=\"247\">");
                 } else {
                     html.append(escape(alt));
                 }
@@ -155,6 +158,9 @@ public final class ProjectDocument {
             } else {
                 String label = token.group(3);
                 String url = token.group(4) == null ? references.get(label) : token.group(4);
+                if (bundled && url != null && REPOSITORY_SCREENSHOT.matcher(url).matches()) {
+                    url = RuntimeConstants.GITHUB_URL + "/blob/HEAD/" + url;
+                }
                 if (url != null && (url.startsWith("https://")
                         || (guideAnchors && url.startsWith("#"))
                         || (bundled && ("LICENSE".equals(url) || "CHANGELOG.md".equals(url)

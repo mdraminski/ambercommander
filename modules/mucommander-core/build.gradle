@@ -41,7 +41,7 @@ tasks.named('processResources') {
         into 'about'
     }
     from(rootProject.file('docs')) {
-        include 'USER_GUIDE.md', 'images/ambercommander-thumbnails-macos.png'
+        include 'USER_GUIDE.md', 'images/ambercommander-showcase.png'
         into 'about/docs'
     }
 }
